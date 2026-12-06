@@ -16,11 +16,11 @@ test.describe('desktop shell', () => {
 	test('clicking an inactive window body focuses it', async ({ page }) => {
 		await page.goto('/');
 		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
-		// Open two apps via desktop icons (double-click launches).
-		const calc = page.locator('[aria-label="Open Calculator"]');
-		const clock = page.locator('[aria-label="Open Clock"]');
-		await calc.dblclick();
-		await clock.dblclick();
+		// Open two apps via macOS Launchpad.
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await page.locator('[data-launchpad-app="calculator"]').click();
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await page.locator('[data-launchpad-app="clock"]').click();
 		const windows = page.locator('.window-content');
 		await expect(windows).toHaveCount(2);
 		// Drag the top window aside so the first window's body is exposed.
@@ -70,7 +70,8 @@ test.describe('desktop shell', () => {
 	test('double-clicking app content does not maximize the window', async ({ page }) => {
 		await page.goto('/');
 		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
-		await page.locator('[aria-label="Open Terminal"]').dblclick();
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await page.locator('[data-launchpad-app="terminal"]').click();
 		const win = page.locator('.window-content').first();
 		await expect(win).toBeVisible();
 		const before = await page.evaluate(() =>
@@ -84,14 +85,16 @@ test.describe('desktop shell', () => {
 		expect(after).toBe(before);
 	});
 
-	test('control center opens as dark frosted glass with blue active tiles', async ({ page }) => {
+	test('control center opens as theme-aware frosted glass with blue active tiles', async ({
+		page,
+	}) => {
 		await page.goto('/');
 		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
 		await page.getByRole('button', { name: 'Control Center' }).click();
 		const panel = page.locator('.control-center');
 		await expect(panel).toBeVisible({ timeout: 5000 });
 
-		const frame = await page.evaluate(() => {
+		const lightFrame = await page.evaluate(() => {
 			const el = document.querySelector('.control-center');
 			if (!el) return null;
 			const style = getComputedStyle(el);
@@ -100,21 +103,27 @@ test.describe('desktop shell', () => {
 				backdrop: style.backdropFilter,
 			};
 		});
-		expect(frame).not.toBeNull();
-		// Always-dark glass (content is white-only): translucent black + blur.
-		// (Edge may serialize as rgba() or oklab(); both describe the same color.)
-		expect(frame!.bg).toMatch(/0[,\s] *0[,\s] *0/);
-		expect(frame!.bg).toContain('0.3');
-		expect(frame!.backdrop).toContain('blur');
+		expect(lightFrame).not.toBeNull();
+		// Light mode macOS Liquid Glass: translucent light surface + blur matching other system popovers.
+		expect(lightFrame!.bg).toContain('0.7');
+		expect(lightFrame!.backdrop).toContain('blur');
 
 		// Wi-Fi starts on: its tile renders iOS blue like macOS toggles.
-		// Plain (unmodified) colors serialize as rgb(); only color-mix() with
-		// opacity modifiers resolves to oklab, so this is deterministic.
 		const wifiTile = await page.evaluate(() => {
 			const btn = document.querySelector('.control-center button[aria-label^="Wi-Fi"]');
 			return btn ? getComputedStyle(btn).backgroundColor : 'missing';
 		});
 		expect(wifiTile).toBe('rgb(0, 122, 255)');
+
+		// Switching to Dark Mode shifts Control Center to matching dark frosted glass.
+		await panel.getByRole('button', { name: /^Dark Mode/i }).click();
+		await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+		const darkBg = await page.evaluate(() => {
+			const el = document.querySelector('.control-center');
+			return el ? getComputedStyle(el).backgroundColor : '';
+		});
+		expect(darkBg).not.toBe(lightFrame!.bg);
+		expect(darkBg).toContain('0.72');
 	});
 
 	test('menubar menus fade in instead of popping', async ({ page }) => {
@@ -176,5 +185,113 @@ test.describe('desktop shell', () => {
 		const bounce = await finderIcon.evaluate(el => getComputedStyle(el).animationName);
 		expect(bounce).toContain('dockBounce');
 		await expect(page.locator('.finder')).toBeVisible({ timeout: 10000 });
+	});
+
+	test('Spotlight calculator, Lock Screen, and dynamic Dock running app work cleanly', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
+
+		// Spotlight quick math evaluation
+		await page.getByRole('button', { name: 'Search' }).click();
+		const spotlightInput = page.getByRole('textbox', { name: 'Spotlight Search' });
+		await expect(spotlightInput).toBeVisible({ timeout: 5000 });
+		await spotlightInput.fill('24 * 15');
+		await expect(page.locator('.spotlight-container')).toContainText('360');
+		await page.keyboard.press('Escape');
+
+		// Launch Terminal via Launchpad -> appears dynamically in Dock after divider
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await expect(page.getByRole('dialog', { name: 'Applications' })).toBeVisible();
+		await page.locator('[data-launchpad-app="terminal"]').click();
+		await expect(page.locator('.terminal')).toBeVisible({ timeout: 10000 });
+		await expect(page.locator('.macos-dock .dock-item[data-app-id="terminal"]')).toBeVisible();
+
+		// About This Mac via Apple menu -> credits Zul Ilmi Ihsan, Escape closes, More Info opens Settings
+		await page.getByRole('button', { name: 'Apple menu' }).click();
+		await page.getByRole('button', { name: 'About This Mac' }).click();
+		const aboutDialog = page.getByRole('dialog', { name: 'About This Mac' });
+		await expect(aboutDialog).toBeVisible({ timeout: 5000 });
+		await expect(aboutDialog).toContainText('Zul Ilmi Ihsan');
+		await page.keyboard.press('Escape');
+		await expect(aboutDialog).toBeHidden({ timeout: 5000 });
+
+		await page.getByRole('button', { name: 'Apple menu' }).click();
+		await page.getByRole('button', { name: 'About This Mac' }).click();
+		await expect(aboutDialog).toBeVisible({ timeout: 5000 });
+		await aboutDialog.getByRole('button', { name: 'More Info...' }).click();
+		await expect(aboutDialog).toBeHidden({ timeout: 5000 });
+		await expect(page.locator('.settings-app').first()).toBeVisible({ timeout: 10000 });
+
+		// Lock Screen via Apple menu -> Enter unlocks cleanly
+		await page.getByRole('button', { name: 'Apple menu' }).click();
+		await page.getByRole('button', { name: /Lock Screen/ }).click();
+		const lockDialog = page.getByRole('dialog', { name: 'Lock Screen' });
+		await expect(lockDialog).toBeVisible({ timeout: 5000 });
+		await page.keyboard.press('Enter');
+		await expect(lockDialog).toBeHidden({ timeout: 5000 });
+	});
+
+	test('Notification Center dismisses single notifications and Clear All with slide-out animation', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
+
+		await page.locator('.macos-menubar button[aria-label="Notification Center"]').click();
+		const panel = page.getByRole('dialog', { name: 'Notification Center' });
+		await expect(panel).toBeVisible({ timeout: 5000 });
+
+		const dismissBtn = panel.getByRole('button', { name: /^Dismiss / }).first();
+		await expect(dismissBtn).toBeAttached();
+		const firstTitle = (await dismissBtn.getAttribute('aria-label'))?.replace(/^Dismiss /, '') ?? '';
+		await dismissBtn.click({ force: true });
+		await expect(panel.getByRole('button', { name: `Dismiss ${firstTitle}` })).toHaveCount(0, {
+			timeout: 3000,
+		});
+
+		await panel.getByRole('button', { name: 'Clear All' }).click();
+		await expect(panel.getByText('No New Notifications')).toBeVisible({ timeout: 3000 });
+	});
+
+	test('Passcode Lock Screen locks immediately and auto-locks on reload', async ({ page }) => {
+		await page.goto('/');
+		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
+
+		// Open System Settings -> Account/Profile -> set 4-digit passcode
+		await page.getByRole('button', { name: 'Launch Settings' }).click();
+		const settingsWindow = page.locator('.settings-app').first();
+		await expect(settingsWindow).toBeVisible({ timeout: 10000 });
+		await page.waitForTimeout(350);
+		await settingsWindow.getByRole('button', { name: /Apple Account/i }).click();
+
+		await settingsWindow.locator('#settings-passcode-new').fill('2580');
+		await settingsWindow.locator('#settings-passcode-confirm').fill('2580');
+		await settingsWindow.getByRole('button', { name: 'Set Passcode' }).click();
+		await expect(settingsWindow.getByText('4-Digit Passcode Active')).toBeVisible({
+			timeout: 5000,
+		});
+
+		// Trigger Lock Screen directly from Settings
+		await settingsWindow.getByRole('button', { name: 'Lock Screen Now' }).click();
+		const lockDialog = page.getByRole('dialog', { name: 'Lock Screen' });
+		await expect(lockDialog).toBeVisible({ timeout: 5000 });
+
+		// Wrong 4-digit PIN shows error and stays locked
+		const pinInput = lockDialog.getByLabel('Enter Passcode');
+		await pinInput.fill('1111');
+		await expect(lockDialog.getByRole('alert')).toHaveText('Incorrect passcode');
+		await expect(lockDialog).toBeVisible();
+
+		// Correct 4-digit PIN auto-unlocks without needing Enter
+		await pinInput.fill('2580');
+		await expect(lockDialog).toBeHidden({ timeout: 5000 });
+
+		// Reloading desktop while passcode is active auto-locks on boot
+		await page.reload();
+		await expect(lockDialog).toBeVisible({ timeout: 20000 });
+		await lockDialog.getByLabel('Enter Passcode').fill('2580');
+		await expect(lockDialog).toBeHidden({ timeout: 5000 });
 	});
 });

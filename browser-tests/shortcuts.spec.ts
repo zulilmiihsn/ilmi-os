@@ -64,10 +64,10 @@ test.describe('desktop keyboard shortcuts', () => {
 		const activeMenuLabel = page.locator('.macos-menubar button.font-bold');
 		await expect(activeMenuLabel).toHaveText('Notes');
 
-		// Alt+M minimizes focused Notes: 1 visible window (Finder), Notes hidden.
+		// Alt+M minimizes focused Notes: 1 visible window (Finder), Notes hidden but kept mounted.
 		await page.keyboard.press('Alt+m');
 		await expect(page.locator('.notes-app')).toBeHidden({ timeout: 5000 });
-		await expect(page.locator('.window-content')).toHaveCount(1);
+		await expect(page.locator('.window-content:visible')).toHaveCount(1);
 		await expect(page.locator('.finder')).toBeVisible();
 
 		// Alt+Tab selects minimized Notes and releasing Alt restores & focuses it.

@@ -13,7 +13,8 @@ async function openMessages(page: Page) {
 }
 
 async function openPhone(page: Page) {
-	await page.locator('[aria-label="Open Phone"]').dblclick();
+	await page.getByRole('button', { name: 'Launch Applications' }).click();
+	await page.locator('[data-launchpad-app="phone"]').click();
 	const app = page.locator('.phone-app');
 	await expect(app).toBeVisible({ timeout: 10000 });
 	return app;
@@ -72,7 +73,9 @@ test.describe('communications apps (Messages & Phone)', () => {
 		await reloaded.getByRole('button', { name: 'Ilham', exact: true }).click();
 		await expect(reloaded.getByText('On my way soon!')).toBeVisible();
 
-		await reloaded.getByRole('button', { name: 'Back to messages' }).click();
+		// Wide desktop Messages uses a 2-pane split view, so the mobile Back button is hidden
+		// and threads switch directly from the persistent left sidebar.
+		await expect(reloaded.getByRole('button', { name: 'Back to messages' })).toBeHidden();
 		await reloaded.getByRole('button', { name: 'Budi', exact: true }).click();
 		await expect(reloaded.getByText('Hello from Playwright')).toBeVisible();
 	});
@@ -137,5 +140,69 @@ test.describe('communications apps (Messages & Phone)', () => {
 		const reloaded = await openPhone(page);
 		await reloaded.getByRole('tab', { name: 'Recents' }).click();
 		await expect(reloaded.getByRole('button', { name: 'Call back 5551234' })).toBeVisible();
+	});
+
+	test('Mail: clean selected row with no swipe bleed, single-line sidebar labels, and draggable 3-pane splitters', async ({
+		page,
+	}) => {
+		await bootDesktop(page);
+		await page.getByRole('button', { name: 'Launch Mail' }).click();
+		const mail = page.locator('.mail-app');
+		await expect(mail).toBeVisible({ timeout: 10000 });
+
+		// Single-line sidebar label ("All Inboxes" must not wrap onto two lines).
+		const allInboxesLabel = mail
+			.locator('[data-mail-pane="mailboxes"]')
+			.getByRole('button', { name: 'All Inboxes' })
+			.locator('span')
+			.first();
+		const labelBox = await allInboxesLabel.boundingBox();
+		expect(labelBox).not.toBeNull();
+		if (!labelBox) throw new Error('All Inboxes label missing bounding box');
+		expect(labelBox.height).toBeLessThan(26);
+
+		// Selecting an email keeps resting swipe actions unmounted (no bleed-through).
+		const firstRow = mail.locator('[data-mail-pane="list"] [role="button"]').first();
+		await firstRow.click();
+		await expect(mail.locator('[data-mail-pane="list"]').getByRole('button', { name: 'Archive' })).toHaveCount(0);
+		await expect(mail.locator('[data-mail-pane="list"]').getByRole('button', { name: 'Trash' })).toHaveCount(0);
+
+		// Drag first splitter (mailboxes <-> list) right by +60px.
+		const mailboxesPane = mail.locator('[data-mail-pane="mailboxes"]');
+		const listPane = mail.locator('[data-mail-pane="list"]');
+		const initialSidebarBox = await mailboxesPane.boundingBox();
+		const initialListBox = await listPane.boundingBox();
+		if (!initialSidebarBox || !initialListBox) throw new Error('Mail panes missing bounding boxes');
+
+		const splitter1 = mail.getByRole('separator', { name: 'Resize mailboxes sidebar' });
+		const s1Box = await splitter1.boundingBox();
+		if (!s1Box) throw new Error('Mailboxes splitter missing bounding box');
+		await page.mouse.move(s1Box.x + s1Box.width / 2, s1Box.y + 80);
+		await page.mouse.down();
+		await page.mouse.move(s1Box.x + s1Box.width / 2 + 60, s1Box.y + 80, { steps: 6 });
+		await page.mouse.up();
+
+		const resizedSidebarBox = await mailboxesPane.boundingBox();
+		if (!resizedSidebarBox) throw new Error('Resized sidebar missing bounding box');
+		expect(resizedSidebarBox.width).toBeGreaterThan(initialSidebarBox.width + 30);
+
+		// Drag second splitter (list <-> detail) left by -50px to expand reading pane.
+		const splitter2 = mail.getByRole('separator', { name: 'Resize message list' });
+		const s2Box = await splitter2.boundingBox();
+		if (!s2Box) throw new Error('Message list splitter missing bounding box');
+		await page.mouse.move(s2Box.x + s2Box.width / 2, s2Box.y + 80);
+		await page.mouse.down();
+		await page.mouse.move(s2Box.x + s2Box.width / 2 - 50, s2Box.y + 80, { steps: 6 });
+		await page.mouse.up();
+
+		const resizedListBox = await listPane.boundingBox();
+		if (!resizedListBox) throw new Error('Resized list missing bounding box');
+		expect(resizedListBox.width).toBeLessThan(initialListBox.width - 30);
+
+		// Double-clicking splitter resets width back to default.
+		await splitter1.dblclick();
+		const resetSidebarBox = await mailboxesPane.boundingBox();
+		if (!resetSidebarBox) throw new Error('Reset sidebar missing bounding box');
+		expect(Math.abs(resetSidebarBox.width - initialSidebarBox.width)).toBeLessThan(3);
 	});
 });

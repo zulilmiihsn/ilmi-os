@@ -81,7 +81,9 @@ test.describe('mobile drag preview', () => {
 				} else {
 					await page.mouse.move(from.x + 10, from.y + 10);
 					await page.mouse.down();
-					await page.mouse.move(from.x + 16, from.y + 10);
+					if (alreadyEditing) {
+						await page.mouse.move(from.x + 18, from.y + 10);
+					}
 				}
 				await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
 				await expectSettledGrid(page);

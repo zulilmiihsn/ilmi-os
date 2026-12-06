@@ -11,7 +11,8 @@ test.describe('exposé', () => {
 		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
 		await page.getByRole('button', { name: 'Launch Finder' }).click();
 		await expect(page.locator('.finder')).toBeVisible({ timeout: 10000 });
-		await page.locator('[aria-label="Open Calculator"]').dblclick();
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await page.locator('[data-launchpad-app="calculator"]').click();
 		await expect(page.locator('.window-content')).toHaveCount(2);
 
 		await page.keyboard.press('F3');

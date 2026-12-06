@@ -15,18 +15,23 @@ test.describe('mobile shell gestures', () => {
 				)
 			);
 		const before = await orderOf();
-		// Drag the first icon after the third via real mouse input, landing
-		// near its corner. Centre drops are covered by the preview regressions.
+		// Enter edit mode via deliberate iOS long-press (~550ms) on the first icon,
+		// wait for the edit-mode grid shift to settle, then drop over the third icon.
 		const first = page.locator('.ios-app-grid-page [data-app-id]').first();
-		const third = page.locator('.ios-app-grid-page [data-app-id]').nth(2);
 		const from = await first.boundingBox();
-		const to = await third.boundingBox();
 		expect(from).not.toBeNull();
-		expect(to).not.toBeNull();
-		if (!from || !to) return;
-		await page.mouse.move(from.x + 10, from.y + 10);
+		if (!from) return;
+		await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
 		await page.mouse.down();
-		await page.mouse.move(to.x + 10, to.y + 10, { steps: 3 });
+		await expect(page.locator('.ios-jiggle, .ios-jiggle-reverse').first()).toBeVisible({
+			timeout: 3000,
+		});
+		await page.waitForTimeout(350);
+		const third = page.locator('.ios-app-grid-page [data-app-id]').nth(2);
+		const to = await third.boundingBox();
+		expect(to).not.toBeNull();
+		if (!to) return;
+		await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
 		await page.mouse.up();
 		await page.waitForTimeout(800);
 
@@ -42,11 +47,13 @@ test.describe('mobile shell gestures', () => {
 		await page.keyboard.press('Escape');
 	});
 
-	test('quick drag-release does not swipe pages', async ({ page }) => {
+	test('casual mouse slide across icons flips page without triggering jiggle mode', async ({
+		page,
+	}) => {
 		await page.goto('/');
 		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
 
-		const icon = page.locator('[data-app-id]').first();
+		const icon = page.locator('.ios-app-grid-page [data-app-id]').first();
 		const box = await icon.boundingBox();
 		expect(box).not.toBeNull();
 		if (!box) return;
@@ -54,19 +61,20 @@ test.describe('mobile shell gestures', () => {
 		const sy = box.y + box.height / 2;
 		await page.mouse.move(sx, sy);
 		await page.mouse.down();
-		await page.mouse.move(sx - 100, sy, { steps: 4 });
+		await page.mouse.move(sx - 120, sy, { steps: 6 });
 		await page.mouse.up();
-		await page.waitForTimeout(1000);
-		// Still on page 0: the slider must not have moved.
+		await page.waitForTimeout(500);
+		// Authentic iOS: sliding horizontally flips to page 1, never enters jiggle mode or opens app.
 		const transform = await page.evaluate(() => {
 			const el = document.querySelector('.ios-homescreen div[class*="200vw"]');
 			return el ? (el as HTMLElement).style.transform : 'missing';
 		});
-		expect(transform).toContain('0vw');
-		await page.keyboard.press('Escape');
+		expect(transform).toContain('-100vw');
+		await expect(page.locator('.ios-jiggle, .ios-jiggle-reverse')).toHaveCount(0);
+		await expect(page.locator('.ios-app')).toHaveCount(0);
 	});
 
-	test('fast flick starting on an icon never flips the page', async ({ page }) => {
+	test('fast touch flick flips pages smoothly without entering edit mode', async ({ page }) => {
 		await page.goto('/');
 		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
 
@@ -94,52 +102,22 @@ test.describe('mobile shell gestures', () => {
 				const el = document.querySelector('.ios-homescreen div[class*="200vw"]');
 				return el ? (el as HTMLElement).style.transform : 'missing';
 			});
-		const emptyPoint = (pageIndex = 0) =>
-			page.evaluate(idx => {
-				const blocked = Array.from(
-					document.querySelectorAll('.ios-app-grid-page [data-app-id], .ios-app-grid-page button')
-				).map(el => el.getBoundingClientRect());
-				const grids = Array.from(document.querySelectorAll('.ios-app-grid-page'));
-				const grid = grids[idx]?.getBoundingClientRect();
-				if (!grid) return null;
-				// Stay clear of the top strip: touches with y<=90 steer the
-				// notification/control-center tracking, never page swipes.
-				for (let y = Math.max(grid.top + 20, 130); y < grid.bottom - 20; y += 25) {
-					for (let x = grid.left + 20; x < grid.right - 20; x += 25) {
-						if (!blocked.some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) {
-							return { x, y };
-						}
-					}
-				}
-				return null;
-			}, pageIndex);
 
-		// Control: a leftward flick from empty background DOES flip the page,
-		// proving raw touch reaches the gesture handlers.
-		const empty = await emptyPoint();
-		expect(empty).not.toBeNull();
-		if (!empty) return;
-		await flick(empty.x, empty.y, -120);
-		await page.waitForTimeout(800);
-		expect(await sliderTransform()).toBe('translateX(-100vw)');
-
-		// Back to page 0, then the real assertion: an identical flick starting
-		// on an icon must not flip (it is faster than the dnd-kit sensor delay,
-		// so without icon-origin suppression the page would steal it).
-		const back = await emptyPoint(1);
-		expect(back).not.toBeNull();
-		if (!back) return;
-		await flick(back.x, back.y, 120);
-		await page.waitForTimeout(800);
-		expect(await sliderTransform()).toBe('translateX(0vw)');
+		// Flick starting on an icon outside edit mode flips cleanly to page 1 without jiggle.
 		const icon = page.locator('.ios-app-grid-page [data-app-id]').first();
 		const box = await icon.boundingBox();
 		expect(box).not.toBeNull();
 		if (!box) return;
 		await flick(box.x + box.width / 2, box.y + box.height / 2, -120);
-		await page.waitForTimeout(800);
+		await page.waitForTimeout(600);
+		expect(await sliderTransform()).toBe('translateX(-100vw)');
+		await expect(page.locator('.ios-jiggle, .ios-jiggle-reverse')).toHaveCount(0);
+
+		// Flick back to page 0.
+		await flick(195, 320, 120);
+		await page.waitForTimeout(600);
 		expect(await sliderTransform()).toBe('translateX(0vw)');
-		await page.keyboard.press('Escape');
+		await expect(page.locator('.ios-jiggle, .ios-jiggle-reverse')).toHaveCount(0);
 	});
 
 	test('long-press on empty area enters edit mode, tap exits', async ({ page }) => {
@@ -218,6 +196,7 @@ test.describe('mobile shell gestures', () => {
 		await expect(page.getByRole('dialog', { name: 'Notification Center' })).toBeVisible({
 			timeout: 3000,
 		});
+		await page.waitForTimeout(450);
 
 		// Swipe up to dismiss Notification Center
 		await cdp.send('Input.dispatchTouchEvent', {
@@ -258,6 +237,7 @@ test.describe('mobile shell gestures', () => {
 		await expect(page.getByRole('dialog', { name: 'Control Center' })).toBeVisible({
 			timeout: 3000,
 		});
+		await page.waitForTimeout(450);
 
 		// Swipe up to dismiss Control Center
 		await cdp.send('Input.dispatchTouchEvent', {

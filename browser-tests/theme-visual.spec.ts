@@ -20,16 +20,45 @@ test.describe('theme visuals vs OS preference', () => {
 		});
 		expect(contentBg).toBe('rgb(255, 255, 255)');
 
-		// Files keeps its custom iOS blue in app light mode.
-		await page.locator('[aria-label="Open Files"]').dblclick();
+		// Clock keeps its custom orange active tab in app light mode.
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await page.locator('[data-launchpad-app="clock"]').click();
+		await expect(page.locator('.clock-app')).toBeVisible({ timeout: 10000 });
+		const clockOrange = await page.evaluate(() => {
+			const el = document.querySelector('.clock-app [role="tab"][aria-selected="true"]');
+			return el ? getComputedStyle(el).color : 'missing';
+		});
+		expect(clockOrange).toBe('rgb(255, 159, 10)');
+
+		// Terminal keeps a real monospace stack (no font override leaks in).
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await page.locator('[data-launchpad-app="terminal"]').click();
+		await expect(page.locator('.terminal')).toBeVisible({ timeout: 10000 });
+		const terminalFont = await page.evaluate(() => {
+			const el = document.querySelector('.terminal');
+			return el ? getComputedStyle(el).fontFamily : 'missing';
+		});
+		expect(terminalFont.toLowerCase()).toContain('monospace');
+	});
+});
+
+test.describe('iOS Files theme visuals vs OS dark preference', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' });
+
+	test('Files keeps iOS blue and pb-safe utility on mobile light mode over dark OS', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
+		await page.locator('[data-app-id="files"]').click();
 		await expect(page.locator('.files-app')).toBeVisible({ timeout: 10000 });
+
 		const filesBlue = await page.evaluate(() => {
 			const el = document.querySelector('.files-app .text-ios-blue');
 			return el ? getComputedStyle(el).color : 'missing';
 		});
 		expect(filesBlue).toBe('rgb(0, 122, 255)');
 
-		// The tab-bar safe-area utility must be defined and applied.
 		const safeArea = await page.evaluate(() => {
 			const tabBar = document.querySelector('.files-app .pb-safe');
 			let ruleFound = false;
@@ -46,23 +75,5 @@ test.describe('theme visuals vs OS preference', () => {
 		});
 		expect(safeArea.tabBarPresent).toBe(true);
 		expect(safeArea.ruleFound).toBe(true);
-
-		// Clock keeps its custom orange active tab in app light mode.
-		await page.locator('[aria-label="Open Clock"]').dblclick();
-		await expect(page.locator('.clock-app')).toBeVisible({ timeout: 10000 });
-		const clockOrange = await page.evaluate(() => {
-			const el = document.querySelector('.clock-app [role="tab"][aria-selected="true"]');
-			return el ? getComputedStyle(el).color : 'missing';
-		});
-		expect(clockOrange).toBe('rgb(255, 159, 10)');
-
-		// Terminal keeps a real monospace stack (no font override leaks in).
-		await page.locator('[aria-label="Open Terminal"]').dblclick();
-		await expect(page.locator('.terminal')).toBeVisible({ timeout: 10000 });
-		const terminalFont = await page.evaluate(() => {
-			const el = document.querySelector('.terminal');
-			return el ? getComputedStyle(el).fontFamily : 'missing';
-		});
-		expect(terminalFont.toLowerCase()).toContain('monospace');
 	});
 });

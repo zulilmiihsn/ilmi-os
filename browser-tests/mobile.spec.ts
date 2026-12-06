@@ -16,13 +16,14 @@ test.describe('mobile shell', () => {
 		await page.goto('/');
 		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
 
-		// Start dragging the first app icon with the mouse, then cancel.
+		// Start dragging the first app icon after deliberate iOS long-press (~550ms), then cancel.
 		const icon = page.locator('[data-app-id]').first();
 		const box = await icon.boundingBox();
 		expect(box).not.toBeNull();
 		if (!box) return;
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 		await page.mouse.down();
+		await page.waitForTimeout(620);
 		await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 5 });
 		await page.keyboard.press('Escape');
 		await page.mouse.up();
@@ -43,6 +44,7 @@ test.describe('mobile shell', () => {
 		if (!box) return;
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 		await page.mouse.down();
+		await page.waitForTimeout(620);
 		await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 5 });
 		await page.mouse.up();
 
@@ -141,5 +143,119 @@ test.describe('mobile shell', () => {
 		);
 		expect(widths.length).toBeGreaterThan(3);
 		expect(Math.min(...widths)).toBeLessThan(fullWidth * 0.5);
+	});
+
+	test('passcode lock screen auto-locks on reload with touch keypad', async ({ page }) => {
+		await page.goto('/');
+		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
+
+		// Open Settings -> Apple Account -> set 4-digit passcode
+		await page.locator('[data-app-id="settings"]').tap();
+		const settingsApp = page.locator('.settings-app').first();
+		await expect(settingsApp).toBeVisible({ timeout: 10000 });
+		await settingsApp.getByRole('button', { name: /Apple Account/i }).click();
+
+		await settingsApp.locator('#settings-passcode-new').fill('2580');
+		await settingsApp.locator('#settings-passcode-confirm').fill('2580');
+		await settingsApp.getByRole('button', { name: 'Set Passcode' }).click();
+		await expect(settingsApp.getByText('4-Digit Passcode Active')).toBeVisible({ timeout: 5000 });
+
+		// Reload -> authentic 2-stage iOS Lock Screen appears first (sharp wallpaper + Swipe up to unlock)
+		await page.reload();
+		const lockDialog = page.getByRole('dialog', { name: 'Lock Screen' });
+		await expect(lockDialog).toBeVisible({ timeout: 20000 });
+		const swipePrompt = lockDialog.getByRole('button', { name: 'Swipe up to unlock' });
+		await expect(swipePrompt).toBeVisible();
+
+		// Tap / swipe up -> enters blurred iOS Passcode screen, Cancel returns to Lock Screen
+		await swipePrompt.click();
+		await expect(lockDialog.getByText('Enter Passcode')).toBeVisible();
+		await lockDialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(swipePrompt).toBeVisible();
+
+		// Enter passcode screen again -> wrong 4-digit PIN triggers alert and stays locked
+		await swipePrompt.click();
+		for (const digit of ['1', '1', '1', '1']) {
+			await lockDialog.getByRole('button', { name: digit, exact: true }).click();
+		}
+		await expect(lockDialog.getByRole('alert')).toHaveText('Incorrect passcode');
+		await expect(lockDialog).toBeVisible();
+
+		// Correct 4-digit PIN unlocks Home Screen
+		for (const digit of ['2', '5', '8', '0']) {
+			await lockDialog.getByRole('button', { name: digit, exact: true }).click();
+		}
+		await expect(lockDialog).toBeHidden({ timeout: 5000 });
+	});
+
+	test('control center blurs backdrop, locks screen, and notification center clears cleanly', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
+
+		// Open Control Center -> verify real non-transformed frosted backdrop blur
+		await page.getByRole('button', { name: 'Open Control Center' }).click();
+		const ccDialog = page.getByRole('dialog', { name: 'Control Center' });
+		await expect(ccDialog).toBeVisible({ timeout: 5000 });
+		const hasBackdropBlur = await page.evaluate(() => {
+			const els = Array.from(document.querySelectorAll('div[aria-hidden="true"]'));
+			return els.some(el => {
+				const style = getComputedStyle(el);
+				return (
+					style.visibility === 'visible' &&
+					(style.backdropFilter.includes('blur') ||
+						(style as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter?.includes(
+							'blur'
+						))
+				);
+			});
+		});
+		expect(hasBackdropBlur).toBe(true);
+
+		await ccDialog.getByRole('button', { name: 'Close Control Center' }).click();
+		await expect(ccDialog).toBeHidden({ timeout: 5000 });
+
+		// Notification Center dismisses single item and Clear All shows empty state
+		await page.getByRole('button', { name: 'Open Notification Center' }).click();
+		const ncDialog = page.getByRole('dialog', { name: 'Notification Center' });
+		await expect(ncDialog).toBeVisible({ timeout: 5000 });
+		const dismissBtns = ncDialog.getByRole('button', { name: /^Dismiss notification:/ });
+		await expect(dismissBtns.first()).toBeVisible({ timeout: 5000 });
+		const beforeCount = await dismissBtns.count();
+		expect(beforeCount).toBeGreaterThan(1);
+		await dismissBtns.first().click();
+		await expect(dismissBtns).toHaveCount(beforeCount - 1, { timeout: 3000 });
+
+		await ncDialog.getByRole('button', { name: 'Clear All' }).click();
+		await expect(ncDialog.getByText('No Older Notifications')).toBeVisible({ timeout: 3000 });
+	});
+
+	test('iOS Weather uses full-bleed sky + bottom city list drawer, and Music shows persistent MiniPlayer', async ({
+		page,
+	}) => {
+		await page.route('**/api.open-meteo.com/**', route => route.abort());
+		await page.goto('/');
+		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
+
+		// Open Weather -> full-bleed forecast + bottom Manage cities list drawer
+		await page.locator('[data-app-id="weather"]').tap();
+		const weather = page.locator('.weather-app');
+		await expect(weather).toBeVisible({ timeout: 10000 });
+		await expect(weather.getByLabel('Search for a city')).toBeHidden();
+		await weather.getByRole('button', { name: 'Manage cities' }).click();
+		await expect(weather.getByLabel('Search for a city').last()).toBeVisible({ timeout: 5000 });
+		await weather.getByRole('button', { name: /^Tokyo/ }).click();
+		await expect(weather.locator('h1')).toHaveText('Tokyo');
+
+		// Return Home and open Music -> verify persistent Not Playing MiniPlayer + full-width tabs
+		await page.getByRole('button', { name: 'Close app and return to home screen' }).click();
+		await expect(weather).toBeHidden({ timeout: 5000 });
+
+		await page.locator('[data-app-id="music"]').tap();
+		const music = page.locator('.music-app');
+		await expect(music).toBeVisible({ timeout: 10000 });
+		await expect(music.getByText('Not Playing')).toBeVisible();
+		await expect(music.getByRole('tab', { name: 'Favorites' })).toBeVisible();
 	});
 });

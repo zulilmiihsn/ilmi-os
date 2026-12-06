@@ -81,7 +81,7 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 
 		// Tab Overview: create a second tab, switch back, then close the extra tab.
 		await safari.getByRole('button', { name: 'Show 1 tabs' }).click();
-		await expect(safari.getByRole('heading', { name: '1 Tabs' })).toBeVisible();
+		await expect(safari.getByRole('heading', { name: '1 Tab' })).toBeVisible();
 		await safari.getByRole('button', { name: 'New tab' }).click();
 
 		await expect(safari.getByRole('heading', { name: 'Start Page' })).toBeVisible();
@@ -95,7 +95,7 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 
 		await safari.getByRole('button', { name: 'Show 2 tabs' }).click();
 		await safari.getByRole('button', { name: 'Close tab' }).click();
-		await expect(safari.getByRole('heading', { name: '1 Tabs' })).toBeVisible();
+		await expect(safari.getByRole('heading', { name: '1 Tab' })).toBeVisible();
 		await safari.getByRole('button', { name: 'Done viewing tabs' }).click();
 
 		// Reload and confirm bookmarked Favorite persists on Start Page.

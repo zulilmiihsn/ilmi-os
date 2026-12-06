@@ -13,7 +13,8 @@ test.describe('filesystem live sync', () => {
 		await page.getByRole('button', { name: 'Launch Finder' }).click();
 		await expect(page.locator('.finder')).toBeVisible({ timeout: 10000 });
 
-		await page.locator('[aria-label="Open Terminal"]').dblclick();
+		await page.getByRole('button', { name: 'Launch Applications' }).click();
+		await page.locator('[data-launchpad-app="terminal"]').click();
 		await expect(page.locator('.terminal')).toBeVisible({ timeout: 10000 });
 
 		const terminalInput = page.locator('.terminal input');
