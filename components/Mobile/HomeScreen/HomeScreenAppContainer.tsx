@@ -27,6 +27,7 @@ interface HomeScreenAppContainerProps {
 	onTouchStart: (e: React.TouchEvent) => void;
 	onTouchMove: (e: React.TouchEvent) => void;
 	onTouchEnd: (e: React.TouchEvent) => void;
+	onTouchCancel?: () => void;
 	onBottomPointerDown?: (e: React.PointerEvent) => void;
 	onBottomPointerMove?: (e: React.PointerEvent) => void;
 	onBottomPointerUp?: (e: React.PointerEvent) => void;
@@ -48,6 +49,7 @@ function HomeScreenAppContainer({
 	onTouchStart,
 	onTouchMove,
 	onTouchEnd,
+	onTouchCancel,
 	onBottomPointerDown,
 	onBottomPointerMove,
 	onBottomPointerUp,
@@ -77,6 +79,7 @@ function HomeScreenAppContainer({
 			onTouchStart={onTouchStart}
 			onTouchMove={onTouchMove}
 			onTouchEnd={onTouchEnd}
+			onTouchCancel={onTouchCancel}
 		>
 			{/* Status Bar inside app - interactive trigger zones */}
 			<div className="fixed top-0 left-0 right-0 z-60">
@@ -88,8 +91,12 @@ function HomeScreenAppContainer({
 				/>
 			</div>
 
-			{/* App Content */}
-			<div className="w-full h-full relative overflow-hidden pt-safe-top">
+			{/* App Content (full-bleed apps like Weather render edge-to-edge behind translucent status bar) */}
+			<div
+				className={`w-full h-full relative overflow-hidden ${
+					statusBarColors.backgroundColor === 'transparent' ? '' : 'pt-safe-top'
+				}`}
+			>
 				{Component ? (
 					<Component />
 				) : (

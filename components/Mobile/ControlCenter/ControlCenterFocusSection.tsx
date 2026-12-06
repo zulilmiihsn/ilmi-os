@@ -1,15 +1,21 @@
 'use client';
 
 import React from 'react';
-import { BedDouble, Briefcase, Moon, User, type LucideIcon } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
+import {
+	BedFillIcon,
+	BriefcaseFillIcon,
+	MoonFillIcon,
+	OrientationLockIcon,
+	PersonFillIcon,
+	SilentBellIcon,
+} from './ControlCenterIcons';
 
-// Icon keys from focus data mapped to Lucide.
-const FOCUS_ICONS: Record<string, LucideIcon> = {
-	moon: Moon,
-	briefcase: Briefcase,
-	user: User,
-	bed: BedDouble,
+const FOCUS_ICONS: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
+	moon: MoonFillIcon,
+	briefcase: BriefcaseFillIcon,
+	user: PersonFillIcon,
+	bed: BedFillIcon,
 };
 
 const getFocusInfo = (activeFocus: string | null) => {
@@ -18,8 +24,8 @@ const getFocusInfo = (activeFocus: string | null) => {
 			label: 'Do Not Disturb',
 			icon: 'moon',
 			bg: 'bg-ios-indigo',
-			shadow: 'shadow-[0_0_18px_rgba(88,86,214,0.6)]',
-			border: 'border-white/30',
+			shadow: 'shadow-[0_6px_18px_rgba(0,0,0,0.24)]',
+			border: 'border-white/20',
 		};
 	}
 	if (activeFocus === 'Work') {
@@ -27,8 +33,8 @@ const getFocusInfo = (activeFocus: string | null) => {
 			label: 'Work',
 			icon: 'briefcase',
 			bg: 'bg-ios-blue',
-			shadow: 'shadow-[0_0_18px_rgba(0,122,255,0.6)]',
-			border: 'border-white/30',
+			shadow: 'shadow-[0_6px_18px_rgba(0,0,0,0.24)]',
+			border: 'border-white/20',
 		};
 	}
 	if (activeFocus === 'Personal') {
@@ -36,8 +42,8 @@ const getFocusInfo = (activeFocus: string | null) => {
 			label: 'Personal',
 			icon: 'user',
 			bg: 'bg-ios-orange',
-			shadow: 'shadow-[0_0_18px_rgba(255,149,0,0.6)]',
-			border: 'border-white/30',
+			shadow: 'shadow-[0_6px_18px_rgba(0,0,0,0.24)]',
+			border: 'border-white/20',
 		};
 	}
 	if (activeFocus === 'Sleep') {
@@ -45,16 +51,16 @@ const getFocusInfo = (activeFocus: string | null) => {
 			label: 'Sleep',
 			icon: 'bed',
 			bg: 'bg-ios-green',
-			shadow: 'shadow-[0_0_18px_rgba(52,199,89,0.6)]',
-			border: 'border-white/30',
+			shadow: 'shadow-[0_6px_18px_rgba(0,0,0,0.24)]',
+			border: 'border-white/20',
 		};
 	}
 	return {
 		label: 'Focus',
 		icon: 'moon',
-		bg: 'bg-white/10',
-		shadow: 'shadow-[0_4px_16px_rgba(0,0,0,0.25)]',
-		border: 'border-white/20',
+		bg: 'bg-[#1c1c1e]/45',
+		shadow: 'shadow-[0_6px_18px_rgba(0,0,0,0.22)]',
+		border: 'border-white/15',
 	};
 };
 
@@ -95,100 +101,46 @@ export default function ControlCenterFocusSection({
 	};
 
 	const focusInfo = getFocusInfo(activeFocus);
-	const FocusIcon = FOCUS_ICONS[focusInfo.icon] ?? Moon;
+	const FocusIcon = FOCUS_ICONS[focusInfo.icon] ?? MoonFillIcon;
 
 	return (
-		<div className="flex flex-col justify-between">
-			{/* Top Row: 2 Big Circular Solid-White / Red Buttons */}
-			<div className="flex items-center justify-between gap-2.5">
-				{/* Orientation Lock (Dynamic Active White/Red vs Inactive Liquid Glass) */}
+		<div className="flex flex-col justify-between gap-3">
+			{/* Top Row: 2 Big Circular Solid-White / Red Buttons aligned with 4-col grid */}
+			<div className="grid grid-cols-2 gap-3">
+				{/* Orientation Lock (Dynamic Active White/Red vs Inactive Smoky Glass) */}
 				<button
 					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						onToggleOrientationLock();
 					}}
-					className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full border flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
+					className={`w-full aspect-square rounded-full border flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
 						orientationLock
-							? 'bg-white text-ios-red border-white/40 shadow-[0_4px_18px_rgba(0,0,0,0.25)]'
-							: 'bg-white/10 text-white border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]'
+							? 'bg-white text-ios-red border-transparent shadow-[0_4px_16px_rgba(0,0,0,0.2)]'
+							: 'bg-[#1c1c1e]/45 text-white border-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
 					}`}
 					aria-label="Orientation Lock"
 					aria-pressed={orientationLock}
 				>
-					<svg
-						aria-hidden="true"
-						width="32"
-						height="32"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="2.6"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
-						<path d="M21.5 12a9.5 9.5 0 1 1-2.78-6.72L21.5 8" />
-						<polyline points="21.5 3 21.5 8 16.5 8" />
-						<rect
-							x="9.5"
-							y="11.5"
-							width="5"
-							height="4.5"
-							rx="1"
-							fill="currentColor"
-							stroke="none"
-						/>
-						<path d="M10.5 11.5V9.5a1.5 1.5 0 0 1 3 0v2" stroke="currentColor" strokeWidth="2" />
-					</svg>
+					<OrientationLockIcon size={30} />
 				</button>
 
-				{/* Silent Mode / Bell (Dynamic Active White/Red vs Inactive Liquid Glass) */}
+				{/* Silent Mode / Bell (Dynamic Active White/Red vs Inactive Smoky Glass) */}
 				<button
 					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						onToggleSilentMode();
 					}}
-					className={`w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full border flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
+					className={`w-full aspect-square rounded-full border flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
 						silentMode
-							? 'bg-white text-ios-red border-white/40 shadow-[0_4px_18px_rgba(0,0,0,0.25)]'
-							: 'bg-white/10 text-white border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]'
+							? 'bg-white text-ios-red border-transparent shadow-[0_4px_16px_rgba(0,0,0,0.2)]'
+							: 'bg-[#1c1c1e]/45 text-white border-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
 					}`}
 					aria-label="Silent Mode"
 					aria-pressed={silentMode}
 				>
-					{silentMode ? (
-						<svg
-							aria-hidden="true"
-							width="32"
-							height="32"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2.6"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-						>
-							<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5M17 17H3s3-2 3-9a6 6 0 0 1 .4-2.1" />
-							<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-							<line x1="2" y1="2" x2="22" y2="22" strokeWidth="2.8" />
-						</svg>
-					) : (
-						<svg
-							aria-hidden="true"
-							width="32"
-							height="32"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2.6"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-						>
-							<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-							<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-						</svg>
-					)}
+					<SilentBellIcon muted={silentMode} size={29} />
 				</button>
 			</div>
 
@@ -197,22 +149,22 @@ export default function ControlCenterFocusSection({
 				<button
 					type="button"
 					onClick={handleFocusCycle}
-					className={`w-full h-16 sm:h-[72px] rounded-full border shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)] flex items-center justify-between px-4 select-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${focusInfo.bg} ${focusInfo.border} ${focusInfo.shadow} text-white active:scale-[0.95]`}
+					className={`w-full h-[76px] rounded-full border flex items-center justify-between px-3.5 select-none transition-all duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${focusInfo.bg} ${focusInfo.border} ${focusInfo.shadow} text-white active:scale-[0.95]`}
 					aria-label="Cycle Focus Mode"
 				>
-					<div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
-						<div className="w-10 h-10 rounded-full bg-white/20 border border-white/15 flex items-center justify-center flex-shrink-0 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]">
-							<FocusIcon aria-hidden="true" size={18} />
+					<div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+						<div className="w-10 h-10 rounded-full bg-white/15 border border-white/10 flex items-center justify-center flex-shrink-0">
+							<FocusIcon size={20} />
 						</div>
 						{/* Text container with gradient fade-out mask */}
 						<div
-							className="flex-1 overflow-hidden whitespace-nowrap"
+							className="flex-1 overflow-hidden whitespace-nowrap text-left"
 							style={{
-								maskImage: 'linear-gradient(to right, black 70%, transparent 100%)',
-								WebkitMaskImage: 'linear-gradient(to right, black 70%, transparent 100%)',
+								maskImage: 'linear-gradient(to right, black 75%, transparent 100%)',
+								WebkitMaskImage: 'linear-gradient(to right, black 75%, transparent 100%)',
 							}}
 						>
-							<span className="text-sm font-semibold tracking-tight text-white block">
+							<span className="text-[14px] font-semibold tracking-tight text-white block">
 								{focusInfo.label}
 							</span>
 						</div>
@@ -224,10 +176,10 @@ export default function ControlCenterFocusSection({
 						viewBox="0 0 24 24"
 						fill="none"
 						stroke="currentColor"
-						strokeWidth="2.5"
+						strokeWidth="2.2"
 						strokeLinecap="round"
 						strokeLinejoin="round"
-						className="text-white/60 flex-shrink-0 ml-1.5"
+						className="text-white/60 flex-shrink-0 ml-1"
 					>
 						<polyline points="7 15 12 20 17 15" />
 						<polyline points="7 9 12 4 17 9" />

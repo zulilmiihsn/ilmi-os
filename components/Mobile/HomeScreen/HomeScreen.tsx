@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { DndContext, DragOverlay, MeasuringStrategy } from '@dnd-kit/core';
 
 import { ErrorBoundary } from '../../ErrorBoundary';
+import LockScreen, { consumeBootAutoLock } from '../../Desktop/LockScreen';
 import { useAppsStore } from '../../../stores/apps';
 import { isIosApp } from '../../../types';
 import { useSettingsStore } from '../../../stores/settings';
@@ -23,7 +24,8 @@ import { computeDockItems, computePageItems, getStatusBarColors } from './homeSc
 
 function HomeScreen() {
 	const allApps = useAppsStore(state => state.apps);
-	const { wallpaper, darkMode } = useSettingsStore();
+	const wallpaper = useSettingsStore(state => state.wallpaper);
+	const darkMode = useSettingsStore(state => state.darkMode);
 
 	const iosAppPositions = useAppsStore(state => state.iosAppPositions);
 	const launchApp = useAppsStore(state => state.launchApp);
@@ -54,6 +56,7 @@ function HomeScreen() {
 
 	const appContainerRef = useRef<HTMLDivElement>(null);
 	const pagesSliderRef = useRef<HTMLDivElement>(null);
+	const wallpaperRef = useRef<HTMLDivElement>(null);
 	const [currentPage, setCurrentPage] = useState(0);
 
 	const {
@@ -72,15 +75,35 @@ function HomeScreen() {
 		page1Items,
 		dockItemIds,
 		currentPage,
+		isEditing,
 		reorderIosApps,
 		setIsEditing,
 	});
 
-	// Notification Center & Control Center panels
+	// Notification Center, Control Center, and Lock Screen overlays
 	const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
 	const [isControlCenterOpen, setIsControlCenterOpen] = useState(false);
+	const [isLocked, setIsLocked] = useState<boolean>(() => consumeBootAutoLock());
 	const notificationCenterRef = useRef<HTMLDivElement>(null);
 	const controlCenterRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const checkBootLock = () => {
+			if (consumeBootAutoLock()) setIsLocked(true);
+		};
+		checkBootLock();
+		const unsubscribeHydration = useSettingsStore.persist.onFinishHydration(checkBootLock);
+		const onLockScreen = () => {
+			setIsNotificationCenterOpen(false);
+			setIsControlCenterOpen(false);
+			setIsLocked(true);
+		};
+		window.addEventListener('ilmi:lock-screen', onLockScreen);
+		return () => {
+			unsubscribeHydration();
+			window.removeEventListener('ilmi:lock-screen', onLockScreen);
+		};
+	}, []);
 
 	const handleOpenNotificationCenter = useCallback(() => {
 		triggerHaptic('light');
@@ -92,6 +115,26 @@ function HomeScreen() {
 		triggerHaptic('light');
 		setIsControlCenterOpen(true);
 		setIsNotificationCenterOpen(false);
+	}, []);
+
+	const handleCloseNotificationCenter = useCallback(() => {
+		setIsNotificationCenterOpen(false);
+	}, []);
+
+	const handleCloseControlCenter = useCallback(() => {
+		setIsControlCenterOpen(false);
+	}, []);
+
+	const handleAutoScrollPage = useCallback((dir: 'next' | 'prev') => {
+		setCurrentPage(prev => {
+			if (dir === 'next' && prev < 1) return 1;
+			if (dir === 'prev' && prev > 0) return 0;
+			return prev;
+		});
+	}, []);
+
+	const handlePreventDrag = useCallback((e: React.DragEvent) => {
+		e.preventDefault();
 	}, []);
 
 	const cancelPendingCloseRef = useRef<() => void>(() => {});
@@ -112,6 +155,11 @@ function HomeScreen() {
 		handleTouchMove,
 		handleTouchEnd,
 		handleTouchCancel,
+		handleHomePointerDown,
+		handleHomePointerMove,
+		handleHomePointerUp,
+		handleHomePointerCancel,
+		handleHomeClickCapture,
 		handleBottomPointerDown,
 		handleBottomPointerMove,
 		handleBottomPointerUp,
@@ -121,6 +169,7 @@ function HomeScreen() {
 	} = useHomeScreenGestures({
 		isDragging,
 		isDraggingRef: dragActiveRef,
+		isEditing,
 		currentApp,
 		appToOpen,
 		currentPage,
@@ -129,6 +178,7 @@ function HomeScreen() {
 		setCurrentApp,
 		appContainerRef,
 		pagesSliderRef,
+		wallpaperRef,
 		notificationCenterRef,
 		controlCenterRef,
 		isNotificationCenterOpen,
@@ -190,19 +240,31 @@ function HomeScreen() {
 			.filter((a): a is NonNullable<typeof a> => Boolean(a));
 	}, [appsMap, dockItemIds]);
 
+	const handleUnlock = useCallback(() => {
+		setIsLocked(false);
+	}, []);
+
 	const activeApp = activeId ? appsMap.get(activeId) : undefined;
 
 	return (
 		<ErrorBoundary>
 			<div
-				className="ios-homescreen w-screen h-[100dvh] overflow-hidden relative touch-pan-x"
+				className="ios-homescreen w-screen h-[100dvh] bg-[#1c1c1e] overflow-hidden relative touch-pan-x select-none"
+				onDragStart={handlePreventDrag}
 				onTouchStart={handleTouchStart}
 				onTouchMove={handleTouchMove}
 				onTouchEnd={handleTouchEnd}
 				onTouchCancel={handleTouchCancel}
+				onPointerDown={handleHomePointerDown}
+				onPointerMove={handleHomePointerMove}
+				onPointerUp={handleHomePointerUp}
+				onPointerCancel={handleHomePointerCancel}
+				onClickCapture={handleHomeClickCapture}
 			>
 				<HomeScreenHeader
 					wallpaper={wallpaper}
+					wallpaperRef={wallpaperRef}
+					currentPage={currentPage}
 					isAppOpen={Boolean(currentApp || appToOpen)}
 					isEditing={isEditing}
 					onExitEditing={exitEditing}
@@ -210,46 +272,52 @@ function HomeScreen() {
 					onOpenControlCenter={handleOpenControlCenter}
 				/>
 
-				<DndContext
-					sensors={sensors}
-					collisionDetection={pageAwareCollisionDetection}
-					onDragStart={handleDragStart}
-					onDragOver={handleDragOver}
-					onDragEnd={handleDragEnd}
-					onDragCancel={handleDragCancel}
-					measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+				<div
+					style={{ contain: 'layout style' }}
+					className={`relative z-10 w-full h-full transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+						isControlCenterOpen
+							? 'scale-[0.95] opacity-85'
+							: currentApp || appToOpen
+								? 'scale-[1.04] opacity-75'
+								: 'scale-100 opacity-100'
+					}`}
 				>
-					<DragAutoScroller
-						onChangePage={(dir: 'next' | 'prev') => {
-							if (dir === 'next' && currentPage < 1) setCurrentPage(1);
-							if (dir === 'prev' && currentPage > 0) setCurrentPage(0);
-						}}
-					/>
+					<DndContext
+						sensors={sensors}
+						collisionDetection={pageAwareCollisionDetection}
+						onDragStart={handleDragStart}
+						onDragOver={handleDragOver}
+						onDragEnd={handleDragEnd}
+						onDragCancel={handleDragCancel}
+						measuring={{ droppable: { strategy: MeasuringStrategy.WhileDragging } }}
+					>
+						<DragAutoScroller onChangePage={handleAutoScrollPage} />
 
-					<HomeScreenPages
-						isEditing={isEditing}
-						currentPage={currentPage}
-						page0Items={page0Items}
-						page1Items={page1Items}
-						appsMap={appsMap}
-						sliderRef={pagesSliderRef}
-						onAppClick={handleAppClick}
-						onEmptyPressStart={handleEmptyPressStart}
-						onEmptyPressMove={handleEmptyPressMove}
-						onEmptyPressEnd={handleEmptyPressEnd}
-					/>
+						<HomeScreenPages
+							isEditing={isEditing}
+							currentPage={currentPage}
+							page0Items={page0Items}
+							page1Items={page1Items}
+							appsMap={appsMap}
+							sliderRef={pagesSliderRef}
+							onAppClick={handleAppClick}
+							onEmptyPressStart={handleEmptyPressStart}
+							onEmptyPressMove={handleEmptyPressMove}
+							onEmptyPressEnd={handleEmptyPressEnd}
+						/>
 
-					<HomeScreenPagination
-						currentPage={currentPage}
-						totalPages={2}
-						visible={!currentApp && !appToOpen}
-						onPageChange={setCurrentPage}
-					/>
+						<HomeScreenPagination
+							currentPage={currentPage}
+							totalPages={2}
+							visible={!currentApp && !appToOpen}
+							onPageChange={setCurrentPage}
+						/>
 
-					<DragOverlay>{activeApp ? <DragOverlayAppIcon app={activeApp} /> : null}</DragOverlay>
+						<DragOverlay>{activeApp ? <DragOverlayAppIcon app={activeApp} /> : null}</DragOverlay>
 
-					<HomeScreenDock apps={dockApps} onAppClick={handleAppClick} isEditing={isEditing} />
-				</DndContext>
+						<HomeScreenDock apps={dockApps} onAppClick={handleAppClick} isEditing={isEditing} />
+					</DndContext>
+				</div>
 			</div>
 
 			<HomeScreenOverlays
@@ -269,11 +337,12 @@ function HomeScreen() {
 				controlCenterRef={controlCenterRef}
 				isNotificationCenterOpen={isNotificationCenterOpen}
 				isControlCenterOpen={isControlCenterOpen}
-				onCloseNotificationCenter={() => setIsNotificationCenterOpen(false)}
-				onCloseControlCenter={() => setIsControlCenterOpen(false)}
+				onCloseNotificationCenter={handleCloseNotificationCenter}
+				onCloseControlCenter={handleCloseControlCenter}
 				onTouchStart={handleTouchStart}
 				onTouchMove={handleTouchMove}
 				onTouchEnd={handleTouchEnd}
+				onTouchCancel={handleTouchCancel}
 				onBottomPointerDown={handleBottomPointerDown}
 				onBottomPointerMove={handleBottomPointerMove}
 				onBottomPointerUp={handleBottomPointerUp}
@@ -282,6 +351,13 @@ function HomeScreen() {
 				onOpenNotificationCenter={handleOpenNotificationCenter}
 				onOpenControlCenter={handleOpenControlCenter}
 				onOpenApp={handleAppClick}
+			/>
+
+			<LockScreen
+				isOpen={isLocked}
+				wallpaper={wallpaper}
+				variant="ios"
+				onUnlock={handleUnlock}
 			/>
 		</ErrorBoundary>
 	);

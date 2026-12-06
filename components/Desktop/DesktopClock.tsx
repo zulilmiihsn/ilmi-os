@@ -2,7 +2,12 @@
 
 import { useState, useEffect, memo } from 'react';
 
-function DesktopClock() {
+interface DesktopClockProps {
+	isOpen?: boolean;
+	onClick?: () => void;
+}
+
+function DesktopClock({ isOpen = false, onClick }: DesktopClockProps) {
 	const [currentTime, setCurrentTime] = useState('');
 	const [currentDate, setCurrentDate] = useState('');
 	const [mounted, setMounted] = useState(false);
@@ -15,7 +20,9 @@ function DesktopClock() {
 				now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
 			);
 			setCurrentDate(
-				now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+				now
+					.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+					.replace(',', '')
 			);
 		};
 
@@ -28,9 +35,19 @@ function DesktopClock() {
 	if (!mounted) return null; // Prevent hydration mismatch
 
 	return (
-		<span className="text-xs font-medium text-black dark:text-white ml-1 tabular-nums">
-			{currentDate} {currentTime}
-		</span>
+		<button
+			type="button"
+			onClick={onClick}
+			aria-label="Notification Center"
+			aria-expanded={isOpen}
+			aria-haspopup="dialog"
+			className={`h-[22px] px-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-black dark:text-white leading-none tabular-nums rounded-[4px] transition-colors cursor-default focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue ${
+				isOpen ? 'bg-black/10 dark:bg-white/15' : ''
+			}`}
+		>
+			<span>{currentDate}</span>
+			<span>{currentTime}</span>
+		</button>
 	);
 }
 

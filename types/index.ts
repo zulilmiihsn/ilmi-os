@@ -19,6 +19,13 @@ export type AppComponentName =
 	| 'Music'
 	| 'Phone'
 	| 'Safari'
+	| 'Weather'
+	| 'Reminders'
+	| 'TextEdit'
+	| 'ActivityMonitor'
+	| 'Contacts'
+	| 'VoiceMemos'
+	| 'Compass'
 	| 'placeholder';
 
 export interface DeviceInfo {
@@ -51,28 +58,20 @@ export interface WindowState {
 	};
 }
 
-export interface FileSystemItem {
-	id: string;
-	name: string;
-	type: 'file' | 'folder';
-	path: string;
-	parentId: string | null;
-	children?: FileSystemItem[];
-	content?: string;
-	size?: number;
-	createdAt: number;
-	modifiedAt: number;
-}
-
 export interface AppMetadata {
 	id: string;
 	name: string;
+	macosName?: string;
 	icon: string;
 	component: AppComponentName;
 	platform: SupportedPlatform;
 	showInDock?: boolean;
 	showOnDesktop?: boolean;
 	defaultSize?: { width: number; height: number };
+}
+
+export function getAppDisplayName(app: AppMetadata, platform: Platform): string {
+	return platform === 'macos' && app.macosName ? app.macosName : app.name;
 }
 
 export function isIosApp(app: AppMetadata): boolean {

@@ -1,6 +1,19 @@
 import { generateId } from '../id';
 import { loadFileSystem, saveFileSystem } from './storage';
-import type { FileItem } from './types';
+import { TRASH_FOLDER_ID, type FileItem } from './types';
+
+function isItemInsideTrash(items: FileItem[], item: FileItem): boolean {
+	const visited = new Set<string>();
+	let currentParent = item.parentId;
+	while (currentParent) {
+		if (currentParent === TRASH_FOLDER_ID) return true;
+		if (visited.has(currentParent)) return false;
+		visited.add(currentParent);
+		const parent = items.find(i => i.id === currentParent);
+		currentParent = parent?.parentId ?? null;
+	}
+	return false;
+}
 
 /**
  * Get items in a specific folder
@@ -89,6 +102,52 @@ export function createFile(
 }
 
 /**
+ * Create a macOS app alias file (defaulting to ~/Desktop).
+ * Returns null when storage cannot be persisted.
+ */
+export function createAppAlias(
+	appId: string,
+	displayName: string,
+	icon: string,
+	parentId: string | null = 'folder-desktop'
+): FileItem | null {
+	const fs = loadFileSystem();
+	const now = new Date().toISOString();
+
+	const existingNames = new Set(
+		fs.items.filter(item => item.parentId === parentId).map(item => item.name)
+	);
+	let name = displayName;
+	if (existingNames.has(name)) {
+		name = `${displayName} alias`;
+		let suffix = 2;
+		while (existingNames.has(name)) {
+			name = `${displayName} alias ${suffix}`;
+			suffix += 1;
+		}
+	}
+
+	const aliasItem: FileItem = {
+		id: generateId('alias'),
+		name,
+		type: 'file',
+		parentId,
+		size: 4096,
+		modified: now,
+		created: now,
+		icon,
+		aliasAppId: appId,
+	};
+
+	fs.items.push(aliasItem);
+	if (!saveFileSystem(fs)) {
+		return null;
+	}
+
+	return aliasItem;
+}
+
+/**
  * Delete an item (and all its children if it's a folder)
  */
 export function deleteItem(id: string): boolean {
@@ -99,10 +158,13 @@ export function deleteItem(id: string): boolean {
 
 	const idsToDelete = new Set<string>([id]);
 	if (item.type === 'folder') {
+		const visited = new Set<string>([id]);
 		const collectChildren = (parentId: string) => {
 			fs.items
 				.filter(i => i.parentId === parentId)
 				.forEach(child => {
+					if (visited.has(child.id)) return;
+					visited.add(child.id);
 					idsToDelete.add(child.id);
 					if (child.type === 'folder') {
 						collectChildren(child.id);
@@ -141,9 +203,12 @@ export function moveItem(id: string, newParentId: string | null): boolean {
 
 	// Prevent moving a folder into itself or its children
 	if (item.type === 'folder') {
+		const visited = new Set<string>();
 		let currentParent = newParentId;
 		while (currentParent) {
 			if (currentParent === id) return false;
+			if (visited.has(currentParent)) return false;
+			visited.add(currentParent);
 			const parent = fs.items.find(i => i.id === currentParent);
 			currentParent = parent?.parentId || null;
 		}
@@ -163,13 +228,94 @@ export function getItemCount(folderId: string): number {
 }
 
 /**
- * Search items by name
+ * Search items by name (excludes trashed items)
  */
 export function searchItems(query: string): FileItem[] {
 	const fs = loadFileSystem();
 	const lowerQuery = query.toLowerCase();
 
-	return fs.items.filter(item => item.name.toLowerCase().includes(lowerQuery));
+	return fs.items.filter(
+		item => !isItemInsideTrash(fs.items, item) && item.name.toLowerCase().includes(lowerQuery)
+	);
+}
+
+/**
+ * Get items currently sitting directly in Trash
+ */
+export function getTrashItems(): FileItem[] {
+	const fs = loadFileSystem();
+	return fs.items.filter(item => item.parentId === TRASH_FOLDER_ID);
+}
+
+/**
+ * Move an item into Trash, remembering its previous parent for Put Back
+ */
+export function moveToTrash(id: string): boolean {
+	const fs = loadFileSystem();
+	const item = fs.items.find(i => i.id === id);
+
+	if (!item || item.parentId === TRASH_FOLDER_ID) return false;
+
+	const now = new Date().toISOString();
+	item.trashedFrom = item.parentId;
+	item.parentId = TRASH_FOLDER_ID;
+	item.trashedAt = now;
+	item.modified = now;
+	return saveFileSystem(fs);
+}
+
+/**
+ * Restore a trashed item back to its original parent (or Home root if parent is gone)
+ */
+export function restoreFromTrash(id: string): boolean {
+	const fs = loadFileSystem();
+	const item = fs.items.find(i => i.id === id);
+
+	if (!item || item.parentId !== TRASH_FOLDER_ID) return false;
+
+	const originalParentId = item.trashedFrom ?? null;
+	const originalParent = originalParentId
+		? fs.items.find(
+				candidate =>
+					candidate.id === originalParentId &&
+					candidate.type === 'folder' &&
+					!isItemInsideTrash(fs.items, candidate)
+			)
+		: null;
+
+	item.parentId = originalParent ? originalParent.id : null;
+	delete item.trashedFrom;
+	delete item.trashedAt;
+	item.modified = new Date().toISOString();
+	return saveFileSystem(fs);
+}
+
+/**
+ * Permanently delete all items inside Trash (including nested descendants of trashed folders)
+ */
+export function emptyTrash(): boolean {
+	const fs = loadFileSystem();
+	const trashedRoots = fs.items.filter(item => item.parentId === TRASH_FOLDER_ID);
+	if (trashedRoots.length === 0) return true;
+
+	const idsToDelete = new Set<string>();
+	const visited = new Set<string>();
+
+	const collect = (id: string) => {
+		if (visited.has(id)) return;
+		visited.add(id);
+		idsToDelete.add(id);
+		const item = fs.items.find(i => i.id === id);
+		if (item?.type === 'folder') {
+			fs.items
+				.filter(child => child.parentId === id)
+				.forEach(child => collect(child.id));
+		}
+	};
+
+	trashedRoots.forEach(root => collect(root.id));
+	fs.items = fs.items.filter(item => !idsToDelete.has(item.id));
+	return saveFileSystem(fs);
 }
 
 /**

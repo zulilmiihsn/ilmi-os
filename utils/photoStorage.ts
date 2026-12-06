@@ -54,11 +54,19 @@ export function subscribePhotosChanged(listener: () => void): () => void {
 	};
 }
 
+export function isSafePhotoUrl(url: string): boolean {
+	if (url.length === 0) return false;
+	if (url.startsWith('data:image/') || url.startsWith('data:video/') || url.startsWith('blob:')) {
+		return true;
+	}
+	return url.startsWith('/') && !url.startsWith('//');
+}
+
 export function isValidStoredPhoto(value: unknown): value is StoredPhoto {
 	if (typeof value !== 'object' || value === null) return false;
 	const record = value as Record<string, unknown>;
 	if (typeof record.id !== 'string' || record.id.length === 0) return false;
-	if (typeof record.url !== 'string' || record.url.length === 0) return false;
+	if (typeof record.url !== 'string' || !isSafePhotoUrl(record.url)) return false;
 	if (typeof record.date !== 'string') return false;
 	if (record.type !== 'photo' && record.type !== 'video') return false;
 	if (record.source !== undefined && record.source !== 'camera' && record.source !== 'import') {
@@ -80,7 +88,7 @@ export function isValidStoredPhoto(value: unknown): value is StoredPhoto {
 function parseStoredPhoto(value: unknown): StoredPhoto | null {
 	if (typeof value !== 'object' || value === null) return null;
 	const record = value as Record<string, unknown>;
-	if (typeof record.url !== 'string' || record.url.length === 0) return null;
+	if (typeof record.url !== 'string' || !isSafePhotoUrl(record.url)) return null;
 
 	const id = typeof record.id === 'string' && record.id.length > 0 ? record.id : null;
 	if (!id) return null;

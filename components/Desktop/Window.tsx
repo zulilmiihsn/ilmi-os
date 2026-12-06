@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, memo, type ComponentType } from 'react';
 import { useWindowsStore } from '../../stores/windows';
 import { useAppsStore } from '../../stores/apps';
 import type { WindowState } from '../../types';
@@ -10,6 +10,7 @@ import { useWindowDragResize } from './Window/useWindowDragResize';
 import WindowHeader from './Window/WindowHeader';
 import SnapPreviewOverlay from './Window/SnapPreviewOverlay';
 import type { ExposeTile } from '../../utils/exposeLayout';
+import { computeTileRect, type TileAction } from '../../utils/windowSnap';
 
 interface WindowProps {
 	window: WindowState;
@@ -19,15 +20,51 @@ interface WindowProps {
 	onExposeSelect?: (id: string) => void;
 }
 
-export default function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps) {
+const WindowAppBody = memo(function WindowAppBody({
+	Component,
+	appName,
+}: {
+	Component: ComponentType | null;
+	appName: string | undefined;
+}) {
+	return (
+		<div className="absolute inset-0 overflow-auto macos-scrollbar">
+			{Component ? (
+				<Component />
+			) : (
+				<div className="p-4 flex items-center justify-center h-full text-gray-400">
+					<div className="text-center">
+						<p className="font-medium">App: {appName}</p>
+						<p className="text-sm">Under Development</p>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+});
+
+function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps) {
 	const [isClosing, setIsClosing] = useState(false);
 	const [isMinimizing, setIsMinimizing] = useState(false);
 	const [isOpening, setIsOpening] = useState(true);
+	const [viewport, setViewport] = useState(() => ({
+		width: typeof window !== 'undefined' ? window.innerWidth : 1440,
+		height: typeof window !== 'undefined' ? window.innerHeight : 900,
+	}));
 	// Restore replays the minimize trip in reverse (macOS behavior). It starts
 	// during render — not in an effect — so the first paint is already at the
 	// dock icon instead of flashing full-size for a frame.
 	const [isRestoring, setIsRestoring] = useState(false);
 	const [prevMinimized, setPrevMinimized] = useState(windowProp.isMinimized);
+
+	useEffect(() => {
+		const onResize = () => {
+			setViewport({ width: window.innerWidth, height: window.innerHeight });
+		};
+		onResize();
+		window.addEventListener('resize', onResize);
+		return () => window.removeEventListener('resize', onResize);
+	}, []);
 
 	const windowState = useWindowsStore(
 		state => state.windows.find(w => w.id === windowProp.id) || windowProp
@@ -53,14 +90,24 @@ export default function Window({ window: windowProp, exposeTile, onExposeSelect 
 
 	useEffect(() => {
 		if (!isOpening) return;
-		const timer = setTimeout(() => setIsOpening(false), TIMING.WINDOW_OPEN_DELAY);
-		return () => clearTimeout(timer);
+		// Double rAF guarantees the browser paints at least one frame in the initial
+		// opening state (dock rect or 0.92 scale) before transitioning to full size.
+		let raf2 = 0;
+		const raf1 = requestAnimationFrame(() => {
+			raf2 = requestAnimationFrame(() => {
+				setIsOpening(false);
+			});
+		});
+		return () => {
+			cancelAnimationFrame(raf1);
+			if (raf2) cancelAnimationFrame(raf2);
+		};
 	}, [isOpening]);
 
 	const handleClose = useCallback(() => {
 		setIsClosing(true);
 		const id = windowState.id;
-		setTimeout(() => useWindowsStore.getState().closeWindow(id), TIMING.WINDOW_CLOSE_DURATION);
+		setTimeout(() => useWindowsStore.getState().closeWindow(id), 200);
 	}, [windowState.id]);
 
 	// A restore (Show All) flips isMinimized back while the stale minimizing
@@ -92,13 +139,17 @@ export default function Window({ window: windowProp, exposeTile, onExposeSelect 
 		// Double rAF: let the small frame paint before growing to full size.
 		// Keyed on the state itself (not the restore edge) so a StrictMode
 		// remount reschedules instead of stranding the window at dock size.
+		let raf2 = 0;
 		const raf1 = requestAnimationFrame(() => {
-			requestAnimationFrame(() => {
+			raf2 = requestAnimationFrame(() => {
 				setIsRestoring(false);
 				interactionRef.current.minimizeTarget = null;
 			});
 		});
-		return () => cancelAnimationFrame(raf1);
+		return () => {
+			cancelAnimationFrame(raf1);
+			if (raf2) cancelAnimationFrame(raf2);
+		};
 	}, [isRestoring, interactionRef]);
 
 	const handleMinimize = useCallback(() => {
@@ -126,6 +177,26 @@ export default function Window({ window: windowProp, exposeTile, onExposeSelect 
 		useWindowsStore.getState().maximizeWindow(windowState.id);
 	}, [windowState.id]);
 
+	const handleTile = useCallback(
+		(action: TileAction) => {
+			if (typeof window === 'undefined') return;
+			const rect = computeTileRect(action, windowState.width, windowState.height, {
+				width: window.innerWidth,
+				height: window.innerHeight,
+			});
+			const store = useWindowsStore.getState();
+			store.updateWindow(windowState.id, {
+				x: rect.x,
+				y: rect.y,
+				width: rect.width,
+				height: rect.height,
+				isMaximized: false,
+			});
+			store.focusWindow(windowState.id);
+		},
+		[windowState.id, windowState.width, windowState.height]
+	);
+
 	const handleActivate = useCallback(() => {
 		if (!windowState.isFocused) {
 			useWindowsStore.getState().focusWindow(windowState.id);
@@ -144,15 +215,14 @@ export default function Window({ window: windowProp, exposeTile, onExposeSelect 
 		[handleMaximize]
 	);
 
-	// Minimize/restore edge handled during render — BEFORE the minimized
-	// early-return below, or the restore trip never starts (and the stale
-	// minimizing state strands the window at dock size with zero opacity).
-	// The commit that flips isMinimized paints small immediately (no
-	// full-size flash), then the effect above grows the window back after
-	// paint. Idempotent under double render.
+	// Minimize/restore edge handled during render — so the commit that flips
+	// isMinimized paints at the dock icon immediately (no full-size flash),
+	// then the effect above grows the window back after paint.
 	if (prevMinimized !== windowState.isMinimized) {
 		setPrevMinimized(windowState.isMinimized);
-		if (prevMinimized && !windowState.isMinimized) {
+		if (windowState.isMinimized) {
+			setIsMinimizing(false);
+		} else if (prevMinimized) {
 			setIsMinimizing(false);
 			if (interactionRef.current.minimizeTarget) {
 				setIsRestoring(true);
@@ -160,63 +230,121 @@ export default function Window({ window: windowProp, exposeTile, onExposeSelect 
 		}
 	}
 
-	if (windowState.isMinimized && !exposeTile) return null;
+	// Keep minimized windows mounted so in-memory app state (tabs, unsaved drafts,
+	// scroll position, split widths, running audio) survives minimize/restore like macOS.
+	const isHiddenMinimized = windowState.isMinimized && !exposeTile;
+
+	useEffect(() => {
+		const el = windowRef.current;
+		if (!el) return;
+		el.inert = isHiddenMinimized;
+		if (
+			isHiddenMinimized &&
+			document.activeElement instanceof HTMLElement &&
+			el.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
+	}, [isHiddenMinimized, windowRef]);
 
 	const windowStyle: React.CSSProperties = { zIndex: windowState.zIndex, top: 0, left: 0 };
+	const fullPxWidth = Math.max(WINDOW.MIN_WIDTH, viewport.width);
+	const fullPxHeight = Math.max(WINDOW.MIN_HEIGHT, viewport.height - 28);
+	const restingWidth = windowState.isMaximized ? `${fullPxWidth}px` : `${windowState.width}px`;
+	const restingHeight = windowState.isMaximized ? `${fullPxHeight}px` : `${windowState.height}px`;
+	const restingTransform = windowState.isMaximized
+		? 'translate3d(0, 28px, 0)'
+		: `translate3d(${windowState.x}px, ${windowState.y}px, 0)`;
 
-	if (exposeTile) {
+	if (isHiddenMinimized) {
+		// Preserve laid-out dimensions & React state while skipping GPU paint/rasterization.
+		windowStyle.width = restingWidth;
+		windowStyle.height = restingHeight;
+		windowStyle.transform = restingTransform;
+		windowStyle.visibility = 'hidden';
+		windowStyle.contentVisibility = 'hidden';
+		windowStyle.opacity = 0;
+		windowStyle.pointerEvents = 'none';
+		windowStyle.transition = 'none';
+	} else if (exposeTile) {
 		// Exposé overrides geometry: scale the stored size into the tile.
-		// The existing 250ms transition animates windows into place for free.
 		windowStyle.width = `${windowState.width}px`;
 		windowStyle.height = `${windowState.height}px`;
 		windowStyle.transform = `translate3d(${exposeTile.x}px, ${exposeTile.y}px, 0) scale(${exposeTile.scale})`;
 		windowStyle.transformOrigin = 'top left';
 		windowStyle.opacity = 1;
+		windowStyle.transition =
+			'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
 	} else if ((isMinimizing || isRestoring) && interactionRef.current.minimizeTarget) {
 		const target = interactionRef.current.minimizeTarget;
 		windowStyle.width = `${target.width}px`;
 		windowStyle.height = `${target.height}px`;
 		windowStyle.transform = `translate3d(${target.x}px, ${target.y}px, 0)`;
 		windowStyle.opacity = 0;
+		windowStyle.transition = isRestoring
+			? 'none'
+			: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
 	} else if (isOpening && windowState.originRect) {
 		windowStyle.width = `${windowState.originRect.width}px`;
 		windowStyle.height = `${windowState.originRect.height}px`;
 		windowStyle.transform = `translate3d(${windowState.originRect.x}px, ${windowState.originRect.y}px, 0)`;
 		windowStyle.opacity = 0;
+		windowStyle.transition = 'none';
+	} else if (isOpening) {
+		windowStyle.width = restingWidth;
+		windowStyle.height = restingHeight;
+		windowStyle.transform = `${restingTransform} scale(0.92)`;
+		windowStyle.opacity = 0;
+		windowStyle.transition = 'none';
 	} else {
-		windowStyle.width = windowState.isMaximized ? '100%' : `${windowState.width}px`;
-		windowStyle.height = windowState.isMaximized ? 'calc(100% - 28px)' : `${windowState.height}px`;
-		const transform = windowState.isMaximized
-			? 'translate3d(0, 28px, 0)'
-			: `translate3d(${windowState.x}px, ${windowState.y}px, 0)`;
-		windowStyle.transform = isClosing ? `${transform} scale(0.9)` : transform;
+		windowStyle.width = restingWidth;
+		windowStyle.height = restingHeight;
+		windowStyle.transform = isClosing ? `${restingTransform} scale(0.95)` : restingTransform;
+		windowStyle.opacity = isClosing ? 0 : 1;
+		windowStyle.transition =
+			isDragging || isResizing
+				? 'none'
+				: isClosing
+					? 'transform 180ms cubic-bezier(0.32, 0, 0.67, 0), opacity 160ms ease'
+					: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, border-radius 240ms ease';
 	}
+
+	const isMaximizedFull =
+		windowState.isMaximized && !exposeTile && !isMinimizing && !isRestoring;
+
+	const isAnimatingTransform =
+		isDragging || isResizing || isOpening || isMinimizing || isRestoring || isClosing || Boolean(exposeTile);
 
 	const containerClasses = [
 		'fixed flex flex-col',
-		windowState.isMaximized ? 'rounded-none' : 'rounded-xl',
+		isMaximizedFull
+			? 'rounded-none border-0 shadow-none bg-white dark:bg-[#1e1e20]'
+			: 'rounded-xl border border-black/10 dark:border-white/10 shadow-[0_0_0_1px_rgba(255,255,255,0.1)]',
 		'overflow-hidden',
-		'border border-black/10 dark:border-white/10',
-		'shadow-[0_0_0_1px_rgba(255,255,255,0.1)]',
-		'will-change-[transform,width,height]',
-		'transition-[transform,width,height,opacity] duration-[250ms] ease-[cubic-bezier(0.2,0,0,1)]',
+		isAnimatingTransform ? 'will-change-transform' : '',
 		exposeTile ? 'expose-tile cursor-pointer' : '',
-		windowState.isFocused
-			? 'shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5),0_0_1px_0_rgba(0,0,0,0.5)] dark:shadow-[0_30px_80px_-10px_rgba(0,0,0,0.6)] z-50'
-			: 'shadow-[0_10px_30px_-5px_rgba(0,0,0,0.2)] grayscale-[0.05] opacity-95 z-10',
-		isOpening && !windowState.originRect ? 'opacity-0 scale-95' : 'opacity-100',
-		isClosing ? 'opacity-0 pointer-events-none' : '',
+		isMaximizedFull
+			? windowState.isFocused
+				? 'z-50'
+				: 'z-10'
+			: windowState.isFocused
+				? 'shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5),0_0_1px_0_rgba(0,0,0,0.5)] dark:shadow-[0_30px_80px_-10px_rgba(0,0,0,0.6)] z-50'
+				: 'shadow-[0_10px_30px_-5px_rgba(0,0,0,0.2)] opacity-95 z-10',
+		isClosing ? 'pointer-events-none' : '',
 	]
 		.filter(Boolean)
 		.join(' ');
 
 	return (
 		<>
-			{!exposeTile && <SnapPreviewOverlay zone={snapZone} zIndex={windowState.zIndex} />}
+			{!exposeTile && !isHiddenMinimized && (
+				<SnapPreviewOverlay zone={snapZone} zIndex={windowState.zIndex} />
+			)}
 			<div
 				ref={windowRef}
 				className={containerClasses}
 				style={windowStyle}
+				aria-hidden={isHiddenMinimized || undefined}
 				onMouseDownCapture={exposeTile ? undefined : handleActivate}
 				onMouseDown={exposeTile ? undefined : e => handleMouseDown(e, windowState)}
 				onDoubleClick={exposeTile ? undefined : handleDoubleClick}
@@ -241,46 +369,62 @@ export default function Window({ window: windowProp, exposeTile, onExposeSelect 
 					onClose={handleClose}
 					onMinimize={handleMinimize}
 					onMaximize={handleMaximize}
+					onTile={exposeTile ? undefined : handleTile}
 				/>
 
 				<div
+					style={{ contain: 'layout style' }}
 					className={`window-content flex-1 bg-white dark:bg-[#1E1E1E] text-black dark:text-white overflow-hidden relative ${
 						!windowState.isFocused ? 'pointer-events-none opacity-95' : ''
 					}`}
 				>
-					<div className="absolute inset-0 overflow-auto macos-scrollbar">
-						{Component && <Component />}
-						{!Component && (
-							<div className="p-4 flex items-center justify-center h-full text-gray-400">
-								<div className="text-center">
-									<p className="font-medium">App: {app?.name}</p>
-									<p className="text-sm">Under Development</p>
-								</div>
-							</div>
-						)}
-					</div>
+					<WindowAppBody Component={Component} appName={app?.name} />
 					{!windowState.isFocused && <div className="absolute inset-0 z-10" />}
 				</div>
 
 				{!windowState.isMaximized && !exposeTile && (
-					<button
-						className="absolute bottom-0 right-0 w-6 h-6 cursor-nwse-resize z-50 opacity-0 focus-visible:opacity-100 focus-visible:bg-ios-blue/40 focus-visible:rounded-tl-lg focus:outline-none"
-						onMouseDown={e => handleResizeStart(e, windowState)}
-						onKeyDown={e => {
-							if (e.key !== 'Enter' && e.key !== ' ') return;
-							e.preventDefault();
-							// Keyboard alternative: toggle a 100px step so keyboard
-							// users are not limited to pointer resizing.
-							useWindowsStore.getState().updateWindow(windowState.id, {
-								width: Math.max(320, windowState.width + (e.shiftKey ? -100 : 100)),
-								height: Math.max(200, windowState.height + (e.shiftKey ? -100 : 100)),
-							});
-						}}
-						aria-label="Resize"
-						tabIndex={0}
-					/>
+					<>
+						<div
+							aria-hidden="true"
+							className="absolute top-0 right-0 bottom-6 w-1.5 cursor-ew-resize z-40"
+							onMouseDown={e => handleResizeStart(e, windowState, 'e')}
+						/>
+						<div
+							aria-hidden="true"
+							className="absolute top-0 left-0 bottom-4 w-1.5 cursor-ew-resize z-40"
+							onMouseDown={e => handleResizeStart(e, windowState, 'w')}
+						/>
+						<div
+							aria-hidden="true"
+							className="absolute bottom-0 left-4 right-6 h-1.5 cursor-ns-resize z-40"
+							onMouseDown={e => handleResizeStart(e, windowState, 's')}
+						/>
+						<div
+							aria-hidden="true"
+							className="absolute bottom-0 left-0 w-4 h-4 cursor-nesw-resize z-50"
+							onMouseDown={e => handleResizeStart(e, windowState, 'sw')}
+						/>
+						<button
+							className="absolute bottom-0 right-0 w-6 h-6 cursor-nwse-resize z-50 opacity-0 focus-visible:opacity-100 focus-visible:bg-ios-blue/40 focus-visible:rounded-tl-lg focus:outline-none"
+							onMouseDown={e => handleResizeStart(e, windowState)}
+							onKeyDown={e => {
+								if (e.key !== 'Enter' && e.key !== ' ') return;
+								e.preventDefault();
+								// Keyboard alternative: toggle a 100px step so keyboard
+								// users are not limited to pointer resizing.
+								useWindowsStore.getState().updateWindow(windowState.id, {
+									width: Math.max(320, windowState.width + (e.shiftKey ? -100 : 100)),
+									height: Math.max(200, windowState.height + (e.shiftKey ? -100 : 100)),
+								});
+							}}
+							aria-label="Resize"
+							tabIndex={0}
+						/>
+					</>
 				)}
 			</div>
 		</>
 	);
 }
+
+export default memo(Window);

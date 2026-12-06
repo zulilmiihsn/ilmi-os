@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useSettingsStore } from '../../stores/settings';
 import { createUniqueFolder } from '../../utils/fileSystem';
+import { cleanUpDesktopPositions } from '../../utils/desktopIconPositions';
 
 interface ContextMenuProps {
 	x: number;
@@ -62,9 +63,13 @@ export default function ContextMenu({ x, y, onClose }: ContextMenuProps) {
 		{
 			label: 'New Folder',
 			action: () => {
-				if (createUniqueFolder('Untitled Folder', 'folder-desktop')) {
-					dispatchOpenApp('finder');
-				}
+				createUniqueFolder('Untitled Folder', 'folder-desktop');
+			},
+		},
+		{
+			label: 'Clean Up',
+			action: () => {
+				cleanUpDesktopPositions();
 			},
 		},
 		{
@@ -81,7 +86,14 @@ export default function ContextMenu({ x, y, onClose }: ContextMenuProps) {
 			action: () => useSettingsStore.getState().toggleDarkMode(),
 		},
 		{ type: 'separator' },
-		{ label: 'Refresh', action: () => window.location.reload() },
+		{
+			label: 'Get Info',
+			action: () => dispatchOpenApp('settings'),
+		},
+		{
+			label: 'Open Terminal',
+			action: () => dispatchOpenApp('terminal'),
+		},
 	];
 
 	return (
@@ -89,7 +101,7 @@ export default function ContextMenu({ x, y, onClose }: ContextMenuProps) {
 			ref={menuRef}
 			role="menu"
 			aria-label="Desktop context menu"
-			className="fixed z-[9999] min-w-[200px] py-1.5 rounded-lg bg-white/80 dark:bg-[#1e1e1e]/80 backdrop-blur-xl border border-white/20 dark:border-white/10 shadow-xl text-sm select-none animate-in fade-in zoom-in-95 duration-100"
+			className="fixed z-[9999] min-w-[216px] p-1.5 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] text-[13px] leading-snug select-none animate-in fade-in zoom-in-95 duration-150"
 			style={{
 				left: Math.max(4, x),
 				top: Math.max(32, y),
@@ -97,7 +109,13 @@ export default function ContextMenu({ x, y, onClose }: ContextMenuProps) {
 		>
 			{menuItems.map((item, index) => {
 				if (item.type === 'separator') {
-					return <div key={index} className="h-px my-1 mx-3 bg-gray-400/20 dark:bg-white/10" />;
+					return (
+						<div
+							key={index}
+							role="separator"
+							className="h-px my-1 mx-2 bg-black/10 dark:bg-white/10"
+						/>
+					);
 				}
 
 				return (
@@ -107,10 +125,10 @@ export default function ContextMenu({ x, y, onClose }: ContextMenuProps) {
 						role="menuitem"
 						disabled={item.disabled}
 						className={`
-							w-[calc(100%-0.5rem)] text-left px-4 py-1.5 mx-1 rounded-md cursor-default
+							w-full text-left px-3 py-1.5 rounded-[7px] cursor-default
 							flex items-center justify-between
-							${item.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-ios-blue hover:text-white'}
-							text-gray-800 dark:text-gray-100 transition-colors duration-75
+							${item.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-ios-blue hover:text-white focus-visible:bg-ios-blue focus-visible:text-white active:scale-[0.98]'}
+							text-gray-900 dark:text-gray-100 transition-colors duration-75 focus:outline-none
 						`}
 						onClick={e => {
 							e.stopPropagation();

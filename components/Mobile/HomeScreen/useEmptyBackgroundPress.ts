@@ -6,9 +6,9 @@ import { triggerHaptic } from '../../../utils/haptic';
 // iOS long-press on empty home area enters edit mode; a quick tap on empty
 // area leaves it. Icons keep their dnd-kit sensors — this only arms on
 // background, so drags, swipes, and icon taps are untouched.
-const LONG_PRESS_MS = 500;
+const LONG_PRESS_MS = 550;
 const TAP_MS = 350;
-const PRESS_TOLERANCE_PX = 12;
+const PRESS_TOLERANCE_PX = 6;
 
 interface UseEmptyBackgroundPressProps {
 	isEditing: boolean;

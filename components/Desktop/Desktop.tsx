@@ -8,10 +8,21 @@ import Dock from './Dock';
 import Window from './Window';
 import ContextMenu from './ContextMenu';
 import AppSwitcher from './AppSwitcher';
+import AboutMacModal from './AboutMacModal';
+import LockScreen, { consumeBootAutoLock } from './LockScreen';
+import NotificationBanner from '../Mobile/NotificationBanner';
 import { useWindowsStore } from '../../stores/windows';
 import { useAppsStore } from '../../stores/apps';
 import { useSettingsStore, isImageWallpaper } from '../../stores/settings';
 import { WINDOW } from '../../constants';
+import { createAppAlias } from '../../utils/fileSystem';
+import {
+	DESKTOP_ICON_HEIGHT,
+	DESKTOP_ICON_WIDTH,
+	loadDesktopPositionsResult,
+	setDesktopIconPosition,
+	snapDesktopIconToGrid,
+} from '../../utils/desktopIconPositions';
 import { isMacosApp } from '../../types';
 import { layoutExposeTiles } from '../../utils/exposeLayout';
 import {
@@ -50,10 +61,13 @@ function restoreSavedFocus(ref: React.MutableRefObject<Element | null>): void {
 
 function Desktop() {
 	const windows = useWindowsStore(state => state.windows);
-	const { wallpaper } = useSettingsStore();
+	const wallpaper = useSettingsStore(state => state.wallpaper);
 	const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 	const [selectedIconId, setSelectedIconId] = useState<string | null>(null);
 	const [exposeOpen, setExposeOpen] = useState(false);
+	const [isAboutOpen, setIsAboutOpen] = useState(false);
+	const [isLocked, setIsLocked] = useState<boolean>(() => consumeBootAutoLock());
+	const [viewport, setViewport] = useState({ width: 0, height: 0 });
 	const [switcher, setSwitcher] = useState<SwitcherState>(CLOSED_SWITCHER);
 	const switcherRef = useRef<SwitcherState>(CLOSED_SWITCHER);
 	const prevFocusRef = useRef<Element | null>(null);
@@ -104,6 +118,7 @@ function Desktop() {
 		};
 
 		const onKeyDown = (e: KeyboardEvent) => {
+			if (isLocked) return;
 			if (switcherRef.current.open) {
 				const nav = resolveSwitcherKey(e);
 				if (!nav) return;
@@ -169,7 +184,39 @@ function Desktop() {
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 		};
-	}, [exposeOpen, enterExpose, exitExpose, updateSwitcher, cancelSwitcher, commitSwitcherWindow]);
+	}, [
+		isLocked,
+		exposeOpen,
+		enterExpose,
+		exitExpose,
+		updateSwitcher,
+		cancelSwitcher,
+		commitSwitcherWindow,
+	]);
+
+	useEffect(() => {
+		const checkBootLock = () => {
+			if (consumeBootAutoLock()) setIsLocked(true);
+		};
+		checkBootLock();
+		const unsubscribeHydration = useSettingsStore.persist.onFinishHydration(checkBootLock);
+		const onLockScreen = () => {
+			setContextMenu(null);
+			setIsAboutOpen(false);
+			setIsLocked(true);
+		};
+		const onOpenAboutMac = () => {
+			setContextMenu(null);
+			setIsAboutOpen(true);
+		};
+		window.addEventListener('ilmi:lock-screen', onLockScreen);
+		window.addEventListener('ilmi:open-about-mac', onOpenAboutMac);
+		return () => {
+			unsubscribeHydration();
+			window.removeEventListener('ilmi:lock-screen', onLockScreen);
+			window.removeEventListener('ilmi:open-about-mac', onOpenAboutMac);
+		};
+	}, []);
 
 	useEffect(() => {
 		if (exposeOpen && windows.length === 0) exitExpose();
@@ -191,10 +238,10 @@ function Desktop() {
 				winStore.focusWindow(existing.id);
 			} else {
 				winStore.openWindow({
-					title: app.name,
+					title: app.macosName ?? app.name,
 					appId: app.id,
-					x: WINDOW.DEFAULT_X + Math.random() * 40,
-					y: WINDOW.DEFAULT_Y + Math.random() * 40,
+					x: Math.round(WINDOW.DEFAULT_X + Math.random() * 40),
+					y: Math.round(WINDOW.DEFAULT_Y + Math.random() * 40),
 					width: app.defaultSize?.width ?? WINDOW.DEFAULT_WIDTH,
 					height: app.defaultSize?.height ?? WINDOW.DEFAULT_HEIGHT,
 					isMaximized: false,
@@ -206,21 +253,70 @@ function Desktop() {
 		return () => window.removeEventListener('ilmi:open-app', onOpenApp);
 	}, []);
 
+	useEffect(() => {
+		const syncViewport = () => {
+			setViewport({ width: window.innerWidth, height: window.innerHeight });
+		};
+		syncViewport();
+		window.addEventListener('resize', syncViewport);
+		return () => window.removeEventListener('resize', syncViewport);
+	}, []);
+
 	const exposeTiles = useMemo(() => {
 		if (!exposeOpen) return {};
+		const width = viewport.width || window.innerWidth;
+		const height = viewport.height || window.innerHeight;
 		// Reserve the menubar strip on top and the dock zone at the bottom.
 		const tiles = layoutExposeTiles(
 			windows.map(w => ({ id: w.id, width: w.width, height: w.height })),
-			{ width: window.innerWidth, height: Math.max(1, window.innerHeight - 170) }
+			{ width, height: Math.max(1, height - 170) }
 		);
 		for (const tile of Object.values(tiles)) tile.y += 40;
 		return tiles;
-	}, [exposeOpen, windows]);
+	}, [exposeOpen, windows, viewport]);
 
 	return (
 		<ErrorBoundary>
 			<div
 				className="desktop w-screen h-[100dvh] overflow-hidden relative font-sans select-none"
+				onDragOver={e => {
+					if (e.dataTransfer.types.includes('application/x-ilmi-app-alias')) {
+						e.preventDefault();
+						e.dataTransfer.dropEffect = 'link';
+					}
+				}}
+				onDrop={e => {
+					const raw = e.dataTransfer.getData('application/x-ilmi-app-alias');
+					if (!raw) return;
+					e.preventDefault();
+					try {
+						const parsed = JSON.parse(raw) as { appId?: unknown };
+						if (typeof parsed.appId !== 'string') return;
+						const app = useAppsStore
+							.getState()
+							.apps.find(a => a.id === parsed.appId && isMacosApp(a));
+						if (!app) return;
+						const created = createAppAlias(
+							app.id,
+							app.macosName ?? app.name,
+							app.icon,
+							'folder-desktop'
+						);
+						if (created) {
+							const loaded = loadDesktopPositionsResult();
+							const occupied = Object.values(loaded.positions);
+							const snapped = snapDesktopIconToGrid(
+								e.clientX - DESKTOP_ICON_WIDTH / 2,
+								e.clientY - DESKTOP_ICON_HEIGHT / 2,
+								{ width: window.innerWidth, height: window.innerHeight },
+								occupied
+							);
+							setDesktopIconPosition(created.id, snapped);
+						}
+					} catch {
+						// Ignore malformed drag payload
+					}
+				}}
 				onContextMenu={e => {
 					e.preventDefault();
 					setContextMenu({ x: e.pageX, y: e.pageY });
@@ -230,7 +326,7 @@ function Desktop() {
 					if (selectedIconId !== null) setSelectedIconId(null);
 				}}
 			>
-				<div className="wallpaper absolute inset-0 z-0 select-none will-change-transform">
+				<div className="wallpaper absolute inset-0 z-0 select-none">
 					{isImageWallpaper(wallpaper) ? (
 						<Image
 							src={wallpaper}
@@ -256,7 +352,7 @@ function Desktop() {
 				))}
 				{exposeOpen && (
 					<div
-						className="expose-dim fixed inset-0 z-40 bg-black/45"
+						className="expose-dim fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] animate-in fade-in duration-200"
 						onClick={exitExpose}
 						aria-hidden="true"
 					/>
@@ -270,9 +366,23 @@ function Desktop() {
 					/>
 				)}
 				<Dock />
+				<NotificationBanner />
 				{contextMenu && (
 					<ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)} />
 				)}
+				<AboutMacModal
+					isOpen={isAboutOpen}
+					onClose={() => setIsAboutOpen(false)}
+					onMoreInfo={() => {
+						setIsAboutOpen(false);
+						window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: 'settings' }));
+					}}
+				/>
+				<LockScreen
+					isOpen={isLocked}
+					wallpaper={wallpaper}
+					onUnlock={() => setIsLocked(false)}
+				/>
 			</div>
 		</ErrorBoundary>
 	);

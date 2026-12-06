@@ -87,13 +87,14 @@ export default memo(SortableAppIcon, (prevProps, nextProps) => {
 		return prevProps.id === nextProps.id;
 	}
 
-	// For app icons, check id, app.id, isEmpty, isDock
+	// For app icons, check id, app.id, isEmpty, isDock, disabled, isEditing, onClick
 	return (
 		prevProps.id === nextProps.id &&
 		prevProps.app.id === nextProps.app.id &&
 		prevProps.isEmpty === nextProps.isEmpty &&
 		prevProps.isDock === nextProps.isDock &&
 		prevProps.disabled === nextProps.disabled &&
-		prevProps.isEditing === nextProps.isEditing
+		prevProps.isEditing === nextProps.isEditing &&
+		prevProps.onClick === nextProps.onClick
 	);
 });

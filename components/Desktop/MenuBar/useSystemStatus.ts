@@ -1,17 +1,15 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { getBatteryInfo, getNetworkInfo, isWifiConnected } from '../../../utils/deviceInfo';
+import { getBatteryInfo } from '../../../utils/deviceInfo';
 import type { BatteryManager } from '../../../types/navigator';
 
 export function useSystemStatus() {
 	const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
 	const [batteryCharging, setBatteryCharging] = useState(false);
-	const [isWifi, setIsWifi] = useState(true);
 
 	const batteryColor = useMemo(() => {
-		if (batteryCharging) return '#34c759';
-		if (batteryLevel !== null && batteryLevel <= 20) return '#ff3b30';
+		if (!batteryCharging && batteryLevel !== null && batteryLevel <= 20) return '#ff3b30';
 		return 'currentColor';
 	}, [batteryLevel, batteryCharging]);
 
@@ -21,27 +19,18 @@ export function useSystemStatus() {
 	}, [batteryLevel]);
 
 	useEffect(() => {
+		// Track disposal so late async results never update state or attach listeners afterwards.
+		let disposed = false;
+		let batteryTarget: BatteryManager | null = null;
+
 		async function updateBattery() {
 			const battery = await getBatteryInfo();
-			if (battery) {
-				setBatteryLevel(Math.round(battery.level * 100));
-				setBatteryCharging(battery.charging);
-			}
-		}
-
-		function updateNetwork() {
-			const network = getNetworkInfo();
-			if (network) {
-				setIsWifi(isWifiConnected(network));
-			}
+			if (disposed || !battery) return;
+			setBatteryLevel(Math.round(battery.level * 100));
+			setBatteryCharging(battery.charging);
 		}
 
 		updateBattery();
-		updateNetwork();
-
-		// Track disposal so late async results never attach listeners afterwards.
-		let disposed = false;
-		let batteryTarget: BatteryManager | null = null;
 
 		if (typeof window !== 'undefined' && navigator.getBattery) {
 			navigator
@@ -57,25 +46,12 @@ export function useSystemStatus() {
 				});
 		}
 
-		const connection =
-			navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-
-		if (connection) {
-			connection.addEventListener('change', updateNetwork);
-		}
-
-		const networkInterval = setInterval(updateNetwork, 5000);
-
 		return () => {
 			disposed = true;
-			clearInterval(networkInterval);
 			if (batteryTarget) {
 				batteryTarget.removeEventListener('chargingchange', updateBattery);
 				batteryTarget.removeEventListener('levelchange', updateBattery);
 				batteryTarget = null;
-			}
-			if (connection) {
-				connection.removeEventListener('change', updateNetwork);
 			}
 		};
 	}, []);
@@ -84,6 +60,5 @@ export function useSystemStatus() {
 		batteryCharging,
 		batteryColor,
 		batteryFillWidth,
-		isWifi,
 	};
 }

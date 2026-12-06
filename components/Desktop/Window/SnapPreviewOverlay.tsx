@@ -21,7 +21,7 @@ export default function SnapPreviewOverlay({ zone, zIndex }: SnapPreviewOverlayP
 
 	return (
 		<div
-			className="snap-preview fixed pointer-events-none rounded-xl border border-white/50 dark:border-white/30 bg-white/25 dark:bg-white/15 backdrop-blur-md shadow-xl transition-all duration-150"
+			className="snap-preview fixed pointer-events-none rounded-xl border border-white/50 dark:border-white/30 bg-white/25 dark:bg-white/15 backdrop-blur-md shadow-xl transition-all duration-200 animate-in fade-in zoom-in-95"
 			data-snap-zone={zone}
 			aria-hidden="true"
 			style={{

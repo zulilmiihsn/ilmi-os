@@ -1,9 +1,10 @@
 'use client';
 
-import type { ComponentType } from 'react';
+import { memo, type ComponentType } from 'react';
 import HomeScreenAppContainer from './HomeScreenAppContainer';
 import NotificationCenter from '../NotificationCenter/NotificationCenter';
 import MobileControlCenter from '../ControlCenter/MobileControlCenter';
+import NotificationBanner from '../NotificationBanner';
 
 interface HomeScreenOverlaysProps {
 	Component: ComponentType | null;
@@ -23,6 +24,7 @@ interface HomeScreenOverlaysProps {
 	onTouchStart: (e: React.TouchEvent) => void;
 	onTouchMove: (e: React.TouchEvent) => void;
 	onTouchEnd: (e: React.TouchEvent) => void;
+	onTouchCancel: () => void;
 	onBottomPointerDown: (e: React.PointerEvent) => void;
 	onBottomPointerMove: (e: React.PointerEvent) => void;
 	onBottomPointerUp: (e: React.PointerEvent) => void;
@@ -33,7 +35,7 @@ interface HomeScreenOverlaysProps {
 	onOpenApp: (appId: string) => void;
 }
 
-export default function HomeScreenOverlays({
+function HomeScreenOverlays({
 	Component,
 	appName,
 	appContainerRef,
@@ -51,6 +53,7 @@ export default function HomeScreenOverlays({
 	onTouchStart,
 	onTouchMove,
 	onTouchEnd,
+	onTouchCancel,
 	onBottomPointerDown,
 	onBottomPointerMove,
 	onBottomPointerUp,
@@ -74,6 +77,7 @@ export default function HomeScreenOverlays({
 				onTouchStart={onTouchStart}
 				onTouchMove={onTouchMove}
 				onTouchEnd={onTouchEnd}
+				onTouchCancel={onTouchCancel}
 				onBottomPointerDown={onBottomPointerDown}
 				onBottomPointerMove={onBottomPointerMove}
 				onBottomPointerUp={onBottomPointerUp}
@@ -98,6 +102,11 @@ export default function HomeScreenOverlays({
 				onClose={onCloseControlCenter}
 				onOpenApp={onOpenApp}
 			/>
+
+			{/* Live iOS Notification Banner */}
+			<NotificationBanner onOpenApp={onOpenApp} />
 		</>
 	);
 }
+
+export default memo(HomeScreenOverlays);

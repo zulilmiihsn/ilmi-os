@@ -1,17 +1,19 @@
 import { loadFileSystem } from './storage';
-import type { FileItem } from './types';
+import { APPLICATIONS_FOLDER_ID, TRASH_FOLDER_ID, type FileItem } from './types';
 
 /**
  * Format file size to human readable
  */
 export function formatFileSize(bytes: number): string {
-	if (bytes === 0) return '0 Bytes';
+	if (!Number.isFinite(bytes) || bytes <= 0) return '0 Bytes';
 
 	const k = 1024;
-	const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-	const i = Math.floor(Math.log(bytes) / Math.log(k));
+	const sizes = ['Bytes', 'KB', 'MB', 'GB'] as const;
+	const rawIndex = Math.floor(Math.log(bytes) / Math.log(k));
+	const i = Math.min(Math.max(0, rawIndex), sizes.length - 1);
+	const unit = sizes[i] ?? 'GB'; // Unreachable: i is clamped to [0, sizes.length - 1]
 
-	return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+	return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + unit;
 }
 
 /**
@@ -31,11 +33,38 @@ export function formatDate(isoDate: string): string {
  */
 export function getBreadcrumbs(folderId: string | null): FileItem[] {
 	if (!folderId) return [];
+	if (folderId === TRASH_FOLDER_ID) {
+		return [
+			{
+				id: TRASH_FOLDER_ID,
+				name: 'Trash',
+				type: 'folder',
+				parentId: null,
+				created: '',
+				modified: '',
+			},
+		];
+	}
+	if (folderId === APPLICATIONS_FOLDER_ID) {
+		return [
+			{
+				id: APPLICATIONS_FOLDER_ID,
+				name: 'Applications',
+				type: 'folder',
+				parentId: null,
+				created: '',
+				modified: '',
+			},
+		];
+	}
 	const fs = loadFileSystem();
 	const crumbs: FileItem[] = [];
+	const visited = new Set<string>();
 	let currentId: string | null = folderId;
 
 	while (currentId) {
+		if (visited.has(currentId)) break;
+		visited.add(currentId);
 		const item = fs.items.find(i => i.id === currentId);
 		if (!item) break;
 		crumbs.unshift(item);

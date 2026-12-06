@@ -1,6 +1,14 @@
 'use client';
 
-import { Music, Pause, Play, SkipBack, SkipForward, Zap } from 'lucide-react';
+import { useId } from 'react';
+import Image from 'next/image';
+import { Music } from 'lucide-react';
+import {
+	BackwardFillIcon,
+	ForwardFillIcon,
+	PauseFillIcon,
+	PlayFillIcon,
+} from '../../Mobile/ControlCenter/ControlCenterIcons';
 
 interface MediaBatterySectionProps {
 	isPlaying: boolean;
@@ -9,8 +17,10 @@ interface MediaBatterySectionProps {
 	onNextTrack: () => void;
 	trackTitle: string;
 	trackArtist: string;
+	artworkUrl?: string;
 	batteryLevel: number | null;
 	batteryCharging: boolean;
+	lowPowerMode?: boolean;
 }
 
 export default function MediaBatterySection({
@@ -20,82 +30,144 @@ export default function MediaBatterySection({
 	onNextTrack,
 	trackTitle,
 	trackArtist,
+	artworkUrl,
 	batteryLevel,
 	batteryCharging,
+	lowPowerMode = false,
 }: MediaBatterySectionProps) {
-	const displayBattery = batteryLevel ?? 100;
+	const batteryMaskId = useId();
+	const displayBattery = Math.max(0, Math.min(100, Math.round(batteryLevel ?? 100)));
+	const batteryInnerWidth = (17.5 * displayBattery) / 100;
+	const batteryFillColor = lowPowerMode
+		? '#f5b800'
+		: !batteryCharging && displayBattery <= 20
+			? '#ff3b30'
+			: 'currentColor';
 
 	return (
-		<div className="space-y-2">
-			{/* Music Player Widget - Compact */}
-			<div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-				<div className="flex items-center gap-2.5 mb-2">
-					{/* Local Apple Music Artwork Primitive */}
-					<div
-						className="w-10 h-10 rounded-lg bg-linear-to-br from-[#fa2d48] to-[#c91c36] shrink-0 flex items-center justify-center shadow-inner ring-1 ring-white/15"
-						aria-hidden="true"
-					>
+		<div className="space-y-2.5">
+			{/* Authentic macOS Compact Horizontal Now Playing Module */}
+			<div className="p-2.5 rounded-2xl bg-white/55 dark:bg-white/[0.09] border border-black/8 dark:border-white/12 shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center gap-2.5">
+				{/* Album Artwork */}
+				<div
+					className="relative w-10 h-10 rounded-[10px] bg-linear-to-br from-[#fa2d48] to-[#c91c36] shrink-0 flex items-center justify-center shadow-inner ring-1 ring-black/10 dark:ring-white/15 overflow-hidden"
+					aria-hidden="true"
+				>
+					{artworkUrl ? (
+						<Image src={artworkUrl} alt="" fill className="object-cover" unoptimized />
+					) : (
 						<Music size={18} className="text-white/95" />
+					)}
+				</div>
+
+				{/* Track Info */}
+				<div className="flex-1 min-w-0 leading-tight">
+					<div className="text-[12px] font-medium tracking-[-0.012em] text-gray-900 dark:text-white/95 truncate">
+						{trackTitle}
 					</div>
-					{/* Track Info - Compact */}
-					<div className="flex-1 min-w-0">
-						<div className="text-xs font-semibold text-white truncate">{trackTitle}</div>
-						<div className="text-[10px] text-white/70 truncate">{trackArtist}</div>
+					<div className="text-[10.5px] font-normal text-gray-600 dark:text-white/60 truncate mt-0.5">
+						{trackArtist}
 					</div>
 				</div>
-				{/* Playback Controls - Compact */}
-				<div className="flex items-center justify-center gap-2">
+
+				{/* Solid Rounded SF Symbols Playback Controls */}
+				<div className="flex items-center gap-0.5 shrink-0">
 					<button
 						type="button"
-						className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/20 active:scale-95 transition-all"
+						className="w-7 h-7 flex items-center justify-center rounded-full text-gray-600 hover:text-gray-900 hover:bg-black/8 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/15 active:scale-90 transition-all"
 						onClick={onPrevTrack}
 						aria-label="Previous track"
 					>
-						<SkipBack aria-hidden="true" size={12} className="text-white" />
+						<BackwardFillIcon size={14} />
 					</button>
 					<button
 						type="button"
-						className="w-8 h-8 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 active:scale-95 transition-all"
+						className="w-7 h-7 flex items-center justify-center rounded-full text-gray-900 hover:bg-black/8 dark:text-white dark:hover:bg-white/15 active:scale-90 transition-all"
 						onClick={onTogglePlay}
 						aria-label={isPlaying ? 'Pause' : 'Play'}
 					>
-						{isPlaying ? (
-							<Pause aria-hidden="true" size={12} className="text-white" />
-						) : (
-							<Play aria-hidden="true" size={12} className="text-white" />
-						)}
+						{isPlaying ? <PauseFillIcon size={16} /> : <PlayFillIcon size={16} />}
 					</button>
 					<button
 						type="button"
-						className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/20 active:scale-95 transition-all"
+						className="w-7 h-7 flex items-center justify-center rounded-full text-gray-600 hover:text-gray-900 hover:bg-black/8 dark:text-white/75 dark:hover:text-white dark:hover:bg-white/15 active:scale-90 transition-all"
 						onClick={onNextTrack}
 						aria-label="Next track"
 					>
-						<SkipForward aria-hidden="true" size={12} className="text-white" />
+						<ForwardFillIcon size={14} />
 					</button>
 				</div>
 			</div>
 
-			{/* Battery Indicator - Compact */}
-			<div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
-				<div className="flex items-center justify-between">
-					<span className="text-xs font-semibold text-white">Battery</span>
-					<div className="flex items-center gap-2">
-						{batteryCharging ? (
-							<Zap aria-hidden="true" size={14} className="text-[#34c759]" />
-						) : (
-							<div className="relative flex items-center">
-								<div className="w-8 h-4 border border-white/70 rounded-[2px] relative overflow-hidden">
-									<div
-										className="absolute left-0.5 top-0.5 bottom-0.5 rounded-[1px] bg-white transition-all"
-										style={{ width: `${displayBattery}%` }}
-									></div>
-								</div>
-								<div className="ml-0.5 w-0.5 h-2 bg-white/70 rounded-r-[1px]"></div>
-							</div>
+			{/* Compact Battery Module — matches macOS Menu Bar SVG battery */}
+			<div className="px-3 py-2 rounded-2xl bg-white/55 dark:bg-white/[0.09] border border-black/8 dark:border-white/12 shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center justify-between">
+				<span className="text-[12px] font-medium tracking-[-0.012em] text-gray-900 dark:text-white/95">
+					Battery
+				</span>
+				<div className="flex items-center gap-2 text-gray-900 dark:text-white">
+					<svg
+						aria-hidden="true"
+						width="25"
+						height="12"
+						viewBox="0 0 25 12"
+						fill="none"
+						className="shrink-0"
+					>
+						{batteryCharging && (
+							<defs>
+								<mask id={batteryMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="25" height="12">
+									<rect x="0" y="0" width="25" height="12" fill="white" />
+									<path
+										d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z"
+										fill="black"
+										stroke="black"
+										strokeWidth="2.2"
+										strokeLinejoin="round"
+										strokeLinecap="round"
+									/>
+								</mask>
+							</defs>
 						)}
-						<span className="text-xs font-medium text-white tabular-nums">{displayBattery}%</span>
-					</div>
+						<g mask={batteryCharging ? `url(#${batteryMaskId})` : undefined}>
+							<rect
+								x="0.5"
+								y="0.75"
+								width="21"
+								height="10.5"
+								rx="3"
+								ry="3"
+								stroke="currentColor"
+								strokeOpacity="0.45"
+								strokeWidth="1"
+							/>
+							{batteryInnerWidth > 0 && (
+								<rect
+									x="2.25"
+									y="2.5"
+									width={batteryInnerWidth}
+									height="7"
+									rx="1.5"
+									ry="1.5"
+									fill={batteryFillColor}
+									className="transition-[width] duration-300"
+								/>
+							)}
+						</g>
+						<path
+							d="M22.75 4.25v3.5a1.65 1.65 0 0 0 1.4-1.75 1.65 1.65 0 0 0-1.4-1.75Z"
+							fill="currentColor"
+							fillOpacity="0.45"
+						/>
+						{batteryCharging && (
+							<path
+								d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z"
+								fill="currentColor"
+							/>
+						)}
+					</svg>
+					<span className="text-[11.5px] font-normal text-gray-700 dark:text-white/80 tabular-nums">
+						{displayBattery}%
+					</span>
 				</div>
 			</div>
 		</div>

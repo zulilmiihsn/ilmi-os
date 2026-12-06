@@ -6,6 +6,7 @@ import { useNotificationsStore } from '../../../stores/notifications';
 import { useControlCenterStore } from '../../../stores/controlCenter';
 import { useSettingsStore, isImageWallpaper } from '../../../stores/settings';
 import { triggerHaptic } from '../../../utils/haptic';
+import { useFocusTrap, useRestoreFocus } from '../../../utils/hooks';
 import NotificationList from './NotificationList';
 
 interface NotificationCenterProps {
@@ -18,6 +19,13 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 	function NotificationCenter({ isOpen, onClose, onOpenApp }, ref) {
 		const internalRef = useRef<HTMLDivElement>(null);
 		useImperativeHandle(ref, () => internalRef.current as HTMLDivElement);
+		useRestoreFocus(isOpen, internalRef);
+		useFocusTrap(isOpen, internalRef);
+
+		useEffect(() => {
+			if (!isOpen) return;
+			internalRef.current?.focus({ preventScroll: true });
+		}, [isOpen]);
 
 		const notifications = useNotificationsStore(state => state.notifications);
 		const dismissNotification = useNotificationsStore(state => state.dismissNotification);
@@ -62,7 +70,44 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			return () => window.removeEventListener('keydown', handleKeyDown);
 		}, [isOpen, onClose]);
 
-		// Swipe up to dismiss handlers
+		// Swipe up to dismiss handlers (RAF-batched + gentle downward elastic rubber-band)
+		const dismissRafRef = useRef<number | null>(null);
+		const pendingYRef = useRef<number | null>(null);
+
+		useEffect(() => {
+			return () => {
+				if (dismissRafRef.current !== null) cancelAnimationFrame(dismissRafRef.current);
+			};
+		}, []);
+
+		const cancelDismissRaf = () => {
+			if (dismissRafRef.current !== null) {
+				cancelAnimationFrame(dismissRafRef.current);
+				dismissRafRef.current = null;
+			}
+			pendingYRef.current = null;
+		};
+
+		const scheduleSheetDrag = (clientY: number) => {
+			pendingYRef.current = clientY;
+			if (dismissRafRef.current !== null) return;
+			dismissRafRef.current = requestAnimationFrame(() => {
+				dismissRafRef.current = null;
+				const latestY = pendingYRef.current;
+				pendingYRef.current = null;
+				if (latestY === null || !touchStartRef.current?.active || !internalRef.current) return;
+				const deltaY = touchStartRef.current.y - latestY;
+				internalRef.current.style.transition = 'none';
+				if (deltaY > 0) {
+					const translateY = Math.min(deltaY, window.innerHeight);
+					internalRef.current.style.transform = `translate3d(0, -${translateY}px, 0)`;
+				} else {
+					const pullDown = Math.min(20, Math.abs(deltaY) * 0.14);
+					internalRef.current.style.transform = `translate3d(0, ${pullDown}px, 0)`;
+				}
+			});
+		};
+
 		const handleTouchStart = (e: React.TouchEvent) => {
 			if (!isOpen) return;
 			const touch = e.touches[0];
@@ -74,15 +119,11 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			if (!touchStartRef.current?.active || !internalRef.current || !isOpen) return;
 			const touch = e.touches[0];
 			if (!touch) return;
-			const deltaY = touchStartRef.current.y - touch.clientY;
-			if (deltaY > 0) {
-				const translateY = Math.min(deltaY, window.innerHeight);
-				internalRef.current.style.transition = 'none';
-				internalRef.current.style.transform = `translate3d(0, -${translateY}px, 0)`;
-			}
+			scheduleSheetDrag(touch.clientY);
 		};
 
 		const handleTouchEnd = (e: React.TouchEvent) => {
+			cancelDismissRaf();
 			if (!touchStartRef.current?.active || !internalRef.current || !isOpen) return;
 			const touch = e.changedTouches[0];
 			const start = touchStartRef.current;
@@ -104,6 +145,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 		};
 
 		const handleTouchCancel = () => {
+			cancelDismissRaf();
 			touchStartRef.current = null;
 			if (internalRef.current) {
 				internalRef.current.style.transition = '';
@@ -111,15 +153,73 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			}
 		};
 
+		const handlePointerDown = (e: React.PointerEvent) => {
+			if (e.pointerType === 'touch' || !isOpen) return;
+			const target = e.target as HTMLElement | null;
+			if (target?.closest('button') && !target.closest('[data-nc-dismiss]')) return;
+			touchStartRef.current = { y: e.clientY, startTime: Date.now(), active: true };
+		};
+
+		const handlePointerMove = (e: React.PointerEvent) => {
+			if (
+				e.pointerType === 'touch' ||
+				!touchStartRef.current?.active ||
+				!internalRef.current ||
+				!isOpen
+			)
+				return;
+			scheduleSheetDrag(e.clientY);
+		};
+
+		const handlePointerUp = (e: React.PointerEvent) => {
+			if (e.pointerType === 'touch') return;
+			cancelDismissRaf();
+			if (!touchStartRef.current?.active || !internalRef.current || !isOpen) return;
+			const start = touchStartRef.current;
+			touchStartRef.current = null;
+			internalRef.current.style.transition = '';
+			internalRef.current.style.transform = '';
+			const deltaY = start.y - e.clientY;
+			const velocity = deltaY / Math.max(1, Date.now() - start.startTime);
+			if (deltaY > 60 || (deltaY > 30 && velocity > 0.3)) {
+				triggerHaptic('medium');
+				onClose();
+			}
+		};
+
+		const handlePointerCancel = (e: React.PointerEvent) => {
+			if (e.pointerType === 'touch') return;
+			handleTouchCancel();
+		};
+
+		const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+			if (!isOpen || e.key !== 'Tab' || !e.shiftKey) return;
+			const root = internalRef.current;
+			if (!root || document.activeElement !== root) return;
+			const items = Array.from(
+				root.querySelectorAll<HTMLElement>(
+					'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+				)
+			).filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null);
+			const last = items[items.length - 1];
+			if (last) {
+				e.preventDefault();
+				last.focus();
+			}
+		};
+
 		return (
 			<div
 				ref={internalRef}
+				tabIndex={-1}
 				role={isOpen ? 'dialog' : undefined}
 				aria-modal={isOpen ? true : undefined}
 				aria-label="Notification Center"
 				aria-hidden={!isOpen}
-				className="ios-cover-sheet fixed inset-0 z-80 flex flex-col justify-between select-none overflow-hidden"
+				onKeyDown={handleContainerKeyDown}
+				className="ios-cover-sheet fixed inset-0 z-80 flex flex-col justify-between select-none overflow-hidden focus:outline-none"
 				style={{
+					contain: 'layout style',
 					transform: isOpen ? 'translate3d(0, 0%, 0)' : 'translate3d(0, -100%, 0)',
 					opacity: isOpen ? 1 : 0,
 					pointerEvents: isOpen ? 'auto' : 'none',
@@ -127,14 +227,18 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 					// keyboard focus and assistive tech via delayed visibility.
 					visibility: isOpen ? 'visible' : 'hidden',
 					transition:
-						'transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.25s ease, visibility 0s linear ' +
+						'transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.12s ease, visibility 0s linear ' +
 						(isOpen ? '0s' : '0.38s'),
-					willChange: 'transform, opacity',
+					willChange: isOpen ? 'transform, opacity' : 'auto',
 				}}
 				onTouchStart={handleTouchStart}
 				onTouchMove={handleTouchMove}
 				onTouchEnd={handleTouchEnd}
 				onTouchCancel={handleTouchCancel}
+				onPointerDown={handlePointerDown}
+				onPointerMove={handlePointerMove}
+				onPointerUp={handlePointerUp}
+				onPointerCancel={handlePointerCancel}
 			>
 				{/* Authentic iOS Lockscreen Wallpaper Background */}
 				<div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
@@ -155,15 +259,58 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 				</div>
 
 				{/* Top Status Bar & Clock Header */}
-				<div className="w-full pt-[max(env(safe-area-inset-top),3.5rem)] pb-2 flex flex-col items-center justify-center shrink-0">
+				<div
+					className="w-full pt-[max(env(safe-area-inset-top),3.5rem)] pb-2 flex flex-col items-center justify-center shrink-0"
+					style={{
+						transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -10px, 0) scale(0.96)',
+						transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
+					}}
+				>
 					{/* Date */}
-					<div className="text-white/90 text-[18px] font-semibold tracking-normal mb-1.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+					<div
+						style={{
+							color: 'rgba(255, 255, 255, 0.88)',
+							textShadow: '0 1px 10px rgba(0, 0, 0, 0.14)',
+						}}
+						className="text-[19px] font-semibold tracking-[-0.015em] mb-1"
+					>
 						{dateString}
 					</div>
 
-					{/* Time - iOS Authentic Display Font with glass vibrancy */}
-					<div className="text-white/90 font-bold text-[84px] tracking-normal leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.28)] tabular-nums">
-						{timeString}
+					{/* Time - Authentic iOS 18 Vibrancy Display Clock with circular colon */}
+					<div
+						className="font-bold text-[92px] tracking-[-0.04em] leading-none tabular-nums flex items-center justify-center"
+						style={{
+							fontFamily:
+								"-apple-system, 'SF Pro Display', 'SF Pro Rounded', var(--font-geist-sans), BlinkMacSystemFont, sans-serif",
+							fontFeatureSettings: '"case" 1, "tnum" 1',
+							color: 'rgba(255, 255, 255, 0.84)',
+							textShadow: '0 2px 18px rgba(0, 0, 0, 0.14)',
+							transform: 'scale(0.92, 1.04)',
+						}}
+					>
+						{timeString.includes(':') ? (
+							<>
+								<span>{timeString.split(':')[0]}</span>
+								<span
+									aria-hidden="true"
+									style={{ margin: '0 0.07em', gap: '0.19em' }}
+									className="inline-flex flex-col items-center justify-center"
+								>
+									<span
+										style={{ width: '0.115em', height: '0.115em' }}
+										className="block rounded-full bg-current"
+									/>
+									<span
+										style={{ width: '0.115em', height: '0.115em' }}
+										className="block rounded-full bg-current"
+									/>
+								</span>
+								<span>{timeString.split(':')[1]}</span>
+							</>
+						) : (
+							timeString
+						)}
 					</div>
 				</div>
 
@@ -188,10 +335,10 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 								triggerHaptic('medium');
 								toggleFlashlight();
 							}}
-							className={`w-14 h-14 rounded-full flex items-center justify-center backdrop-blur-2xl border active:scale-90 transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue ${
+							className={`w-14 h-14 rounded-full flex items-center justify-center active:scale-90 transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue ${
 								flashlight
-									? 'bg-white text-black border-white shadow-[0_0_25px_rgba(255,255,255,0.8)]'
-									: 'bg-black/35 text-white border-white/20 shadow-[0_4px_16px_rgba(0,0,0,0.3)] hover:bg-black/45'
+									? 'bg-white text-black border border-white shadow-[0_0_25px_rgba(255,255,255,0.85)]'
+									: 'ios-glass-circle-dark text-white hover:brightness-110'
 							}`}
 							aria-label="Toggle Flashlight"
 							aria-pressed={flashlight}
@@ -217,7 +364,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 								onClose();
 								if (onOpenApp) onOpenApp('camera');
 							}}
-							className="w-14 h-14 rounded-full bg-black/35 text-white border border-white/20 flex items-center justify-center backdrop-blur-2xl shadow-[0_4px_16px_rgba(0,0,0,0.3)] hover:bg-black/45 active:scale-90 transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
+							className="ios-glass-circle-dark w-14 h-14 rounded-full text-white flex items-center justify-center hover:brightness-110 active:scale-90 transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
 							aria-label="Open Camera"
 						>
 							<svg
@@ -241,13 +388,14 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 					{/* Home Indicator Pill */}
 					<button
 						type="button"
+						data-nc-dismiss="true"
 						tabIndex={isOpen ? 0 : -1}
 						aria-label="Close Notification Center"
 						onClick={() => {
 							triggerHaptic('light');
 							onClose();
 						}}
-						className="py-2 px-4 bg-transparent border-0 cursor-pointer group focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue rounded-full"
+						className="py-2 px-4 bg-transparent border-0 cursor-pointer touch-none group focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue rounded-full"
 					>
 						<span
 							aria-hidden="true"

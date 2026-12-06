@@ -1,17 +1,27 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import {
+	APPLICATIONS_FOLDER_ID,
+	TRASH_FOLDER_ID,
 	formatFileSize,
 	formatDate,
 	getBreadcrumbs,
 	loadFileSystem,
 	createFolder,
 	createFile,
+	createAppAlias,
+	moveItem,
+	moveToTrash,
+	restoreFromTrash,
+	getTrashItems,
+	emptyTrash,
 	renameItem,
+	resetFileSystem,
 	deleteItem,
 	getItemById,
 	getItemsInFolder,
 	resolveFolderPath,
 	saveFileSystem,
+	searchItems,
 	updateFileContent,
 	type FileItem,
 } from './fileSystem';
@@ -66,6 +76,15 @@ describe('fileSystem utilities', () => {
 
 		it('formats gigabytes correctly', () => {
 			expect(formatFileSize(1024 * 1024 * 1024)).toBe('1 GB');
+		});
+
+		it('handles negative, non-finite, fractional, and >= 1 TB sizes safely', () => {
+			expect(formatFileSize(-100)).toBe('0 Bytes');
+			expect(formatFileSize(Number.NaN)).toBe('0 Bytes');
+			expect(formatFileSize(Number.POSITIVE_INFINITY)).toBe('0 Bytes');
+			expect(formatFileSize(0.5)).toBe('0.5 Bytes');
+			expect(formatFileSize(1024 ** 4)).toBe('1024 GB');
+			expect(formatFileSize(1024 ** 4)).not.toContain('undefined');
 		});
 	});
 
@@ -193,6 +212,86 @@ describe('fileSystem utilities', () => {
 		it('distinguishes root from unresolvable paths', () => {
 			expect(resolveFolderPath('/')).toBeNull();
 			expect(resolveFolderPath('no-such-folder')).toBeUndefined();
+		});
+
+		it('refuses writes over corrupted storage until explicitly reset', () => {
+			globalThis.localStorage.setItem('ilmi_file_system', '{broken');
+			const defaults = loadFileSystem();
+			expect(defaults.items.length).toBeGreaterThan(0);
+
+			expect(saveFileSystem(defaults)).toBe(false);
+			expect(createFolder('ShouldNotWrite', null)).toBeNull();
+			expect(createFile('nope.txt', null, 'x')).toBeNull();
+			expect(deleteItem('folder-desktop')).toBe(false);
+			expect(renameItem('folder-desktop', 'Renamed')).toBe(false);
+			expect(moveItem('folder-desktop', 'folder-documents')).toBe(false);
+			expect(updateFileContent('file-welcome', 'mutated')).toBe(false);
+			expect(globalThis.localStorage.getItem('ilmi_file_system')).toBe('{broken');
+
+			expect(resetFileSystem()).toBe(true);
+			expect(createFolder('Healed', null)).not.toBeNull();
+		});
+	});
+
+	describe('Trash operations', () => {
+		it('moves items to Trash, hides them from normal search, and puts them back to original parent', () => {
+			const folder = mustCreateFolder('Drafts', 'folder-documents');
+			const file = mustCreateFile('note.txt', folder.id, 'hello');
+
+			expect(getTrashItems()).toHaveLength(0);
+			expect(moveToTrash(file.id)).toBe(true);
+			expect(getTrashItems().map(i => i.id)).toEqual([file.id]);
+			expect(getItemsInFolder(folder.id)).toHaveLength(0);
+			expect(searchItems('note.txt')).toHaveLength(0);
+			expect(getBreadcrumbs(TRASH_FOLDER_ID).map(c => c.name)).toEqual(['Trash']);
+
+			expect(restoreFromTrash(file.id)).toBe(true);
+			expect(getTrashItems()).toHaveLength(0);
+			expect(getItemById(file.id)?.parentId).toBe(folder.id);
+		});
+
+		it('falls back to Home root when restoring an item whose original folder was deleted', () => {
+			const folder = mustCreateFolder('Temp', null);
+			const file = mustCreateFile('orphan.txt', folder.id, 'x');
+			expect(moveToTrash(file.id)).toBe(true);
+			expect(deleteItem(folder.id)).toBe(true);
+
+			expect(restoreFromTrash(file.id)).toBe(true);
+			expect(getItemById(file.id)?.parentId).toBeNull();
+		});
+
+		it('empties Trash including nested children of trashed folders', () => {
+			const folder = mustCreateFolder('OldProject', null);
+			const nested = mustCreateFile('index.ts', folder.id, 'export {}');
+			expect(moveToTrash(folder.id)).toBe(true);
+			expect(getTrashItems().map(i => i.id)).toEqual([folder.id]);
+
+			expect(emptyTrash()).toBe(true);
+			expect(getTrashItems()).toHaveLength(0);
+			expect(getItemById(folder.id)).toBeUndefined();
+			expect(getItemById(nested.id)).toBeUndefined();
+		});
+	});
+
+	describe('App Alias operations', () => {
+		it('creates deduplicated macOS app aliases on Desktop and supports Applications breadcrumb', () => {
+			expect(getBreadcrumbs(APPLICATIONS_FOLDER_ID).map(c => c.name)).toEqual(['Applications']);
+
+			const first = createAppAlias('calculator', 'Calculator', '/media/Calculator.svg');
+			const second = createAppAlias('calculator', 'Calculator', '/media/Calculator.svg');
+			expect(first).not.toBeNull();
+			expect(second).not.toBeNull();
+			expect(first?.name).toBe('Calculator');
+			expect(first?.aliasAppId).toBe('calculator');
+			expect(first?.parentId).toBe('folder-desktop');
+			expect(second?.name).toBe('Calculator alias');
+
+			if (first) {
+				expect(moveToTrash(first.id)).toBe(true);
+				expect(getTrashItems().map(i => i.id)).toContain(first.id);
+				expect(restoreFromTrash(first.id)).toBe(true);
+				expect(getItemById(first.id)?.parentId).toBe('folder-desktop');
+			}
 		});
 	});
 });

@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useEffect } from 'react';
 import { triggerHaptic } from '../../../utils/haptic';
 import {
 	animateAppCloseToIcon,
 	applyAppDragTransform,
+	cancelTopPanelRelease,
 	releaseTopPanel,
 	resetAppContainerStyles,
 	snapAppContainerOpen,
@@ -15,6 +16,7 @@ interface UseHomeScreenGesturesProps {
 	isDragging: boolean;
 	/** Synchronous drag mirror: guards touch handlers against stale React state. */
 	isDraggingRef?: { current: boolean };
+	isEditing?: boolean;
 	currentApp: string | null;
 	appToOpen: string | null;
 	currentPage: number;
@@ -23,6 +25,7 @@ interface UseHomeScreenGesturesProps {
 	setCurrentApp: (app: string | null) => void;
 	appContainerRef: React.RefObject<HTMLDivElement | null>;
 	pagesSliderRef?: React.RefObject<HTMLDivElement | null>;
+	wallpaperRef?: React.RefObject<HTMLDivElement | null>;
 	notificationCenterRef?: React.RefObject<HTMLDivElement | null>;
 	controlCenterRef?: React.RefObject<HTMLDivElement | null>;
 	isNotificationCenterOpen?: boolean;
@@ -36,6 +39,7 @@ interface UseHomeScreenGesturesProps {
 export function useHomeScreenGestures({
 	isDragging,
 	isDraggingRef,
+	isEditing = false,
 	currentApp,
 	appToOpen,
 	currentPage,
@@ -44,6 +48,7 @@ export function useHomeScreenGestures({
 	setCurrentApp,
 	appContainerRef,
 	pagesSliderRef,
+	wallpaperRef,
 	notificationCenterRef,
 	controlCenterRef,
 	isNotificationCenterOpen,
@@ -56,6 +61,67 @@ export function useHomeScreenGestures({
 	const isAnimatingCloseRef = useRef(false);
 	const bottomPointerStartRef = useRef<{ y: number; time: number } | null>(null);
 	const closeAnimationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+	const pageDragRafRef = useRef<number | null>(null);
+	const pendingPageXRef = useRef<number | null>(null);
+	const isNotificationCenterOpenRef = useRef(Boolean(isNotificationCenterOpen));
+	const isControlCenterOpenRef = useRef(Boolean(isControlCenterOpen));
+	isNotificationCenterOpenRef.current = Boolean(isNotificationCenterOpen);
+	isControlCenterOpenRef.current = Boolean(isControlCenterOpen);
+
+	const schedulePageTransform = useCallback(
+		(targetX: number) => {
+			pendingPageXRef.current = targetX;
+			if (pageDragRafRef.current !== null) return;
+			pageDragRafRef.current = requestAnimationFrame(() => {
+				pageDragRafRef.current = null;
+				const x = pendingPageXRef.current;
+				pendingPageXRef.current = null;
+				if (x !== null && pagesSliderRef?.current) {
+					pagesSliderRef.current.style.transition = 'none';
+					pagesSliderRef.current.style.transform = `translate3d(${x}px, 0, 0)`;
+					// Coupled 1:1 wallpaper parallax clamped safely inside the 24px -inset-6 bleed
+					if (wallpaperRef?.current) {
+						const progress = Math.max(-0.25, Math.min(1.25, -x / Math.max(1, window.innerWidth)));
+						const parallaxPx = Math.max(-15, Math.min(4, -progress * 12));
+						wallpaperRef.current.style.transition = 'none';
+						wallpaperRef.current.style.transform = `translate3d(${parallaxPx}px, 0, 0)`;
+					}
+				}
+			});
+		},
+		[pagesSliderRef, wallpaperRef]
+	);
+
+	const snapWallpaperToPage = useCallback(
+		(page: number) => {
+			if (!wallpaperRef?.current) return;
+			wallpaperRef.current.style.transition = '';
+			wallpaperRef.current.style.transform = `translate3d(${page === 0 ? '0px' : '-12px'}, 0, 0)`;
+		},
+		[wallpaperRef]
+	);
+
+	const cancelPageDragRaf = useCallback(() => {
+		if (pageDragRafRef.current !== null) {
+			cancelAnimationFrame(pageDragRafRef.current);
+			pageDragRafRef.current = null;
+		}
+		pendingPageXRef.current = null;
+	}, []);
+
+	useEffect(() => {
+		const nc = notificationCenterRef?.current;
+		const cc = controlCenterRef?.current;
+		return () => {
+			if (pageDragRafRef.current !== null) cancelAnimationFrame(pageDragRafRef.current);
+			if (closeAnimationTimeoutRef.current) {
+				clearTimeout(closeAnimationTimeoutRef.current);
+				closeAnimationTimeoutRef.current = null;
+			}
+			cancelTopPanelRelease(nc);
+			cancelTopPanelRelease(cc);
+		};
+	}, [notificationCenterRef, controlCenterRef]);
 
 	const cancelPendingClose = useCallback(() => {
 		if (closeAnimationTimeoutRef.current) {
@@ -134,11 +200,13 @@ export function useHomeScreenGestures({
 			bottomPointerStartRef.current = null;
 			const deltaY = start.y - e.clientY;
 
-			// Any upward swipe > 25px triggers close
+			// Any upward swipe > 25px triggers close; only snap back if the user actually dragged.
 			if (deltaY > 25) {
 				triggerCloseApp();
-			} else if (appContainerRef.current) {
+			} else if (deltaY > 0 && appContainerRef.current) {
 				snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef);
+			} else if (appContainerRef.current) {
+				appContainerRef.current.style.transition = '';
 			}
 		},
 		[triggerCloseApp, appContainerRef]
@@ -158,6 +226,7 @@ export function useHomeScreenGestures({
 		startTime: number;
 		isTopSwipe: boolean;
 		isTopRight: boolean;
+		didTrackTopPanel: boolean;
 		isBottomSwipe: boolean;
 		isPageSwipe: boolean;
 	} | null>(null);
@@ -174,14 +243,25 @@ export function useHomeScreenGestures({
 		iconTouchRef.current = Boolean(target?.closest?.('[data-app-id]'));
 		const isBottomTarget = Boolean(target?.closest?.('.ios-bottom-bar'));
 		const isBottom = touch.clientY >= window.innerHeight - 85 || isBottomTarget;
+		const isStatusBarTouch = Boolean(target?.closest?.('.ios-statusbar'));
+		const isInteractiveButton = Boolean(target?.closest?.('button, [data-app-id]'));
+		const isTopSwipe = isStatusBarTouch || (touch.clientY <= 90 && !isInteractiveButton);
+		const isTopRight = touch.clientX > window.innerWidth * 0.58;
+
+		if (isTopSwipe) {
+			cancelTopPanelRelease(
+				isTopRight ? controlCenterRef?.current : notificationCenterRef?.current
+			);
+		}
 
 		touchStartRef.current = {
 			x: touch.clientX,
 			y: touch.clientY,
 			startTime: Date.now(),
 			isBottomSwipe: Boolean((currentApp || appToOpen) && isBottom),
-			isTopSwipe: touch.clientY <= 90,
-			isTopRight: touch.clientX > window.innerWidth * 0.58,
+			isTopSwipe,
+			isTopRight,
+			didTrackTopPanel: false,
 			isPageSwipe: false,
 		};
 	};
@@ -201,6 +281,7 @@ export function useHomeScreenGestures({
 
 		// Top Swipe Down Real-Time Panel Tracking
 		if (touch.isTopSwipe && deltaY > 0) {
+			touch.didTrackTopPanel = true;
 			trackTopPanelPull(
 				touch.isTopRight ? controlCenterRef?.current : notificationCenterRef?.current,
 				cy
@@ -218,11 +299,13 @@ export function useHomeScreenGestures({
 			return;
 		}
 
-		// Home Screen Horizontal Page Tracking with Edge Rubber-Banding
+		// Home Screen Horizontal Page Tracking with Edge Rubber-Banding.
+		// Outside edit mode, swiping horizontally from anywhere (including over icons)
+		// smoothly slides pages like real iOS. Inside edit mode, icon touches drag icons.
 		if (
 			!currentApp &&
 			!appToOpen &&
-			!iconTouchRef.current &&
+			(!isEditing || !iconTouchRef.current) &&
 			!touch.isTopSwipe &&
 			!isNotificationCenterOpen &&
 			!isControlCenterOpen &&
@@ -235,13 +318,13 @@ export function useHomeScreenGestures({
 				const atStartEdge = currentPage === 0 && deltaX > 0;
 				const atEndEdge = currentPage === 1 && deltaX < 0;
 				const effectiveDx = atStartEdge || atEndEdge ? deltaX * 0.28 : deltaX;
-				pagesSliderRef.current.style.transition = 'none';
-				pagesSliderRef.current.style.transform = `translateX(calc(-${currentPage * 100}vw + ${effectiveDx}px))`;
+				schedulePageTransform(-currentPage * window.innerWidth + effectiveDx);
 			}
 		}
 	};
 
 	const handleTouchEnd = (e: React.TouchEvent) => {
+		cancelPageDragRaf();
 		const startedOnIcon = iconTouchRef.current;
 		iconTouchRef.current = false;
 		if (dragging() || !touchStartRef.current || isAnimatingCloseRef.current) {
@@ -249,6 +332,7 @@ export function useHomeScreenGestures({
 				pagesSliderRef.current.style.transition = '';
 				pagesSliderRef.current.style.transform = `translateX(-${currentPage * 100}vw)`;
 			}
+			snapWallpaperToPage(currentPage);
 			touchStartRef.current = null;
 			return;
 		}
@@ -267,32 +351,47 @@ export function useHomeScreenGestures({
 			const verticalVelocity = deltaY / elapsed;
 			const isDeliberateSwipe =
 				(deltaY >= 50 || (deltaY >= 30 && verticalVelocity > 0.25)) && deltaY > Math.abs(deltaX);
-			if (touch.isTopRight) {
-				releaseTopPanel(controlCenterRef?.current, isDeliberateSwipe);
-				if (isDeliberateSwipe) {
-					setIsControlCenterOpen?.(true);
-					setIsNotificationCenterOpen?.(false);
-					onOpenControlCenter?.();
+			if (isDeliberateSwipe || touch.didTrackTopPanel) {
+				if (touch.isTopRight) {
+					if (isDeliberateSwipe) {
+						isControlCenterOpenRef.current = true;
+						isNotificationCenterOpenRef.current = false;
+						setIsControlCenterOpen?.(true);
+						setIsNotificationCenterOpen?.(false);
+						onOpenControlCenter?.();
+					} else {
+						isControlCenterOpenRef.current = false;
+						setIsControlCenterOpen?.(false);
+					}
+					releaseTopPanel(
+						controlCenterRef?.current,
+						isDeliberateSwipe,
+						() => isControlCenterOpenRef.current
+					);
 				} else {
-					setIsControlCenterOpen?.(false);
-				}
-			} else {
-				releaseTopPanel(notificationCenterRef?.current, isDeliberateSwipe);
-				if (isDeliberateSwipe) {
-					setIsNotificationCenterOpen?.(true);
-					setIsControlCenterOpen?.(false);
-					onOpenNotificationCenter?.();
-				} else {
-					setIsNotificationCenterOpen?.(false);
+					if (isDeliberateSwipe) {
+						isNotificationCenterOpenRef.current = true;
+						isControlCenterOpenRef.current = false;
+						setIsNotificationCenterOpen?.(true);
+						setIsControlCenterOpen?.(false);
+						onOpenNotificationCenter?.();
+					} else {
+						isNotificationCenterOpenRef.current = false;
+						setIsNotificationCenterOpen?.(false);
+					}
+					releaseTopPanel(
+						notificationCenterRef?.current,
+						isDeliberateSwipe,
+						() => isNotificationCenterOpenRef.current
+					);
 				}
 			}
 			return;
 		}
 
-		// Page Swipe Logic (when on home screen). Touches that began on an
-		// icon are icon interactions even when the dnd-kit sensor never fired,
-		// so they must not flip pages on release.
-		if (!currentApp && !appToOpen && !startedOnIcon) {
+		// Page Swipe Logic (when on home screen). Outside edit mode, horizontal
+		// swipes work from anywhere; inside edit mode, icon touches belong to drag.
+		if (!currentApp && !appToOpen && (!isEditing || !startedOnIcon)) {
 			const horizontalVelocity = Math.abs(deltaX) / elapsed;
 			const SWIPE_THRESHOLD = window.innerWidth * 0.25;
 			const isFastFlick = Math.abs(deltaX) > 25 && horizontalVelocity > 0.25;
@@ -306,6 +405,7 @@ export function useHomeScreenGestures({
 				pagesSliderRef.current.style.transition = '';
 				pagesSliderRef.current.style.transform = `translateX(-${nextPage * 100}vw)`;
 			}
+			snapWallpaperToPage(nextPage);
 			if (nextPage !== currentPage) {
 				setCurrentPage(nextPage);
 			}
@@ -323,22 +423,137 @@ export function useHomeScreenGestures({
 		}
 	};
 
+	// Mouse-drag page swiping (outside edit mode) so sliding pages on desktop
+	// browsers works fluidly without accidentally triggering icon jiggle mode.
+	const mouseSwipeRef = useRef<{
+		x: number;
+		y: number;
+		startTime: number;
+		isSwiping: boolean;
+	} | null>(null);
+	const suppressClickRef = useRef(false);
+
+	const handleHomePointerDown = (e: React.PointerEvent) => {
+		if (e.pointerType !== 'mouse' || e.button !== 0) return;
+		if (isEditing || dragging() || currentApp || appToOpen) return;
+		if (isNotificationCenterOpen || isControlCenterOpen) return;
+		const target = e.target as HTMLElement | null;
+		if (target?.closest?.('.ios-statusbar, .ios-dock')) return;
+		mouseSwipeRef.current = { x: e.clientX, y: e.clientY, startTime: Date.now(), isSwiping: false };
+	};
+
+	const handleHomePointerMove = (e: React.PointerEvent) => {
+		if (e.pointerType !== 'mouse' || !mouseSwipeRef.current) return;
+		if (isEditing || dragging()) {
+			mouseSwipeRef.current = null;
+			return;
+		}
+		const rec = mouseSwipeRef.current;
+		const dx = e.clientX - rec.x;
+		const dy = e.clientY - rec.y;
+		if (!rec.isSwiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+			rec.isSwiping = true;
+			suppressClickRef.current = true;
+		}
+		if (rec.isSwiping && pagesSliderRef?.current) {
+			const atStartEdge = currentPage === 0 && dx > 0;
+			const atEndEdge = currentPage === 1 && dx < 0;
+			const effectiveDx = atStartEdge || atEndEdge ? dx * 0.28 : dx;
+			schedulePageTransform(-currentPage * window.innerWidth + effectiveDx);
+		}
+	};
+
+	const finishMouseSwipe = (clientX: number | null) => {
+		cancelPageDragRaf();
+		const rec = mouseSwipeRef.current;
+		mouseSwipeRef.current = null;
+		if (!rec || !rec.isSwiping) return;
+		const dx = clientX !== null ? clientX - rec.x : 0;
+		const elapsed = Math.max(1, Date.now() - rec.startTime);
+		const velocity = Math.abs(dx) / elapsed;
+		const threshold = window.innerWidth * 0.22;
+		const isFlick = Math.abs(dx) > 25 && velocity > 0.25;
+		let nextPage = currentPage;
+		if ((dx < -threshold || (dx < 0 && isFlick)) && currentPage < 1) nextPage = 1;
+		else if ((dx > threshold || (dx > 0 && isFlick)) && currentPage > 0) nextPage = 0;
+
+		if (pagesSliderRef?.current) {
+			pagesSliderRef.current.style.transition = '';
+			pagesSliderRef.current.style.transform = `translateX(-${nextPage * 100}vw)`;
+		}
+		snapWallpaperToPage(nextPage);
+		if (nextPage !== currentPage) setCurrentPage(nextPage);
+		setTimeout(() => {
+			suppressClickRef.current = false;
+		}, 60);
+	};
+
+	const handleHomePointerUp = (e: React.PointerEvent) => {
+		if (e.pointerType !== 'mouse') return;
+		finishMouseSwipe(e.clientX);
+	};
+
+	const handleHomePointerCancel = (e: React.PointerEvent) => {
+		if (e.pointerType !== 'mouse') return;
+		finishMouseSwipe(null);
+	};
+
+	const handleHomeClickCapture = (e: React.MouseEvent) => {
+		if (suppressClickRef.current) {
+			suppressClickRef.current = false;
+			e.preventDefault();
+			e.stopPropagation();
+		}
+	};
+
 	// A cancelled touch carries no usable coordinates: drop the gesture
 	// start so a later touch cannot reuse stale tracking state.
 	const handleTouchCancel = useCallback(() => {
+		cancelPageDragRaf();
+		const prevTouch = touchStartRef.current;
 		touchStartRef.current = null;
 		iconTouchRef.current = false;
+		if (prevTouch?.isTopSwipe && prevTouch.didTrackTopPanel) {
+			if (prevTouch.isTopRight) {
+				const isOpen = isControlCenterOpenRef.current;
+				releaseTopPanel(controlCenterRef?.current, isOpen, () => isControlCenterOpenRef.current);
+			} else {
+				const isOpen = isNotificationCenterOpenRef.current;
+				releaseTopPanel(
+					notificationCenterRef?.current,
+					isOpen,
+					() => isNotificationCenterOpenRef.current
+				);
+			}
+		}
+		if (prevTouch?.isBottomSwipe && appContainerRef.current && !isAnimatingCloseRef.current) {
+			snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef, 'transform 0.3s ease');
+		}
 		if (pagesSliderRef?.current) {
 			pagesSliderRef.current.style.transition = '';
 			pagesSliderRef.current.style.transform = `translateX(-${currentPage * 100}vw)`;
 		}
-	}, [currentPage, pagesSliderRef]);
+		snapWallpaperToPage(currentPage);
+	}, [
+		appContainerRef,
+		cancelPageDragRaf,
+		controlCenterRef,
+		currentPage,
+		notificationCenterRef,
+		pagesSliderRef,
+		snapWallpaperToPage,
+	]);
 
 	return {
 		handleTouchStart,
 		handleTouchMove,
 		handleTouchEnd,
 		handleTouchCancel,
+		handleHomePointerDown,
+		handleHomePointerMove,
+		handleHomePointerUp,
+		handleHomePointerCancel,
+		handleHomeClickCapture,
 		handleBottomPointerDown,
 		handleBottomPointerMove,
 		handleBottomPointerUp,

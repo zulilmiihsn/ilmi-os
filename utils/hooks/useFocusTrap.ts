@@ -15,17 +15,26 @@ export function useFocusTrap(active: boolean, rootRef?: RefObject<HTMLElement | 
 			if (event.key !== 'Tab') return;
 			const root = rootRef?.current;
 			if (!root) return;
-			const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-				el => !el.hasAttribute('disabled') && el.offsetParent !== null
-			);
+			const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(el => {
+				if (el.hasAttribute('disabled')) return false;
+				const style = getComputedStyle(el);
+				return style.display !== 'none' && style.visibility !== 'hidden';
+			});
 			if (items.length === 0) return;
 			const first = items[0];
 			const last = items[items.length - 1];
 			if (!first || !last) return;
-			if (event.shiftKey && document.activeElement === first) {
+			const activeEl = document.activeElement;
+			const isInsideRoot = activeEl instanceof Node && root.contains(activeEl) && activeEl !== root;
+			if (!isInsideRoot) {
+				event.preventDefault();
+				(event.shiftKey ? last : first).focus();
+				return;
+			}
+			if (event.shiftKey && activeEl === first) {
 				event.preventDefault();
 				last.focus();
-			} else if (!event.shiftKey && document.activeElement === last) {
+			} else if (!event.shiftKey && activeEl === last) {
 				event.preventDefault();
 				first.focus();
 			}

@@ -1,6 +1,8 @@
 import type { WindowState } from '../../../types';
 import { WINDOW } from '../../../constants';
+import { useAppsStore } from '../../../stores/apps';
 import { useSettingsStore } from '../../../stores/settings';
+import { useWindowsStore } from '../../../stores/windows';
 import { createUniqueFolder } from '../../../utils/fileSystem';
 import type { MenuItem } from '../MenuDropdown';
 
@@ -50,10 +52,20 @@ export function buildMenus({
 		if (last) focusWindow(last.id);
 	};
 
+	const quitActiveApp = () => {
+		if (!activeWindow) return;
+		const appId = activeWindow.appId;
+		const matchingWindows = useWindowsStore.getState().windows.filter(w => w.appId === appId);
+		for (const win of matchingWindows) {
+			closeWindow(win.id);
+		}
+		useAppsStore.getState().closeApp(appId);
+	};
+
 	const getAppleMenu = (): MenuItem[] => [
 		{
 			label: 'About This Mac',
-			action: openSettings,
+			action: () => window.dispatchEvent(new CustomEvent('ilmi:open-about-mac')),
 		},
 		{ type: 'separator' },
 		{
@@ -65,11 +77,33 @@ export function buildMenus({
 			label: activeWindow ? `Force Quit ${activeWindow.title}` : 'Force Quit...',
 			shortcut: '⌥⌘Esc',
 			disabled: !activeWindow,
-			action: () => activeWindow && closeWindow(activeWindow.id),
+			action: quitActiveApp,
 		},
 		{ type: 'separator' },
-		{ label: 'Sleep', action: () => document.documentElement.classList.toggle('grayscale') },
-		{ label: 'Restart...', action: () => window.location.reload() },
+		{
+			label: 'Sleep',
+			action: () => window.dispatchEvent(new CustomEvent('ilmi:lock-screen')),
+		},
+		{
+			label: 'Restart...',
+			action: () => {
+				useWindowsStore.getState().clearWindowsSession();
+				window.location.reload();
+			},
+		},
+		{
+			label: 'Shut Down...',
+			action: () => {
+				useWindowsStore.getState().clearWindowsSession();
+				window.location.reload();
+			},
+		},
+		{ type: 'separator' },
+		{
+			label: 'Lock Screen',
+			shortcut: '⌃⌘Q',
+			action: () => window.dispatchEvent(new CustomEvent('ilmi:lock-screen')),
+		},
 	];
 
 	const getAppMenu = (): MenuItem[] => [
@@ -97,9 +131,7 @@ export function buildMenus({
 			label: `Quit ${activeAppName}`,
 			shortcut: '⌘Q',
 			disabled: !activeWindow,
-			action: () => {
-				if (activeWindow) closeWindow(activeWindow.id);
-			},
+			action: quitActiveApp,
 		},
 	];
 

@@ -1,6 +1,6 @@
 'use client';
 
-import type { HTMLAttributes } from 'react';
+import { memo, type HTMLAttributes } from 'react';
 import { useDndContext } from '@dnd-kit/core';
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
 import type { AppMetadata } from '../../../types';
@@ -46,7 +46,9 @@ interface HomeScreenPagesProps {
 	onEmptyPressEnd: () => void;
 }
 
-export default function HomeScreenPages({
+const NOOP = () => {};
+
+function HomeScreenPages({
 	isEditing,
 	currentPage,
 	page0Items,
@@ -74,7 +76,7 @@ export default function HomeScreenPages({
 				key={id}
 				id={id}
 				app={{ id, name: '', icon: '', platform: 'ios', component: 'placeholder' }}
-				onClick={() => {}}
+				onClick={NOOP}
 				isEmpty={true}
 			/>
 		);
@@ -92,12 +94,12 @@ export default function HomeScreenPages({
 				ref={sliderRef}
 				className="flex h-full w-[200vw]"
 				style={{
-					transform: `translateX(-${currentPage * 100}vw)`,
-					transition: 'transform 0.46s cubic-bezier(0.22, 1, 0.36, 1)',
+					transform: `translate3d(-${currentPage * 100}vw, 0, 0)`,
+					transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
 				}}
 			>
 				{/* Page 0 */}
-				<div className="ios-app-grid-page w-screen h-full px-4">
+				<div style={{ contain: 'layout style' }} className="ios-app-grid-page w-screen h-full px-4">
 					<SortableContext items={page0Items} strategy={rectSortingStrategy}>
 						<div className="grid grid-cols-4 gap-5">
 							<div className="col-span-2 row-span-2 pointer-events-none">
@@ -128,6 +130,8 @@ export default function HomeScreenPages({
 		</HomeScreenGrid>
 	);
 }
+
+export default memo(HomeScreenPages);
 
 export function DragOverlayAppIcon({ app }: { app: AppMetadata }) {
 	return (

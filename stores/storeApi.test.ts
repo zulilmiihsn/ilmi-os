@@ -1,5 +1,11 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { selectIosApps, useAppsStore } from './apps';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+	DOCK_PINNED_STORAGE_KEY,
+	IOS_LAYOUT_STORAGE_KEY,
+	buildDefaultDockPinnedIds,
+	selectIosApps,
+	useAppsStore,
+} from './apps';
 import { useWindowsStore } from './windows';
 import { useControlCenterStore } from './controlCenter';
 
@@ -238,5 +244,125 @@ describe('store coverage (Tahap 6)', () => {
 		expect(selectIosApps(useAppsStore.getState()).every(app => app.platform !== 'macos')).toBe(
 			true
 		);
+	});
+});
+
+function installAppsMemoryStorage() {
+	const backing = new Map<string, string>();
+	const storage = {
+		getItem: (key: string) => backing.get(key) ?? null,
+		setItem: (key: string, value: string) => {
+			backing.set(key, value);
+		},
+		removeItem: (key: string) => {
+			backing.delete(key);
+		},
+		clear: () => backing.clear(),
+		key: (index: number) => Array.from(backing.keys())[index] ?? null,
+		get length() {
+			return backing.size;
+		},
+	} as unknown as Storage;
+	vi.stubGlobal('localStorage', storage);
+	vi.stubGlobal('window', { localStorage: storage });
+	return backing;
+}
+
+describe('apps dock pinning & iOS layout persistence', () => {
+	beforeEach(() => {
+		installAppsMemoryStorage();
+		useAppsStore.setState({
+			runningApps: [],
+			dockPinnedIds: buildDefaultDockPinnedIds(),
+			appsLayoutHydrated: false,
+			iosLayoutCorrupted: false,
+			dockPinnedCorrupted: false,
+		});
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	it('pins and unpins macOS dock apps, persists order, and never unpins finder', () => {
+		useAppsStore.getState().hydrateAppsLayout();
+		useAppsStore.getState().pinAppToDock('terminal');
+		expect(useAppsStore.getState().dockPinnedIds).toContain('terminal');
+
+		// Cannot pin iOS-only or unknown apps.
+		useAppsStore.getState().pinAppToDock('files');
+		useAppsStore.getState().pinAppToDock('unknown-app');
+		expect(useAppsStore.getState().dockPinnedIds).not.toContain('files');
+		expect(useAppsStore.getState().dockPinnedIds).not.toContain('unknown-app');
+
+		// Unpinning finder is forbidden; unpinning safari succeeds.
+		useAppsStore.getState().unpinAppFromDock('finder');
+		expect(useAppsStore.getState().dockPinnedIds).toContain('finder');
+		useAppsStore.getState().unpinAppFromDock('safari');
+		expect(useAppsStore.getState().dockPinnedIds).not.toContain('safari');
+
+		const saved = window.localStorage.getItem(DOCK_PINNED_STORAGE_KEY);
+		expect(saved).not.toBeNull();
+		const expectedOrder = [...useAppsStore.getState().dockPinnedIds];
+
+		// Rehydrate onto clean defaults and confirm order matches.
+		useAppsStore.setState({
+			dockPinnedIds: buildDefaultDockPinnedIds(),
+			appsLayoutHydrated: false,
+		});
+		useAppsStore.getState().hydrateAppsLayout();
+		expect(useAppsStore.getState().dockPinnedIds).toEqual(expectedOrder);
+	});
+
+	it('persists and rehydrates iOS home screen positions', () => {
+		useAppsStore.setState({
+			iosAppPositions: {
+				safari: 100,
+				music: 101,
+				messages: 102,
+				phone: 103,
+				mail: 0,
+				maps: 1,
+				photos: 2,
+				calendar: 3,
+				notes: 4,
+				settings: 5,
+				calculator: 6,
+				clock: 7,
+				camera: 8,
+				files: 9,
+			},
+			appsLayoutHydrated: true,
+			iosLayoutCorrupted: false,
+		});
+
+		useAppsStore.getState().reorderIosApps(0, 2);
+		expect(useAppsStore.getState().iosAppPositions.mail).toBe(2);
+		expect(window.localStorage.getItem(IOS_LAYOUT_STORAGE_KEY)).not.toBeNull();
+
+		useAppsStore.setState({
+			iosAppPositions: { mail: 0, maps: 1, photos: 2 },
+			appsLayoutHydrated: false,
+		});
+		useAppsStore.getState().hydrateAppsLayout();
+		expect(useAppsStore.getState().iosAppPositions.mail).toBe(2);
+		expect(useAppsStore.getState().iosLayoutCorrupted).toBe(false);
+	});
+
+	it('locks corrupted iOS layout and dock pinned payloads without overwriting them', () => {
+		const badIos = '{"mail":0,"maps":0}';
+		const badDock = '[123,null]';
+		window.localStorage.setItem(IOS_LAYOUT_STORAGE_KEY, badIos);
+		window.localStorage.setItem(DOCK_PINNED_STORAGE_KEY, badDock);
+
+		useAppsStore.getState().hydrateAppsLayout();
+		expect(useAppsStore.getState().iosLayoutCorrupted).toBe(true);
+		expect(useAppsStore.getState().dockPinnedCorrupted).toBe(true);
+
+		useAppsStore.getState().pinAppToDock('terminal');
+		useAppsStore.getState().reorderIosApps(0, 1);
+		expect(window.localStorage.getItem(IOS_LAYOUT_STORAGE_KEY)).toBe(badIos);
+		expect(window.localStorage.getItem(DOCK_PINNED_STORAGE_KEY)).toBe(badDock);
 	});
 });

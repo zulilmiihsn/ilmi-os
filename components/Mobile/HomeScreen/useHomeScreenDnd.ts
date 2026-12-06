@@ -19,6 +19,7 @@ interface UseHomeScreenDndProps {
 	page1Items: string[];
 	dockItemIds: string[];
 	currentPage: number;
+	isEditing: boolean;
 	reorderIosApps: (fromIndex: number, toIndex: number) => void;
 	setIsEditing: (editing: boolean) => void;
 }
@@ -29,6 +30,7 @@ export function useHomeScreenDnd({
 	page1Items,
 	dockItemIds,
 	currentPage,
+	isEditing,
 	reorderIosApps,
 	setIsEditing,
 }: UseHomeScreenDndProps) {
@@ -39,12 +41,15 @@ export function useHomeScreenDnd({
 	// isDragging=false and misfire a page swipe.
 	const dragActiveRef = useRef(false);
 
+	// Authentic iOS behavior: outside edit mode require a deliberate 550ms
+	// stationary hold (< 6px drift) so taps and page swipes never trigger
+	// jiggle mode; once in edit mode, dragging icons is immediate.
 	const sensors = useSensors(
-		useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+		useSensor(MouseSensor, {
+			activationConstraint: isEditing ? { distance: 6 } : { delay: 550, tolerance: 6 },
+		}),
 		useSensor(TouchSensor, {
-			// Short hold before a touch becomes a drag: page swipes stay
-			// snappy and icon-origin touches never flip pages (see gestures).
-			activationConstraint: { delay: 120, tolerance: 15 },
+			activationConstraint: isEditing ? { delay: 80, tolerance: 8 } : { delay: 550, tolerance: 6 },
 		}),
 		useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
 	);

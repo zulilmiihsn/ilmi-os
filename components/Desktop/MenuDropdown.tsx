@@ -14,24 +14,48 @@ interface MenuDropdownProps {
 	items: MenuItem[];
 	isOpen: boolean;
 	onClose: () => void;
+	onRestoreFocus?: () => void;
 	position?: { left: number; top: number };
 }
 
-export default function MenuDropdown({ items, isOpen, onClose }: MenuDropdownProps) {
+export default function MenuDropdown({
+	items,
+	isOpen,
+	onClose,
+	onRestoreFocus,
+}: MenuDropdownProps) {
 	const menuRef = useRef<HTMLDivElement>(null);
+	const previousFocusRef = useRef<Element | null>(null);
+	const onCloseRef = useRef(onClose);
+	const onRestoreFocusRef = useRef(onRestoreFocus);
+
+	useEffect(() => {
+		onCloseRef.current = onClose;
+		onRestoreFocusRef.current = onRestoreFocus;
+	}, [onClose, onRestoreFocus]);
 
 	useEffect(() => {
 		if (!isOpen) return;
+		previousFocusRef.current = document.activeElement;
 
 		function handleClickOutside(event: MouseEvent) {
 			if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-				onClose();
+				onCloseRef.current();
 			}
 		}
 
 		function handleKeyDown(event: KeyboardEvent) {
 			if (event.key === 'Escape') {
-				onClose();
+				event.preventDefault();
+				onCloseRef.current();
+				if (onRestoreFocusRef.current) {
+					onRestoreFocusRef.current();
+				} else if (
+					previousFocusRef.current instanceof HTMLElement &&
+					previousFocusRef.current.isConnected
+				) {
+					previousFocusRef.current.focus({ preventScroll: true });
+				}
 				return;
 			}
 			if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -58,7 +82,7 @@ export default function MenuDropdown({ items, isOpen, onClose }: MenuDropdownPro
 			document.removeEventListener('mousedown', handleClickOutside);
 			document.removeEventListener('keydown', handleKeyDown);
 		};
-	}, [isOpen, onClose]);
+	}, [isOpen]);
 
 	if (!isOpen) return null;
 
@@ -66,13 +90,14 @@ export default function MenuDropdown({ items, isOpen, onClose }: MenuDropdownPro
 		<div
 			ref={menuRef}
 			role="menu"
-			className="absolute top-full left-0 mt-1 min-w-[220px] py-1.5 z-50 rounded-xl bg-white/90 dark:bg-[#1e1e20]/92 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl shadow-2xl overflow-hidden transform animate-in fade-in zoom-in-95 duration-150"
+			className="absolute top-full left-0 mt-1 min-w-[220px] py-1.5 z-50 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] overflow-hidden origin-top-left transform animate-in fade-in zoom-in-95 duration-150"
 		>
 			{items.map((item, index) => {
 				if (item.type === 'separator') {
 					return (
 						<div
 							key={index}
+							role="separator"
 							className="h-[1px] bg-black/10 dark:bg-white/15 my-1 rounded-full mx-3"
 						/>
 					);

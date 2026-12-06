@@ -7,6 +7,8 @@ import { debounce } from '../utils/debounce';
 import { RESIZE } from '../constants';
 import type { DeviceInfo } from '../types';
 import { useSettingsStore } from '../stores/settings';
+import { subscribeCrossTabSync } from '../utils/crossTabSync';
+import { startRemindersScheduler } from '../utils/remindersScheduler';
 import BootScreen from '../components/BootScreen';
 
 const Desktop = dynamic(() => import('../components/Desktop/Desktop'), {
@@ -21,7 +23,17 @@ const HomeScreen = dynamic(() => import('../components/Mobile/HomeScreen'), {
 
 export default function Home() {
 	const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(state => state.darkMode);
+
+	// Keep settings, notifications, control center, and app layout synced across tabs
+	useEffect(() => {
+		return subscribeCrossTabSync();
+	}, []);
+
+	// Fire OS notifications for scheduled Reminders even when the app is closed or minimized
+	useEffect(() => {
+		return startRemindersScheduler();
+	}, []);
 
 	// Sync dark mode class with store
 	useEffect(() => {
@@ -48,6 +60,7 @@ export default function Home() {
 			window.addEventListener('orientationchange', debouncedHandleResize);
 
 			return () => {
+				debouncedHandleResize.cancel();
 				window.removeEventListener('resize', debouncedHandleResize);
 				window.removeEventListener('orientationchange', debouncedHandleResize);
 			};

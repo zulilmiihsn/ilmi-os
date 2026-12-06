@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import { generateId } from '../utils/id';
+import { appStorage } from '../utils/storage';
+import { useSettingsStore } from './settings';
+import { useControlCenterStore } from './controlCenter';
+
+export const NOTIFICATIONS_STORAGE_KEY = 'ilmi:notifications:v1';
 
 export interface NotificationItem {
 	id: string;
@@ -14,9 +19,14 @@ export interface NotificationItem {
 
 interface NotificationsState {
 	notifications: NotificationItem[];
-	dismissNotification: (id: string) => void;
-	clearAllNotifications: () => void;
-	addNotification: (notification: Omit<NotificationItem, 'id'>) => void;
+	activeBanner: NotificationItem | null;
+	hydrated: boolean;
+	lastSaveError: boolean;
+	hydrateNotifications: () => void;
+	dismissNotification: (id: string) => boolean;
+	clearAllNotifications: () => boolean;
+	addNotification: (notification: Omit<NotificationItem, 'id'>) => boolean;
+	dismissBanner: () => void;
 }
 
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
@@ -62,24 +72,119 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 	},
 ];
 
-export const useNotificationsStore = create<NotificationsState>(set => ({
+function isSafeAppIcon(value: unknown): value is string {
+	if (typeof value !== 'string') return false;
+	if (value.length === 0) return true;
+	return value.startsWith('/') && !value.startsWith('//');
+}
+
+export function isValidNotificationList(val: unknown): val is NotificationItem[] {
+	if (!Array.isArray(val)) return false;
+	return val.every(item => {
+		if (typeof item !== 'object' || item === null) return false;
+		const record = item as Record<string, unknown>;
+		return (
+			typeof record.id === 'string' &&
+			typeof record.appId === 'string' &&
+			typeof record.appName === 'string' &&
+			isSafeAppIcon(record.appIcon) &&
+			typeof record.title === 'string' &&
+			typeof record.message === 'string' &&
+			typeof record.time === 'string' &&
+			(record.unread === undefined || typeof record.unread === 'boolean')
+		);
+	});
+}
+
+let bannerTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persistNotifications(list: NotificationItem[]): boolean {
+	if (typeof window === 'undefined') return false;
+	return appStorage.save(NOTIFICATIONS_STORAGE_KEY, list);
+}
+
+export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 	notifications: INITIAL_NOTIFICATIONS,
-	dismissNotification: id =>
-		set(state => ({
-			notifications: state.notifications.filter(n => n.id !== id),
-		})),
-	clearAllNotifications: () =>
-		set({
-			notifications: [],
-		}),
-	addNotification: notif =>
-		set(state => ({
-			notifications: [
-				{
-					...notif,
-					id: generateId('notif'),
-				},
-				...state.notifications,
-			],
-		})),
+	activeBanner: null,
+	hydrated: false,
+	lastSaveError: false,
+
+	hydrateNotifications: () => {
+		if (get().hydrated || typeof window === 'undefined') return;
+		let present = false;
+		try {
+			present = window.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY) !== null;
+		} catch {
+			present = false;
+		}
+		if (!present) {
+			set({ hydrated: true });
+			return;
+		}
+		const stored = appStorage.load<unknown>(NOTIFICATIONS_STORAGE_KEY, null);
+		if (isValidNotificationList(stored)) {
+			set({ notifications: stored, hydrated: true });
+		} else {
+			// Invalid payload: render defaults without overwriting stored bytes
+			set({ hydrated: true });
+		}
+	},
+
+	dismissNotification: id => {
+		let saved = false;
+		set(state => {
+			const next = state.notifications.filter(n => n.id !== id);
+			saved = persistNotifications(next);
+			return {
+				notifications: next,
+				activeBanner: state.activeBanner?.id === id ? null : state.activeBanner,
+				lastSaveError: !saved,
+			};
+		});
+		return saved;
+	},
+
+	clearAllNotifications: () => {
+		const saved = persistNotifications([]);
+		set({ notifications: [], activeBanner: null, lastSaveError: !saved });
+		return saved;
+	},
+
+	addNotification: notif => {
+		const item: NotificationItem = {
+			...notif,
+			id: generateId('notif'),
+		};
+		const notificationsEnabled = useSettingsStore.getState().notificationsEnabled;
+		const focusActive = useControlCenterStore.getState().focusMode;
+		const shouldShowBanner = notificationsEnabled && !focusActive;
+
+		let saved = false;
+		set(state => {
+			const next = [item, ...state.notifications].slice(0, 30);
+			saved = persistNotifications(next);
+			return {
+				notifications: next,
+				activeBanner: shouldShowBanner ? item : state.activeBanner,
+				lastSaveError: !saved,
+			};
+		});
+
+		if (shouldShowBanner) {
+			if (bannerTimer) clearTimeout(bannerTimer);
+			bannerTimer = setTimeout(() => {
+				bannerTimer = null;
+				set(state => (state.activeBanner?.id === item.id ? { activeBanner: null } : state));
+			}, 4200);
+		}
+		return saved;
+	},
+
+	dismissBanner: () => {
+		if (bannerTimer) {
+			clearTimeout(bannerTimer);
+			bannerTimer = null;
+		}
+		set({ activeBanner: null });
+	},
 }));

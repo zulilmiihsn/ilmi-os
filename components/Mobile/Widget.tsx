@@ -22,18 +22,42 @@ function Widget({ type = 'battery' }: WidgetProps) {
 
 	useEffect(() => {
 		if (type === 'battery') {
+			let disposed = false;
+			let batteryRef: { removeEventListener: (type: string, listener: () => void) => void } | null =
+				null;
+
 			async function updateBattery() {
 				const battery = await getBatteryInfo();
-				if (battery) {
+				if (!disposed && battery) {
 					setBatteryLevel(Math.round(battery.level * 100));
 					setBatteryCharging(battery.charging);
 				}
 			}
 			updateBattery();
 
-			// Reduced from 60 seconds to 5 minutes - battery level changes slowly
+			if (typeof window !== 'undefined' && navigator.getBattery) {
+				navigator
+					.getBattery()
+					.then(battery => {
+						if (disposed) return;
+						batteryRef = battery;
+						battery.addEventListener('chargingchange', updateBattery);
+						battery.addEventListener('levelchange', updateBattery);
+					})
+					.catch(() => {
+						// Battery API not available
+					});
+			}
+
 			const interval = setInterval(updateBattery, 300000);
-			return () => clearInterval(interval);
+			return () => {
+				disposed = true;
+				clearInterval(interval);
+				if (batteryRef) {
+					batteryRef.removeEventListener('chargingchange', updateBattery);
+					batteryRef.removeEventListener('levelchange', updateBattery);
+				}
+			};
 		}
 
 		if (type === 'calendar') {
@@ -64,78 +88,84 @@ function Widget({ type = 'battery' }: WidgetProps) {
 		<div className="ios-widget w-full h-full flex flex-col">
 			{type === 'battery' && (
 				<>
-					{/* Widget Box (Liquid Glass surface) */}
-					<div className="w-full flex-1 p-3.5 rounded-[22px] bg-white/18 dark:bg-black/30 backdrop-blur-2xl border border-white/25 dark:border-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.18),inset_0_1px_1px_rgba(255,255,255,0.25)]">
-						{/* Grid Layout: 2x2 */}
-						<div className="grid grid-cols-2 gap-3 h-full">
-							{/* Top Left: Circular SVG Progress Ring + Device Glyph */}
-							<div className="w-full aspect-square flex items-center justify-center">
-								<div className="relative w-16 h-16 flex items-center justify-center">
-									<svg aria-hidden="true" viewBox="0 0 64 64" className="w-16 h-16 -rotate-90">
-										<circle
-											cx="32"
-											cy="32"
-											r={RING_RADIUS}
-											fill="none"
-											stroke="rgba(255,255,255,0.18)"
-											strokeWidth="5"
-										/>
-										<circle
-											cx="32"
-											cy="32"
-											r={RING_RADIUS}
-											fill="none"
-											stroke={ringColor}
-											strokeWidth="5"
-											strokeLinecap="round"
-											strokeDasharray={RING_CIRCUMFERENCE}
-											strokeDashoffset={strokeOffset}
-											className="transition-[stroke-dashoffset,stroke] duration-500 ease-out"
-										/>
+					{/* Widget Box (Translucent Liquid Glass Batteries Widget) */}
+					<div className="w-full flex-1 p-3.5 rounded-[22px] bg-white/22 dark:bg-black/32 backdrop-blur-md saturate-[150%] border border-white/30 dark:border-white/15 text-white shadow-[0_10px_28px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.35)] flex flex-col justify-between transition-colors">
+						{/* Top Row: Progress Ring Top-Left */}
+						<div className="flex items-start justify-between">
+							<div className="relative w-[58px] h-[58px] flex items-center justify-center">
+								<svg
+									aria-hidden="true"
+									viewBox="0 0 64 64"
+									className="w-[58px] h-[58px] -rotate-90"
+								>
+									<circle
+										cx="32"
+										cy="32"
+										r={RING_RADIUS}
+										fill="none"
+										className="stroke-white/25"
+										strokeWidth="5.5"
+									/>
+									<circle
+										cx="32"
+										cy="32"
+										r={RING_RADIUS}
+										fill="none"
+										stroke={ringColor}
+										strokeWidth="5.5"
+										strokeLinecap="round"
+										strokeDasharray={RING_CIRCUMFERENCE}
+										strokeDashoffset={strokeOffset}
+										className="transition-[stroke-dashoffset,stroke] duration-500 ease-out"
+									/>
+								</svg>
+								{/* Center iPhone Glyph */}
+								<div
+									aria-hidden="true"
+									className="absolute inset-0 flex items-center justify-center text-white drop-shadow-xs"
+								>
+									<svg
+										viewBox="0 0 24 24"
+										className="w-5 h-5"
+										fill="none"
+										stroke="currentColor"
+										strokeWidth="2.1"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+									>
+										<rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+										<line x1="10.5" y1="18.5" x2="13.5" y2="18.5" />
 									</svg>
-									{/* Center Phone / Charging Glyph */}
+								</div>
+								{/* Charging Bolt Badge on Ring */}
+								{batteryCharging && (
 									<div
 										aria-hidden="true"
-										className="absolute inset-0 flex items-center justify-center text-white"
+										className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center shadow-xs"
 									>
-										{batteryCharging ? (
-											<svg
-												viewBox="0 0 16 20"
-												className="w-4 h-5 text-[#34c759]"
-												fill="currentColor"
-											>
-												<path d="M9.5 0.5L2 11h5l-1 8.5L14 9H9l0.5-8.5z" />
-											</svg>
-										) : (
-											<svg
-												viewBox="0 0 24 24"
-												className="w-5 h-5 text-white/90"
-												fill="none"
-												stroke="currentColor"
-												strokeWidth="2.2"
-												strokeLinecap="round"
-												strokeLinejoin="round"
-											>
-												<rect x="6" y="2.5" width="12" height="19" rx="2.5" />
-												<line x1="10.5" y1="18.5" x2="13.5" y2="18.5" />
-											</svg>
-										)}
+										<svg
+											viewBox="0 0 16 20"
+											className="w-2.5 h-3 text-[#34c759]"
+											fill="currentColor"
+										>
+											<path d="M9.5 0.5L2 11h5l-1 8.5L14 9H9l0.5-8.5z" />
+										</svg>
 									</div>
-								</div>
-							</div>
-							{/* Top Right: Empty */}
-							<div />
-							{/* Bottom: Battery Percentage */}
-							<div className="col-span-2 flex items-center justify-center">
-								<div className="text-5xl font-semibold text-white drop-shadow-md tabular-nums">
-									{clampedBattery}%
-								</div>
+								)}
 							</div>
 						</div>
+
+						{/* Bottom Left: Authentic iOS 18 Batteries Percentage */}
+						<div
+							style={{ fontSize: '38px', fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1 }}
+							className="text-white drop-shadow-sm tabular-nums"
+						>
+							{clampedBattery}%
+						</div>
 					</div>
-					{/* Battery Label (outside box) */}
+					{/* Batteries Label (outside box) */}
 					<div className="text-xs font-medium text-white drop-shadow-md mt-1.5 text-center">
-						Battery
+						Batteries
 					</div>
 				</>
 			)}

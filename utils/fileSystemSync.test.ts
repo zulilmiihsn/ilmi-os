@@ -160,14 +160,36 @@ describe('fileSystem validation and live sync', () => {
 			expect(getItemById(child.id)?.parentId).toBe('ghost');
 			expect(moveItem(parent.id, 'ghost')).toBe(true);
 		});
+
+		it('terminates safely on cyclic parent references in storage', () => {
+			const now = new Date().toISOString();
+			globalThis.localStorage.setItem(
+				'ilmi_file_system',
+				JSON.stringify({
+					lastModified: now,
+					items: [
+						{ id: 'a', name: 'A', type: 'folder', parentId: 'b', modified: now, created: now },
+						{ id: 'b', name: 'B', type: 'folder', parentId: 'a', modified: now, created: now },
+						{ id: 'c', name: 'C', type: 'folder', parentId: null, modified: now, created: now },
+					],
+				})
+			);
+
+			expect(getBreadcrumbs('a').map(i => i.id)).toEqual(['b', 'a']);
+			expect(moveItem('c', 'a')).toBe(false);
+			expect(deleteItem('a')).toBe(true);
+			expect(getItemById('a')).toBeUndefined();
+			expect(getItemById('b')).toBeUndefined();
+			expect(getItemById('c')).toBeDefined();
+		});
 	});
 
 	describe('live sync notification (Tahap 3)', () => {
 		// Node has no window event system, so drive subscribe/notify through
 		// a minimal fake window instead of asserting against a no-op.
-		const listeners = new Map<string, Set<() => void>>();
+		const listeners = new Map<string, Set<(event?: unknown) => void>>();
 		const fakeWindow = {
-			addEventListener: (type: string, listener: () => void) => {
+			addEventListener: (type: string, listener: (event?: unknown) => void) => {
 				let set = listeners.get(type);
 				if (!set) {
 					set = new Set();
@@ -175,11 +197,11 @@ describe('fileSystem validation and live sync', () => {
 				}
 				set.add(listener);
 			},
-			removeEventListener: (type: string, listener: () => void) => {
+			removeEventListener: (type: string, listener: (event?: unknown) => void) => {
 				listeners.get(type)?.delete(listener);
 			},
-			dispatchEvent: (event: { type: string }) => {
-				listeners.get(event.type)?.forEach(listener => listener());
+			dispatchEvent: (event: { type: string; key?: string | null }) => {
+				listeners.get(event.type)?.forEach(listener => listener(event));
 				return true;
 			},
 		};
@@ -196,6 +218,20 @@ describe('fileSystem validation and live sync', () => {
 			});
 			expect(saveFileSystem(loadFileSystem())).toBe(true);
 			expect(calls).toBe(1);
+			stop();
+		});
+
+		it('filters cross-tab storage events to the filesystem key or clear', () => {
+			let calls = 0;
+			const stop = subscribeFileSystemChanged(() => {
+				calls += 1;
+			});
+			fakeWindow.dispatchEvent({ type: 'storage', key: 'unrelated_key' });
+			expect(calls).toBe(0);
+			fakeWindow.dispatchEvent({ type: 'storage', key: 'ilmi_file_system' });
+			expect(calls).toBe(1);
+			fakeWindow.dispatchEvent({ type: 'storage', key: null });
+			expect(calls).toBe(2);
 			stop();
 		});
 

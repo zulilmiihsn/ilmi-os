@@ -37,10 +37,34 @@ export const computeDockItems = (positions: Record<string, number>) => {
 	return dock.map(d => d.id);
 };
 
+const IOS_GROUPED_LIGHT_APPS: ReadonlySet<string> = new Set([
+	'mail',
+	'notes',
+	'settings',
+	'calendar',
+	'reminders',
+	'safari',
+]);
+
 export const getStatusBarColors = (appId: string | null, darkMode: boolean) => {
 	if (!appId) return { backgroundColor: 'transparent', textColor: 'white' };
-	if (appId === 'terminal' || appId === 'camera') {
+	if (appId === 'weather') {
+		return { backgroundColor: 'transparent', textColor: '#ffffff' };
+	}
+	if (appId === 'maps') {
+		return { backgroundColor: 'transparent', textColor: darkMode ? '#ffffff' : '#000000' };
+	}
+	if (
+		appId === 'terminal' ||
+		appId === 'camera' ||
+		appId === 'calculator' ||
+		appId === 'clock' ||
+		appId === 'compass'
+	) {
 		return { backgroundColor: '#000000', textColor: '#ffffff' };
+	}
+	if (!darkMode && IOS_GROUPED_LIGHT_APPS.has(appId)) {
+		return { backgroundColor: '#f2f2f7', textColor: '#000000' };
 	}
 	return {
 		backgroundColor: darkMode ? '#000000' : '#ffffff',

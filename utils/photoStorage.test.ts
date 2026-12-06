@@ -4,6 +4,8 @@ import {
 	appendPhoto,
 	computeScaledDimensions,
 	deletePhoto,
+	isSafePhotoUrl,
+	isValidStoredPhoto,
 	loadPhotos,
 	savePhotos,
 	subscribePhotosChanged,
@@ -183,5 +185,39 @@ describe('photoStorage', () => {
 		expect(computeScaledDimensions(1080, 1920, 1280)).toEqual({ width: 720, height: 1280 });
 		expect(computeScaledDimensions(640, 480, 1280)).toEqual({ width: 640, height: 480 });
 		expect(computeScaledDimensions(0, 100, 1280)).toEqual({ width: 0, height: 0 });
+	});
+
+	it('rejects unsafe photo URLs including javascript: and external origins', () => {
+		expect(isSafePhotoUrl('data:image/jpeg;base64,/9j/')).toBe(true);
+		expect(isSafePhotoUrl('data:video/mp4;base64,AAAA')).toBe(true);
+		expect(isSafePhotoUrl('blob:https://example.com/123')).toBe(true);
+		expect(isSafePhotoUrl('/media/Gallery.webp')).toBe(true);
+
+		expect(isSafePhotoUrl('javascript:alert(1)')).toBe(false);
+		expect(isSafePhotoUrl('https://evil.example/payload.jpg')).toBe(false);
+		expect(isSafePhotoUrl('http://evil.example/payload.jpg')).toBe(false);
+		expect(isSafePhotoUrl('//evil.example/payload.jpg')).toBe(false);
+		expect(isSafePhotoUrl('')).toBe(false);
+
+		expect(isValidStoredPhoto(makePhoto({ url: 'javascript:alert(1)' }))).toBe(false);
+		expect(isValidStoredPhoto(makePhoto({ url: 'https://evil.example/x.png' }))).toBe(false);
+		expect(isValidStoredPhoto(makePhoto({ url: '/media/photo.webp' }))).toBe(true);
+
+		globalThis.localStorage.setItem(
+			PHOTO_STORAGE_KEY,
+			JSON.stringify([
+				makePhoto({ id: 'xss', url: 'javascript:alert(1)' }),
+				makePhoto({ id: 'ext', url: 'https://evil.example/x.png' }),
+				makePhoto({ id: 'proto-rel', url: '//evil.example/x.png' }),
+				makePhoto({ id: 'safe', url: '/media/ok.webp' }),
+			])
+		);
+
+		const loaded = loadPhotos();
+		expect(loaded.status).toBe('ok');
+		if (loaded.status === 'ok') {
+			expect(loaded.skippedCount).toBe(3);
+			expect(loaded.photos.map(p => p.id)).toEqual(['safe']);
+		}
 	});
 });

@@ -1,7 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Monitor, RadioTower, Sun, Volume1, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { Monitor } from 'lucide-react';
+import {
+	AirPlayAudioIcon,
+	SpeakerVolumeIcon,
+	SunMaxFillIcon,
+} from '../../Mobile/ControlCenter/ControlCenterIcons';
 
 export interface SmoothSliderProps {
 	value: number;
@@ -11,27 +16,16 @@ export interface SmoothSliderProps {
 	endIcon?: string;
 }
 
-const SLIDER_ICONS: Record<string, LucideIcon> = {
-	sun: Sun,
-	desktop: Monitor,
-	'volume-mute': VolumeX,
-	'volume-down': Volume1,
-	'volume-up': Volume2,
-	'broadcast-tower': RadioTower,
-};
-
 export default function SmoothSlider({ value, onChange, icon, label, endIcon }: SmoothSliderProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const fillRef = useRef<HTMLDivElement>(null);
 	const [isDragging, setIsDragging] = useState(false);
 	const dragStartRef = useRef({ x: 0, initialValue: 0, width: 0 });
-	const Icon = SLIDER_ICONS[icon] ?? Sun;
-	const EndIcon = endIcon ? (SLIDER_ICONS[endIcon] ?? null) : null;
 
-	// Update fill width visually when value changes externally (and not dragging)
+	// Keep fill bar visually synced when value changes externally
 	useEffect(() => {
 		if (!isDragging && fillRef.current) {
-			fillRef.current.style.width = `${value}%`;
+			fillRef.current.style.width = `${Math.max(11, value)}%`;
 		}
 	}, [value, isDragging]);
 
@@ -51,7 +45,7 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 			const percentage = Math.round((offsetX / rect.width) * 100);
 
 			if (fillRef.current) {
-				fillRef.current.style.width = `${percentage}%`;
+				fillRef.current.style.width = `${Math.max(11, percentage)}%`;
 				fillRef.current.style.transition = 'none';
 			}
 			onChange(percentage);
@@ -66,7 +60,7 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 			const offsetX = Math.max(0, Math.min(rect.width, clientX - rect.left));
 			const percentage = Math.round((offsetX / rect.width) * 100);
 
-			fillRef.current.style.width = `${percentage}%`;
+			fillRef.current.style.width = `${Math.max(11, percentage)}%`;
 			onChange(percentage);
 		},
 		[onChange]
@@ -123,62 +117,83 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 	);
 
 	const clampedValue = Math.round(value);
-	const startIconOnFill = clampedValue >= 14;
-	const endIconOnFill = clampedValue >= 88;
+	const isSun = icon === 'sun';
+	const endIconOnFill = clampedValue >= 90;
 
 	return (
-		<div className="rounded-xl bg-white/10 border border-white/10 p-2.5">
-			<div className="flex items-center justify-between mb-1.5 px-0.5">
-				<span className="text-[11px] font-semibold text-white/90 leading-none">{label}</span>
-				<span className="text-[10px] font-medium text-white/60 tabular-nums leading-none">
+		<div className="rounded-2xl bg-white/55 dark:bg-white/[0.09] border border-black/8 dark:border-white/12 p-2.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+			<div className="flex items-center justify-between mb-2 px-0.5">
+				<span className="text-[11.5px] font-medium tracking-[-0.012em] text-gray-900 dark:text-white/95 leading-none">
+					{label}
+				</span>
+				<span className="text-[10.5px] font-normal text-gray-500 dark:text-white/60 tabular-nums leading-none">
 					{clampedValue}%
 				</span>
 			</div>
-			<div
-				ref={containerRef}
-				role="slider"
-				tabIndex={0}
-				aria-label={label || 'Level control'}
-				aria-valuemin={0}
-				aria-valuemax={100}
-				aria-valuenow={clampedValue}
-				className="relative h-7 w-full bg-white/15 rounded-full overflow-hidden cursor-pointer group select-none touch-none focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
-				onMouseDown={e => {
-					e.preventDefault();
-					handleStart(e.clientX);
-				}}
-				onTouchStart={e => {
-					const touch = e.touches[0];
-					if (!touch) return;
-					handleStart(touch.clientX);
-				}}
-				onKeyDown={handleKeyDown}
-			>
-				{/* Fill Bar */}
+			<div className="flex items-center gap-2">
 				<div
-					ref={fillRef}
-					className="absolute top-0 left-0 bottom-0 bg-white transition-[width] duration-200 ease-out"
-					style={{ width: `${value}%` }}
-				/>
-
-				{/* Start Icon */}
-				<div className="absolute inset-y-0 left-2.5 flex items-center pointer-events-none">
-					<Icon
-						aria-hidden="true"
-						size={14}
-						className={`transition-colors ${startIconOnFill ? 'text-neutral-800' : 'text-white/80'}`}
-					/>
-				</div>
-
-				{/* Optional End Icon */}
-				{EndIcon && (
-					<div className="absolute inset-y-0 right-2.5 flex items-center pointer-events-none">
-						<EndIcon
+					ref={containerRef}
+					role="slider"
+					tabIndex={0}
+					aria-label={label || 'Level control'}
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={clampedValue}
+					className="relative h-[22px] flex-1 bg-black/10 dark:bg-white/15 border border-black/8 dark:border-white/15 rounded-full overflow-hidden cursor-pointer group select-none touch-none focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
+					onMouseDown={e => {
+						e.preventDefault();
+						handleStart(e.clientX);
+					}}
+					onTouchStart={e => {
+						const touch = e.touches[0];
+						if (!touch) return;
+						handleStart(touch.clientX);
+					}}
+					onKeyDown={handleKeyDown}
+				>
+					{/* Authentic macOS White Fill Capsule with Rounded Thumb Cap */}
+					<div
+						ref={fillRef}
+						className="absolute inset-y-0 left-0 bg-white/95 rounded-full transition-[width] duration-150 ease-out flex items-center justify-end pr-[1px]"
+						style={{ width: `${Math.max(11, value)}%` }}
+					>
+						<span
 							aria-hidden="true"
-							size={13}
-							className={`transition-colors ${endIconOnFill ? 'text-neutral-700' : 'text-white/70'}`}
+							className="w-[18px] h-[18px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.32)] shrink-0"
 						/>
 					</div>
+
+					{/* Start SF Symbol Icon */}
+					<div className="absolute inset-y-0 left-2 flex items-center pointer-events-none">
+						{isSun ? (
+							<SunMaxFillIcon size={12} className="text-[#1c1c1e]/85" />
+						) : (
+							<SpeakerVolumeIcon value={clampedValue} size={12} className="text-[#1c1c1e]/85" />
+						)}
+					</div>
+
+					{/* Optional End Icon inside track for Display */}
+					{endIcon === 'desktop' && (
+						<div className="absolute inset-y-0 right-2 flex items-center pointer-events-none">
+							<Monitor
+								aria-hidden="true"
+								size={12}
+								className={`transition-colors ${
+									endIconOnFill ? 'text-neutral-700' : 'text-gray-600 dark:text-white/65'
+								}`}
+							/>
+						</div>
+					)}
+				</div>
+
+				{/* macOS AirPlay Audio Output Circle beside Sound slider */}
+				{endIcon === 'broadcast-tower' && (
+					<span
+						aria-hidden="true"
+						className="w-[22px] h-[22px] rounded-full bg-black/8 dark:bg-white/12 border border-black/8 dark:border-white/15 flex items-center justify-center text-gray-700 dark:text-white/80 shrink-0"
+					>
+						<AirPlayAudioIcon size={13} />
+					</span>
 				)}
 			</div>
 		</div>

@@ -77,42 +77,72 @@
 
 @keyframes zoomIn95 {
 	from {
-		transform: scale(0.95);
+		transform: scale(0.96) translateY(-3px);
 		opacity: 0;
 	}
 
 	to {
-		transform: scale(1);
+		transform: scale(1) translateY(0);
 		opacity: 1;
 	}
 }
 
-/* Dock launch bounce like macOS: two quick hops while the app opens. */
+/* Dock launch bounce like macOS: two springy hops while the app opens. */
 @keyframes dockBounce {
-	0%,
+	0% {
+		transform: translate3d(0, 0, 0);
+	}
+
+	26% {
+		transform: translate3d(0, -24px, 0);
+	}
+
+	52% {
+		transform: translate3d(0, 0, 0);
+	}
+
+	74% {
+		transform: translate3d(0, -11px, 0);
+	}
+
 	100% {
-		transform: translateY(0);
-	}
-
-	30% {
-		transform: translateY(-18px);
-	}
-
-	55% {
-		transform: translateY(0);
-	}
-
-	80% {
-		transform: translateY(-10px);
+		transform: translate3d(0, 0, 0);
 	}
 }
 
 .dock-bounce {
-	animation: dockBounce 0.6s cubic-bezier(0.28, 0.84, 0.42, 1);
+	animation: dockBounce 0.68s cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+
+/* Authentic macOS / iOS wrong-passcode horizontal shake */
+@keyframes macosShake {
+	0%,
+	100% {
+		transform: translate3d(0, 0, 0);
+	}
+
+	18%,
+	54% {
+		transform: translate3d(-9px, 0, 0);
+	}
+
+	36%,
+	72% {
+		transform: translate3d(9px, 0, 0);
+	}
+
+	88% {
+		transform: translate3d(-4px, 0, 0);
+	}
+}
+
+.animate-macos-shake {
+	animation: macosShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.dock-bounce {
+	.dock-bounce,
+	.animate-macos-shake {
 		animation: none;
 	}
 }
@@ -127,46 +157,60 @@
 	}
 }
 
-.animate-in {
-	animation-duration: 0.5s;
-	animation-fill-mode: both;
-	animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
-}
+@layer utilities {
+	.animate-in {
+		animation-duration: var(--tw-duration, 0.2s);
+		animation-fill-mode: both;
+		animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+	}
 
-.fade-in {
-	animation-name: fadeIn;
-}
+	.fade-in {
+		animation-name: fadeIn;
+	}
 
-.fade-out {
-	animation-name: fadeOut;
-}
+	.fade-out {
+		animation-name: fadeOut;
+	}
 
-.slide-in-from-bottom-4 {
-	animation-name: slideInFromBottom4;
-}
+	.slide-in-from-bottom-4 {
+		animation-name: slideInFromBottom4;
+	}
 
-.slide-in-from-bottom-8 {
-	animation-name: slideInFromBottom8;
-}
+	.slide-in-from-bottom-8 {
+		animation-name: slideInFromBottom8;
+	}
 
-.slide-in-from-bottom-10 {
-	animation-name: slideInFromBottom10;
-}
+	.slide-in-from-bottom-10 {
+		animation-name: slideInFromBottom10;
+	}
 
-.slide-in-from-bottom-full {
-	animation-name: slideInFromBottomFull;
-}
+	.slide-in-from-bottom-full {
+		animation-name: slideInFromBottomFull;
+	}
 
-.slide-out-to-bottom-full {
-	animation-name: slideOutToBottomFull;
-}
+	.slide-out-to-bottom-full {
+		animation-name: slideOutToBottomFull;
+	}
 
-.slide-in-from-right {
-	animation-name: slideInFromRight;
-}
+	.slide-in-from-right {
+		animation-name: slideInFromRight;
+	}
 
-.zoom-in-95 {
-	animation-name: zoomIn95;
+	.zoom-in-95 {
+		animation-name: zoomIn95;
+	}
+
+	.slide-in-from-left {
+		animation-name: slideInFromLeft;
+	}
+
+	.slide-out-to-left {
+		animation-name: slideOutToLeft;
+	}
+
+	.slide-out-to-right {
+		animation-name: slideOutToRight;
+	}
 }
 
 @keyframes slideInFromLeft {
@@ -199,16 +243,23 @@
 	}
 }
 
-.slide-in-from-left {
-	animation-name: slideInFromLeft;
+/* Mobile-only iOS push navigation slide (macOS desktop sidebar tabs switch instantly) */
+@media (max-width: 767px) {
+	.ios-push-right {
+		animation: slideInFromRight 0.22s cubic-bezier(0.32, 0.72, 0, 1) both;
+	}
+
+	.ios-push-left {
+		animation: slideInFromLeft 0.22s cubic-bezier(0.32, 0.72, 0, 1) both;
+	}
 }
 
-.slide-out-to-left {
-	animation-name: slideOutToLeft;
-}
-
-.slide-out-to-right {
-	animation-name: slideOutToRight;
+@media (prefers-reduced-motion: reduce) {
+	.animate-in,
+	.ios-push-right,
+	.ios-push-left {
+		animation: none;
+	}
 }
 
 /* Dedicated iOS Sheet classes */

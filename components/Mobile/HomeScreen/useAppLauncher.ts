@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { useAppsStore } from '../../../stores/apps';
+import { isIosApp } from '../../../types';
 import { triggerHaptic } from '../../../utils/haptic';
+import { findAppIconElement } from './gestureHelpers';
 
 interface UseAppLauncherProps {
 	isDragging: boolean;
@@ -42,6 +45,9 @@ export function useAppLauncher({
 		(appId: string) => {
 			if (isDragging) return;
 
+			const registeredApp = useAppsStore.getState().getAppById(appId);
+			if (!registeredApp || !isIosApp(registeredApp)) return;
+
 			// Opening an app leaves edit mode, like iOS.
 			setIsEditing(false);
 
@@ -50,7 +56,7 @@ export function useAppLauncher({
 
 			triggerHaptic('light');
 
-			const iconElement = document.querySelector(`[data-app-id="${appId}"]`) as HTMLElement | null;
+			const iconElement = findAppIconElement(appId);
 			if (iconElement) {
 				const rect = iconElement.getBoundingClientRect();
 				setAppOpenOrigin({

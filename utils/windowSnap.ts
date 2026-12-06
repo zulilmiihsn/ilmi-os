@@ -1,6 +1,7 @@
 import { WINDOW } from '../constants';
 
 export type SnapZone = 'left' | 'right' | 'top';
+export type TileAction = 'left' | 'right' | 'fill' | 'center';
 
 export interface SnapRect {
 	x: number;
@@ -69,4 +70,32 @@ export function computeSnapRect(zone: SnapZone, viewport: SnapViewport): SnapRec
 		width: Math.max(WINDOW.MIN_WIDTH, viewport.width - SNAP_GAP * 2),
 		height: usableHeight,
 	};
+}
+
+/**
+ * Compute target window bounds for macOS Sequoia green-button tiling actions
+ * (Left, Right, Fill, Center) within the usable desktop area.
+ */
+export function computeTileRect(
+	action: TileAction,
+	currentWidth: number,
+	currentHeight: number,
+	viewport: SnapViewport
+): SnapRect {
+	if (action === 'left' || action === 'right') {
+		return computeSnapRect(action, viewport);
+	}
+	if (action === 'fill') {
+		return computeSnapRect('top', viewport);
+	}
+
+	const top = SNAP_MENUBAR_HEIGHT + SNAP_GAP;
+	const usableWidth = Math.max(WINDOW.MIN_WIDTH, viewport.width - SNAP_GAP * 2);
+	const usableHeight = Math.max(WINDOW.MIN_HEIGHT, viewport.height - top - SNAP_DOCK_RESERVE);
+	const width = Math.max(WINDOW.MIN_WIDTH, Math.min(Math.round(currentWidth), usableWidth));
+	const height = Math.max(WINDOW.MIN_HEIGHT, Math.min(Math.round(currentHeight), usableHeight));
+	const x = Math.max(SNAP_GAP, Math.round((viewport.width - width) / 2));
+	const y = Math.max(top, Math.round(top + (usableHeight - height) / 2));
+
+	return { x, y, width, height };
 }

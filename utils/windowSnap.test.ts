@@ -7,6 +7,7 @@ import {
 	SNAP_MENUBAR_HEIGHT,
 	SNAP_TOP_THRESHOLD,
 	computeSnapRect,
+	computeTileRect,
 	detectSnapZone,
 } from './windowSnap';
 
@@ -114,5 +115,26 @@ describe('computeSnapRect', () => {
 		expect(right.height).toBe(WINDOW.MIN_HEIGHT);
 		expect(top.width).toBeGreaterThanOrEqual(WINDOW.MIN_WIDTH);
 		expect(top.height).toBe(WINDOW.MIN_HEIGHT);
+	});
+});
+
+describe('computeTileRect', () => {
+	it('delegates left, right, and fill to computeSnapRect', () => {
+		expect(computeTileRect('left', 800, 560, desktop)).toEqual(computeSnapRect('left', desktop));
+		expect(computeTileRect('right', 800, 560, desktop)).toEqual(computeSnapRect('right', desktop));
+		expect(computeTileRect('fill', 800, 560, desktop)).toEqual(computeSnapRect('top', desktop));
+	});
+
+	it('centers window within usable desktop area and clamps oversized dimensions', () => {
+		const centered = computeTileRect('center', 800, 520, desktop);
+		expect(centered.width).toBe(800);
+		expect(centered.height).toBe(520);
+		expect(centered.x).toBe(Math.round((desktop.width - 800) / 2));
+		expect(centered.y).toBeGreaterThanOrEqual(SNAP_MENUBAR_HEIGHT + SNAP_GAP);
+		expect(centered.y + centered.height).toBeLessThanOrEqual(desktop.height - SNAP_DOCK_RESERVE);
+
+		const clamped = computeTileRect('center', 2400, 1600, desktop);
+		expect(clamped.width).toBe(desktop.width - SNAP_GAP * 2);
+		expect(clamped.height).toBe(desktop.height - SNAP_MENUBAR_HEIGHT - SNAP_GAP - SNAP_DOCK_RESERVE);
 	});
 });

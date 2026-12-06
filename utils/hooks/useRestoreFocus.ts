@@ -12,6 +12,11 @@ import { useEffect, useRef, type RefObject } from 'react';
  */
 export function useRestoreFocus(active: boolean, rootRef?: RefObject<HTMLElement | null>): void {
 	const historyRef = useRef<(Element | null)[]>([]);
+	const initialActiveRef = useRef<HTMLElement | null>(
+		typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+			? document.activeElement
+			: null
+	);
 
 	useEffect(() => {
 		const onFocusIn = (event: FocusEvent) => {
@@ -24,11 +29,22 @@ export function useRestoreFocus(active: boolean, rootRef?: RefObject<HTMLElement
 
 	useEffect(() => {
 		if (!active) return;
+		const rootEl = rootRef?.current ?? null;
 		const [current, previous] = historyRef.current;
-		const inside = rootRef?.current && current instanceof Node && rootRef.current.contains(current);
-		const trigger = inside ? previous : current;
+		const fallback =
+			initialActiveRef.current ??
+			(typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+				? document.activeElement
+				: null);
+		const candidate = current ?? fallback;
+		const inside = rootEl !== null && candidate instanceof Node && rootEl.contains(candidate);
+		const trigger = inside ? (previous ?? initialActiveRef.current) : candidate;
 		return () => {
-			if (trigger instanceof HTMLElement && trigger.isConnected) {
+			if (
+				trigger instanceof HTMLElement &&
+				trigger.isConnected &&
+				!(rootEl !== null && rootEl.contains(trigger))
+			) {
 				trigger.focus({ preventScroll: true });
 			}
 		};
