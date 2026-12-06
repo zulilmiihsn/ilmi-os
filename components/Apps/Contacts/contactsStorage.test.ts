@@ -1,0 +1,264 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+	CONTACTS_STORAGE_KEY,
+	addContact,
+	createDefaultContacts,
+	decodeContacts,
+	deleteContact,
+	filterContacts,
+	formatContactShareText,
+	getFullName,
+	getInitials,
+	groupContactsAlphabetically,
+	loadContactsResult,
+	parseAvatarGradient,
+	saveContacts,
+	updateContact,
+	type Contact,
+} from './contactsStorage';
+
+function installMemoryStorage() {
+	const storage = new Map<string, string>();
+	globalThis.localStorage = {
+		getItem: (key: string) => storage.get(key) ?? null,
+		setItem: (key: string, value: string) => {
+			storage.set(key, value);
+		},
+		removeItem: (key: string) => {
+			storage.delete(key);
+		},
+		clear: () => {
+			storage.clear();
+		},
+		key: (index: number) => Array.from(storage.keys())[index] ?? null,
+		get length() {
+			return storage.size;
+		},
+	} as unknown as Storage;
+	(globalThis as unknown as { window: unknown }).window = globalThis;
+	return storage;
+}
+
+describe('contactsStorage', () => {
+	beforeEach(() => {
+		installMemoryStorage();
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	describe('loadContactsResult and saveContacts data integrity', () => {
+		it('seeds realistic defaults including My Card when storage key is absent', () => {
+			const result = loadContactsResult();
+			expect(result.corrupted).toBe(false);
+			expect(result.data).toEqual(createDefaultContacts());
+
+			const myCard = result.data.find(c => c.isMyCard);
+			expect(myCard).toBeDefined();
+			if (!myCard) return;
+			expect(getFullName(myCard)).toBe('Zul Ilmi Ihsan');
+			expect(getInitials(myCard)).toBe('ZI');
+			expect(myCard.company).toBe('iLmi OS');
+			expect(myCard.email).toBe('zulilmi@ilmi.dev');
+		});
+
+		it('preserves valid-empty [] without reseeding defaults', () => {
+			expect(saveContacts([])).toBe(true);
+			const result = loadContactsResult();
+			expect(result.corrupted).toBe(false);
+			expect(result.data).toEqual([]);
+		});
+
+		it('flags corrupted JSON or invalid schema and leaves stored payload untouched', () => {
+			const brokenJson = '{not-valid-json';
+			globalThis.localStorage.setItem(CONTACTS_STORAGE_KEY, brokenJson);
+
+			const loadedBroken = loadContactsResult();
+			expect(loadedBroken.corrupted).toBe(true);
+			expect(loadedBroken.data).toEqual(createDefaultContacts());
+			expect(globalThis.localStorage.getItem(CONTACTS_STORAGE_KEY)).toBe(brokenJson);
+
+			const invalidSchema = JSON.stringify([{ id: 'c1', firstName: 123 }]);
+			globalThis.localStorage.setItem(CONTACTS_STORAGE_KEY, invalidSchema);
+
+			const loadedInvalid = loadContactsResult();
+			expect(loadedInvalid.corrupted).toBe(true);
+			expect(globalThis.localStorage.getItem(CONTACTS_STORAGE_KEY)).toBe(invalidSchema);
+
+			expect(decodeContacts(null)).toBeNull();
+			expect(decodeContacts({})).toBeNull();
+			expect(
+				decodeContacts([
+					{
+						id: 'dup',
+						firstName: 'A',
+						lastName: 'B',
+						company: '',
+						role: '',
+						phone: '',
+						email: '',
+						website: '',
+						location: '',
+						notes: '',
+						avatarColor: '#4a5568,#2d3748',
+					},
+					{
+						id: 'dup',
+						firstName: 'C',
+						lastName: 'D',
+						company: '',
+						role: '',
+						phone: '',
+						email: '',
+						website: '',
+						location: '',
+						notes: '',
+						avatarColor: '#4a5568,#2d3748',
+					},
+				])
+			).toBeNull();
+
+			// Write lock preserves corrupted payload
+			expect(saveContacts(loadedInvalid.data, { writeLocked: true })).toBe(false);
+			expect(globalThis.localStorage.getItem(CONTACTS_STORAGE_KEY)).toBe(invalidSchema);
+		});
+
+		it('returns observable boolean on saveContacts success and failure without throwing', () => {
+			const defaults = createDefaultContacts();
+			expect(saveContacts(defaults)).toBe(true);
+			expect(loadContactsResult()).toEqual({ data: defaults, corrupted: false });
+
+			vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
+				throw new DOMException('Quota exceeded', 'QuotaExceededError');
+			});
+			expect(saveContacts(defaults)).toBe(false);
+
+			vi.restoreAllMocks();
+			const deniedWindow = {};
+			Object.defineProperty(deniedWindow, 'localStorage', {
+				get() {
+					throw new DOMException('Denied', 'SecurityError');
+				},
+			});
+			vi.stubGlobal('window', deniedWindow);
+
+			const fallback = loadContactsResult();
+			expect(fallback.corrupted).toBe(false);
+			expect(fallback.data).toEqual(createDefaultContacts());
+			expect(saveContacts(defaults)).toBe(false);
+		});
+	});
+
+	describe('CRUD helpers, formatting, grouping, and search filtering', () => {
+		it('adds, updates, and deletes contacts cleanly', () => {
+			const initial = createDefaultContacts();
+
+			expect(addContact(initial, { firstName: '   ', lastName: '', company: '' })).toBeNull();
+
+			const created = addContact(initial, {
+				firstName: '  Budi  ',
+				lastName: '  Santoso ',
+				company: '  Borneo Tech ',
+				role: 'Mobile Engineer',
+				phone: '+62 812-0000-1111',
+				email: 'budi@borneo.tech',
+				website: 'borneo.tech',
+				location: 'Pontianak, Indonesia',
+				notes: 'Met at React meetup',
+				avatarColor: '#3a7bd5,#265394',
+			});
+
+			expect(created).not.toBeNull();
+			if (!created) return;
+			expect(created.contact.firstName).toBe('Budi');
+			expect(created.contact.lastName).toBe('Santoso');
+			expect(created.contact.company).toBe('Borneo Tech');
+			expect(created.contacts).toHaveLength(initial.length + 1);
+
+			const updated = updateContact(created.contacts, created.contact.id, {
+				role: 'Lead Mobile Engineer',
+				location: 'Yogyakarta, Indonesia',
+				avatarColor: '#2f8f83',
+			});
+			const edited = updated.find(c => c.id === created.contact.id);
+			expect(edited?.role).toBe('Lead Mobile Engineer');
+			expect(edited?.location).toBe('Yogyakarta, Indonesia');
+			expect(edited?.avatarColor).toBe('#2f8f83');
+			expect(parseAvatarGradient('#2f8f83')).toEqual(['#2f8f83', '#2d3748']);
+
+			const removed = deleteContact(updated, created.contact.id);
+			expect(removed.some(c => c.id === created.contact.id)).toBe(false);
+			expect(removed).toHaveLength(initial.length);
+		});
+
+		it('groups contacts alphabetically excluding My Card and places non-letters under #', () => {
+			const defaults = createDefaultContacts();
+			const numericContact: Contact = {
+				id: 'contact-112',
+				firstName: '112',
+				lastName: 'Emergency',
+				company: '',
+				role: '',
+				phone: '112',
+				email: '',
+				website: '',
+				location: '',
+				notes: '',
+				avatarColor: '#b85d6f,#833c4b',
+			};
+			const sections = groupContactsAlphabetically([...defaults, numericContact]);
+
+			const allGroupedIds = sections.flatMap(section => section.contacts.map(c => c.id));
+			expect(allGroupedIds).not.toContain('contact-my-card');
+
+			expect(sections.map(s => s.letter)).toEqual(['A', 'I', 'K', 'N', 'R', '#']);
+			expect(sections[0]?.contacts[0]?.firstName).toBe('Apple');
+			expect(sections[sections.length - 1]?.letter).toBe('#');
+		});
+
+		it('filters contacts across name, company, role, phone, email, location, and notes', () => {
+			const defaults = createDefaultContacts();
+			expect(filterContacts(defaults, '   ')).toHaveLength(defaults.length);
+
+			const byCity = filterContacts(defaults, 'bandung');
+			expect(byCity.map(c => c.id)).toEqual(['contact-nadia']);
+
+			const byRole = filterContacts(defaults, 'architect');
+			expect(byRole.map(c => c.id)).toEqual(['contact-raka']);
+
+			const byEmail = filterContacts(defaults, 'apple.com');
+			expect(byEmail.map(c => c.id)).toEqual(['contact-apple-support']);
+
+			const byPhone = filterContacts(defaults, '4820-9102');
+			expect(byPhone.map(c => c.id)).toEqual(['contact-ilham']);
+
+			const noMatch = filterContacts(defaults, 'nonexistent-query-xyz');
+			expect(noMatch).toEqual([]);
+		});
+
+		it('computes initials and share text for named and company-only contacts', () => {
+			const companyOnly: Contact = {
+				id: 'c-org',
+				firstName: '',
+				lastName: '',
+				company: 'Samarinda Tech',
+				role: '',
+				phone: '+62 541-123456',
+				email: 'hello@samarinda.tech',
+				website: '',
+				location: '',
+				notes: '',
+				avatarColor: '#4a5568,#2d3748',
+			};
+			expect(getFullName(companyOnly)).toBe('Samarinda Tech');
+			expect(getInitials(companyOnly)).toBe('S');
+
+			const summary = formatContactShareText(companyOnly);
+			expect(summary).toContain('Samarinda Tech');
+			expect(summary).toContain('Phone: +62 541-123456');
+			expect(summary).toContain('Email: hello@samarinda.tech');
+		});
+	});
+});

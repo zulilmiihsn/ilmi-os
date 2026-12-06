@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="cmp-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1e22"/>
+      <stop offset="100%" stop-color="#050507"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="26" fill="url(#cmp-bg)"/>
+  <!-- Outer compass dial ring -->
+  <circle cx="60" cy="60" r="44" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="60" cy="60" r="39" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="2 5.2"/>
+  <!-- Red North indicator triangle -->
+  <polygon points="60,11 55,21 65,21" fill="#ff3b30"/>
+  <!-- Cardinal marks -->
+  <text x="60" y="34" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#ffffff">N</text>
+  <text x="90" y="64" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#8e8e93">E</text>
+  <text x="60" y="96" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#8e8e93">S</text>
+  <text x="30" y="64" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#8e8e93">W</text>
+  <!-- Sleek center needle tilted slightly NE -->
+  <g transform="rotate(32 60 60)">
+    <polygon points="60,34 65,60 55,60" fill="#ff3b30"/>
+    <polygon points="60,86 65,60 55,60" fill="#ffffff"/>
+    <circle cx="60" cy="60" r="4.5" fill="#1c1c1e" stroke="#ffffff" stroke-width="2"/>
+  </g>
+</svg>

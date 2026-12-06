@@ -96,6 +96,44 @@ const Safari = dynamic(() => import('../components/Apps/Safari/Safari'), {
 	ssr: false,
 });
 
+const Weather = dynamic(() => import('../components/Apps/Weather/Weather'), {
+	loading: () => <LoadingComponent />,
+	ssr: false,
+});
+
+const Reminders = dynamic(() => import('../components/Apps/Reminders/Reminders'), {
+	loading: () => <LoadingComponent />,
+	ssr: false,
+});
+
+const TextEdit = dynamic(() => import('../components/Apps/TextEdit/TextEdit'), {
+	loading: () => <LoadingComponent />,
+	ssr: false,
+});
+
+const ActivityMonitor = dynamic(
+	() => import('../components/Apps/ActivityMonitor/ActivityMonitor'),
+	{
+		loading: () => <LoadingComponent />,
+		ssr: false,
+	}
+);
+
+const Contacts = dynamic(() => import('../components/Apps/Contacts/Contacts'), {
+	loading: () => <LoadingComponent />,
+	ssr: false,
+});
+
+const VoiceMemos = dynamic(() => import('../components/Apps/VoiceMemos/VoiceMemos'), {
+	loading: () => <LoadingComponent />,
+	ssr: false,
+});
+
+const Compass = dynamic(() => import('../components/Apps/Compass/Compass'), {
+	loading: () => <LoadingComponent />,
+	ssr: false,
+});
+
 export const APP_COMPONENT_MAP: Record<Exclude<AppComponentName, 'placeholder'>, ComponentType> = {
 	Calculator,
 	Notes,
@@ -113,6 +151,13 @@ export const APP_COMPONENT_MAP: Record<Exclude<AppComponentName, 'placeholder'>,
 	Music,
 	Phone,
 	Safari,
+	Weather,
+	Reminders,
+	TextEdit,
+	ActivityMonitor,
+	Contacts,
+	VoiceMemos,
+	Compass,
 } as const;
 
 /**
