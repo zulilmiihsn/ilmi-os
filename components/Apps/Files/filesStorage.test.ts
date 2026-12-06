@@ -94,6 +94,20 @@ describe('Files migration (Tahap 3)', () => {
 		expect(globalThis.localStorage.getItem(LEGACY_KEY)).toContain('Downloads');
 	});
 
+	it('keeps the legacy key when re-read verification of the destination fails', () => {
+		globalThis.localStorage.setItem(LEGACY_KEY, JSON.stringify(legacyPayload));
+		const rawGet = globalThis.localStorage.getItem.bind(globalThis.localStorage);
+		vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
+			// Simulate silent write drop: setItem does not throw, but destination stays empty.
+		});
+		vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation((key: string) => {
+			if (key === SHARED_KEY) return null;
+			return rawGet(key);
+		});
+		expect(migrateLegacyFilesStorage()).toBe('persist-failed');
+		expect(rawGet(LEGACY_KEY)).toContain('Downloads');
+	});
+
 	it('parses legacy display sizes conservatively', () => {
 		expect(parseDisplaySize('2.4 MB')).toBe(Math.round(2.4 * 1024 * 1024));
 		expect(parseDisplaySize('1.1 MB')).toBe(Math.round(1.1 * 1024 * 1024));

@@ -120,11 +120,11 @@ export default function FilesContent({
 
 				{/* File List */}
 				{enrichedItems.length > 0 && (
-					<div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-4 p-4 w-full">
+					<div className="grid grid-cols-3 sm:grid-cols-4 gap-x-3 gap-y-5 p-4 w-full">
 						{enrichedItems.map((item: FileItem) => (
 							<div
 								key={item.id}
-								className="flex flex-col items-center group cursor-pointer"
+								className="flex flex-col items-center min-w-0 group cursor-pointer"
 								role="button"
 								tabIndex={0}
 								aria-label={item.name}
@@ -154,12 +154,14 @@ export default function FilesContent({
 								}}
 							>
 								<div
-									className={`w-16 h-16 mb-2 flex items-center justify-center rounded-xl shadow-sm group-active:scale-95 transition-all ${theme.itemBg}`}
+									className={`w-16 h-16 mb-1.5 flex items-center justify-center group-active:scale-95 transition-all ${
+										item.type === 'folder' ? '' : `rounded-xl shadow-xs ${theme.itemBg}`
+									}`}
 								>
 									{item.type === 'folder' ? (
 										<svg
 											aria-hidden="true"
-											className={`w-10 h-10 ${theme.itemIconFolder}`}
+											className={`w-14 h-14 drop-shadow-xs ${theme.itemIconFolder}`}
 											fill="currentColor"
 											viewBox="0 0 24 24"
 										>
@@ -177,7 +179,7 @@ export default function FilesContent({
 									)}
 								</div>
 								<span
-									className={`text-xs text-center font-medium truncate w-full px-1 ${theme.textSecondary}`}
+									className={`text-[13px] leading-tight text-center font-normal line-clamp-2 break-words w-full px-1 ${theme.textSecondary}`}
 								>
 									{item.name}
 								</span>

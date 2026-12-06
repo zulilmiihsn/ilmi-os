@@ -1,12 +1,12 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, Download, Heart, Trash2, X } from 'lucide-react';
 import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
 import { triggerHaptic } from '../../../../utils/haptic';
-import { formatPhotoDateTime } from '../photoHelpers';
+import { formatPhotoDateTime, isSafePhotoDownloadUrl } from '../photoHelpers';
 import type { LocalPhoto } from '../types';
 
 interface PhotoViewerModalProps {
@@ -31,14 +31,40 @@ export default function PhotoViewerModal({
 	hasNext,
 }: PhotoViewerModalProps) {
 	const rootRef = useRef<HTMLDivElement>(null);
+	const closeButtonRef = useRef<HTMLButtonElement>(null);
 	const touchStartXRef = useRef<number | null>(null);
+	const isOpen = Boolean(photo);
 	// Mounted only while open: restores focus on close/unmount.
-	useRestoreFocus(Boolean(photo), rootRef);
-	useFocusTrap(Boolean(photo), rootRef);
+	useRestoreFocus(isOpen, rootRef);
+	useFocusTrap(isOpen, rootRef);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		closeButtonRef.current?.focus();
+	}, [isOpen]);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const handleKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.stopPropagation();
+				onClose();
+			} else if (e.key === 'ArrowLeft' && hasPrev) {
+				e.preventDefault();
+				onPrev();
+			} else if (e.key === 'ArrowRight' && hasNext) {
+				e.preventDefault();
+				onNext();
+			}
+		};
+		document.addEventListener('keydown', handleKeyDown);
+		return () => document.removeEventListener('keydown', handleKeyDown);
+	}, [isOpen, onClose, onPrev, onNext, hasPrev, hasNext]);
 
 	if (!photo) return null;
 
 	const handleDownload = () => {
+		if (!isSafePhotoDownloadUrl(photo.url)) return;
 		const link = document.createElement('a');
 		link.href = photo.url;
 		link.download = photo.title || `${photo.id}.jpg`;
@@ -72,16 +98,6 @@ export default function PhotoViewerModal({
 			role="dialog"
 			aria-modal="true"
 			aria-label="Photo preview"
-			onKeyDown={e => {
-				if (e.key === 'Escape') {
-					e.stopPropagation();
-					onClose();
-				} else if (e.key === 'ArrowLeft' && hasPrev) {
-					onPrev();
-				} else if (e.key === 'ArrowRight' && hasNext) {
-					onNext();
-				}
-			}}
 			className="absolute inset-0 z-50 flex flex-col bg-[#0d0d0f]/95 backdrop-blur-xl text-white"
 			onClick={onClose}
 		>
@@ -97,6 +113,7 @@ export default function PhotoViewerModal({
 					</p>
 				</div>
 				<button
+					ref={closeButtonRef}
 					type="button"
 					onClick={onClose}
 					className="text-white/85 hover:text-white p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 transition-all"
@@ -108,7 +125,7 @@ export default function PhotoViewerModal({
 
 			{/* Main Image Canvas */}
 			<div
-				className="flex-1 relative flex items-center justify-center px-10 md:px-14 min-h-0"
+				className="flex-1 relative flex items-center justify-center px-0 md:px-10 min-h-0"
 				onTouchStart={handleTouchStart}
 				onTouchEnd={handleTouchEnd}
 			>
@@ -121,21 +138,21 @@ export default function PhotoViewerModal({
 							onPrev();
 						}}
 						aria-label="Previous photo"
-						className="flex absolute left-2 sm:left-3 z-10 p-1.5 sm:p-2 rounded-full bg-white/15 hover:bg-white/25 text-white/90 active:scale-95 transition-all"
+						className="hidden md:flex absolute left-3 z-10 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white/90 active:scale-95 transition-all"
 					>
 						<ChevronLeft aria-hidden="true" className="w-5 h-5" />
 					</button>
 				)}
 
 				<div
-					className="relative w-full h-full max-w-4xl max-h-[72vh]"
+					className="relative w-full h-full md:max-w-4xl md:max-h-[72vh]"
 					onClick={e => e.stopPropagation()}
 				>
 					<Image
 						src={photo.url}
 						alt={photo.title || 'Photo preview'}
 						fill
-						className="object-contain rounded-lg"
+						className="object-contain rounded-none md:rounded-lg"
 						unoptimized
 						priority
 					/>
@@ -150,7 +167,7 @@ export default function PhotoViewerModal({
 							onNext();
 						}}
 						aria-label="Next photo"
-						className="flex absolute right-2 sm:right-3 z-10 p-1.5 sm:p-2 rounded-full bg-white/15 hover:bg-white/25 text-white/90 active:scale-95 transition-all"
+						className="hidden md:flex absolute right-3 z-10 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white/90 active:scale-95 transition-all"
 					>
 						<ChevronRight aria-hidden="true" className="w-5 h-5" />
 					</button>
@@ -162,7 +179,22 @@ export default function PhotoViewerModal({
 				className="pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-3 flex justify-center z-10"
 				onClick={e => e.stopPropagation()}
 			>
-				<div className="inline-flex items-center gap-6 px-6 py-2.5 rounded-full bg-[#1c1c1e]/85 backdrop-blur-2xl border border-white/15 shadow-lg">
+				<div className="inline-flex items-center gap-5 md:gap-6 px-5 md:px-6 py-2.5 rounded-full bg-[#1c1c1e]/85 backdrop-blur-2xl border border-white/15 shadow-lg">
+					{(hasPrev || hasNext) && (
+						<button
+							type="button"
+							onClick={() => {
+								triggerHaptic('light');
+								onPrev();
+							}}
+							disabled={!hasPrev}
+							aria-label="Previous photo"
+							className="md:hidden p-1.5 rounded-full hover:bg-white/10 text-white/90 disabled:opacity-30 active:scale-90 transition-all"
+						>
+							<ChevronLeft aria-hidden="true" className="w-5 h-5" />
+						</button>
+					)}
+
 					<button
 						type="button"
 						onClick={() => {
@@ -201,6 +233,21 @@ export default function PhotoViewerModal({
 					>
 						<Trash2 aria-hidden="true" className="w-5 h-5" />
 					</button>
+
+					{(hasPrev || hasNext) && (
+						<button
+							type="button"
+							onClick={() => {
+								triggerHaptic('light');
+								onNext();
+							}}
+							disabled={!hasNext}
+							aria-label="Next photo"
+							className="md:hidden p-1.5 rounded-full hover:bg-white/10 text-white/90 disabled:opacity-30 active:scale-90 transition-all"
+						>
+							<ChevronRight aria-hidden="true" className="w-5 h-5" />
+						</button>
+					)}
 				</div>
 			</div>
 		</div>

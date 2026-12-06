@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import {
+	Bookmark,
 	Briefcase,
+	Clock,
 	ExternalLink,
 	House,
 	LoaderCircle,
@@ -19,6 +21,7 @@ import {
 	haversineKm,
 	type MapPlace,
 } from './mapMath';
+import { isPlaceSaved, type SavedPlace } from './mapsStorage';
 
 interface MapsSheetProps {
 	darkMode: boolean;
@@ -26,12 +29,17 @@ interface MapsSheetProps {
 	searchResults: MapPlace[];
 	searching: boolean;
 	searchError: string | null;
+	storageError: string | null;
+	savedPlaces: SavedPlace[];
+	recentPlaces: SavedPlace[];
 	selectedPlace: MapPlace | null;
 	origin: { lat: number; lon: number };
 	showDirections: boolean;
 	onSearchChange: (value: string) => void;
 	onSearchSubmit: (term: string) => void;
 	onSelectPlace: (place: MapPlace) => void;
+	onToggleSavePlace: (place: MapPlace) => void;
+	onClearRecents: () => void;
 	onClearSelection: () => void;
 	onToggleDirections: () => void;
 }
@@ -42,12 +50,17 @@ export function MapsSheet({
 	searchResults,
 	searching,
 	searchError,
+	storageError,
+	savedPlaces,
+	recentPlaces,
 	selectedPlace,
 	origin,
 	showDirections,
 	onSearchChange,
 	onSearchSubmit,
 	onSelectPlace,
+	onToggleSavePlace,
+	onClearRecents,
 	onClearSelection,
 	onToggleDirections,
 }: MapsSheetProps) {
@@ -57,6 +70,12 @@ export function MapsSheet({
 	const filteredFavorites = FAVORITE_PLACES.filter(
 		f => !q || f.place.name.toLowerCase().includes(q) || f.place.subtitle.toLowerCase().includes(q)
 	);
+	const filteredSaved = savedPlaces.filter(
+		p => !q || p.name.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q)
+	);
+	const filteredRecents = recentPlaces.filter(
+		p => !q || p.name.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q)
+	);
 	const filteredCurated = CURATED_PLACES.filter(
 		p => !q || p.name.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q)
 	);
@@ -64,11 +83,12 @@ export function MapsSheet({
 	const distanceKm = selectedPlace
 		? haversineKm(origin.lat, origin.lon, selectedPlace.lat, selectedPlace.lon)
 		: null;
+	const selectedIsSaved = selectedPlace ? isPlaceSaved(savedPlaces, selectedPlace.id) : false;
 
 	return (
 		<div className="absolute bottom-0 left-0 right-0 @2xl:top-4 @2xl:left-4 @2xl:bottom-4 @2xl:right-auto @2xl:w-[320px] z-20 pointer-events-none flex flex-col justify-end @2xl:justify-start">
 			<div
-				className={`pointer-events-auto backdrop-blur-2xl w-full rounded-t-3xl @2xl:rounded-2xl pb-[max(env(safe-area-inset-bottom),1.25rem)] @2xl:pb-4 pt-2.5 px-4 shadow-2xl border-t @2xl:border ${
+				className={`pointer-events-auto backdrop-blur-2xl w-full rounded-t-3xl @2xl:rounded-2xl pb-[max(env(safe-area-inset-bottom),1.75rem)] @2xl:pb-4 pt-2.5 px-4 shadow-2xl border-t @2xl:border ${
 					collapsed ? 'max-h-[112px] @2xl:max-h-full' : 'max-h-[58vh] @2xl:max-h-full'
 				} overflow-y-auto transition-all duration-300 ${
 					darkMode
@@ -135,6 +155,15 @@ export function MapsSheet({
 				</form>
 
 				<div className={collapsed ? 'hidden @2xl:block' : ''}>
+					{storageError && (
+						<div
+							role="alert"
+							className="mb-3 px-3 py-2 text-xs rounded-xl bg-red-500/15 text-red-600 dark:text-red-400"
+						>
+							{storageError}
+						</div>
+					)}
+
 					{/* Place Detail Card */}
 					{selectedPlace && (
 						<div className="mb-3 p-3 rounded-2xl bg-black/5 dark:bg-white/10 border border-black/5 dark:border-white/10 space-y-2.5">
@@ -169,6 +198,28 @@ export function MapsSheet({
 								>
 									<Navigation aria-hidden="true" size={13} />
 									{showDirections ? 'Clear Route' : 'Directions'}
+								</button>
+								<button
+									type="button"
+									onClick={() => onToggleSavePlace(selectedPlace)}
+									aria-pressed={selectedIsSaved}
+									aria-label={
+										selectedIsSaved
+											? `Remove ${selectedPlace.name} from Favorites`
+											: `Save ${selectedPlace.name} to Favorites`
+									}
+									className={`py-2 px-3 rounded-xl text-xs font-medium flex items-center gap-1 active:scale-95 transition-all ${
+										selectedIsSaved
+											? 'bg-ios-orange/15 text-ios-orange'
+											: 'bg-black/10 dark:bg-white/15'
+									}`}
+								>
+									<Bookmark
+										aria-hidden="true"
+										size={12}
+										fill={selectedIsSaved ? 'currentColor' : 'none'}
+									/>
+									{selectedIsSaved ? 'Saved' : 'Save'}
 								</button>
 								<a
 									href={`https://maps.apple.com/?ll=${selectedPlace.lat},${selectedPlace.lon}&q=${encodeURIComponent(selectedPlace.name)}`}
@@ -217,38 +268,102 @@ export function MapsSheet({
 					)}
 
 					{/* Favorites */}
-					{filteredFavorites.length > 0 && (
+					{(filteredFavorites.length > 0 || filteredSaved.length > 0) && (
 						<div className="space-y-2 mb-3">
 							<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">
 								Favorites
 							</h3>
-							<div className="grid grid-cols-2 gap-2">
-								{filteredFavorites.map(({ kind, place }) => (
+							{filteredFavorites.length > 0 && (
+								<div className="grid grid-cols-2 gap-2">
+									{filteredFavorites.map(({ kind, place }) => (
+										<button
+											key={place.id}
+											type="button"
+											onClick={() => onSelectPlace(place)}
+											aria-label={`Show ${place.name} on map`}
+											className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 flex items-center gap-2.5 text-left active:scale-95 transition-all"
+										>
+											<span
+												className={`w-7 h-7 rounded-full text-white flex items-center justify-center shrink-0 ${
+													kind === 'home' ? 'bg-ios-blue' : 'bg-ios-orange'
+												}`}
+											>
+												{kind === 'home' ? (
+													<House aria-hidden="true" size={13} />
+												) : (
+													<Briefcase aria-hidden="true" size={13} />
+												)}
+											</span>
+											<span className="min-w-0">
+												<span className="block text-xs font-semibold truncate">{place.name}</span>
+												<span className="block text-[10px] text-gray-500 dark:text-gray-400 truncate">
+													{estimateDriveMinutes(
+														haversineKm(origin.lat, origin.lon, place.lat, place.lon)
+													)}{' '}
+													min
+												</span>
+											</span>
+										</button>
+									))}
+								</div>
+							)}
+							{filteredSaved.length > 0 && (
+								<div className="space-y-1">
+									{filteredSaved.map(place => (
+										<button
+											key={place.id}
+											type="button"
+											onClick={() => onSelectPlace(place)}
+											aria-label={`Show saved place ${place.name} on map`}
+											className="w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-2.5 transition-colors active:scale-[0.98]"
+										>
+											<span className="w-7 h-7 rounded-full bg-ios-orange/15 text-ios-orange flex items-center justify-center shrink-0">
+												<Bookmark aria-hidden="true" size={13} fill="currentColor" />
+											</span>
+											<span className="min-w-0 flex-1">
+												<span className="block text-xs font-semibold truncate">{place.name}</span>
+												<span className="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
+													{place.subtitle}
+												</span>
+											</span>
+										</button>
+									))}
+								</div>
+							)}
+						</div>
+					)}
+
+					{/* Recent Searches */}
+					{filteredRecents.length > 0 && (
+						<div className="space-y-1.5 mb-3">
+							<div className="flex items-center justify-between px-1">
+								<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+									Recents
+								</h3>
+								<button
+									type="button"
+									onClick={onClearRecents}
+									aria-label="Clear recent places"
+									className="text-[11px] font-medium text-ios-blue hover:opacity-75 transition-opacity"
+								>
+									Clear
+								</button>
+							</div>
+							<div className="space-y-1">
+								{filteredRecents.map(place => (
 									<button
 										key={place.id}
 										type="button"
 										onClick={() => onSelectPlace(place)}
-										aria-label={`Show ${place.name} on map`}
-										className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 flex items-center gap-2.5 text-left active:scale-95 transition-all"
+										className="w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-2.5 transition-colors active:scale-[0.98]"
 									>
-										<span
-											className={`w-7 h-7 rounded-full text-white flex items-center justify-center shrink-0 ${
-												kind === 'home' ? 'bg-ios-blue' : 'bg-ios-orange'
-											}`}
-										>
-											{kind === 'home' ? (
-												<House aria-hidden="true" size={13} />
-											) : (
-												<Briefcase aria-hidden="true" size={13} />
-											)}
+										<span className="w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-400 flex items-center justify-center shrink-0">
+											<Clock aria-hidden="true" size={13} />
 										</span>
-										<span className="min-w-0">
+										<span className="min-w-0 flex-1">
 											<span className="block text-xs font-semibold truncate">{place.name}</span>
-											<span className="block text-[10px] text-gray-500 dark:text-gray-400 truncate">
-												{estimateDriveMinutes(
-													haversineKm(origin.lat, origin.lon, place.lat, place.lon)
-												)}{' '}
-												min
+											<span className="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
+												{place.subtitle}
 											</span>
 										</span>
 									</button>

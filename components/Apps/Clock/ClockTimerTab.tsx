@@ -100,7 +100,7 @@ function ClockTimerTab({
 								fill="none"
 								stroke="currentColor"
 								strokeWidth="6"
-								className="text-black/10 dark:text-white/15"
+								className="text-white/15 @xl:text-black/10 dark:@xl:text-white/15"
 							/>
 							<circle
 								cx="120"
@@ -133,7 +133,7 @@ function ClockTimerTab({
 									disabled={timerRunning}
 									aria-label="Hours"
 								/>
-								<div className="text-gray-500 text-xs font-medium mt-2 uppercase tracking-wide">
+								<div className="text-[#8e8e93] @xl:text-gray-500 text-xs font-medium mt-2 uppercase tracking-wide">
 									hours
 								</div>
 							</div>
@@ -149,7 +149,7 @@ function ClockTimerTab({
 									disabled={timerRunning}
 									aria-label="Minutes"
 								/>
-								<div className="text-gray-500 text-xs font-medium mt-2 uppercase tracking-wide">
+								<div className="text-[#8e8e93] @xl:text-gray-500 text-xs font-medium mt-2 uppercase tracking-wide">
 									min
 								</div>
 							</div>
@@ -165,7 +165,7 @@ function ClockTimerTab({
 									disabled={timerRunning}
 									aria-label="Seconds"
 								/>
-								<div className="text-gray-500 text-xs font-medium mt-2 uppercase tracking-wide">
+								<div className="text-[#8e8e93] @xl:text-gray-500 text-xs font-medium mt-2 uppercase tracking-wide">
 									sec
 								</div>
 							</div>
@@ -179,8 +179,8 @@ function ClockTimerTab({
 						disabled={timerRemaining === 0}
 						className={`p-1 rounded-full border-2 transition-transform active:scale-95 ${
 							timerRemaining > 0
-								? 'border-gray-400/50 dark:border-white/25'
-								: 'border-gray-300/40 dark:border-white/10'
+								? 'border-white/25 @xl:border-gray-400/50 dark:@xl:border-white/25'
+								: 'border-white/12 @xl:border-gray-300/40 dark:@xl:border-white/10'
 						}`}
 						aria-label="Cancel timer"
 					>
@@ -200,17 +200,17 @@ function ClockTimerTab({
 							timerRunning
 								? 'border-[#ff9f0a]/50'
 								: hasConfiguredTime || timerRemaining > 0
-									? 'border-ios-green/50'
-									: 'border-gray-300/40 dark:border-white/10'
+									? 'border-[#30d158]/45 @xl:border-ios-green/50'
+									: 'border-white/12 @xl:border-gray-300/40 dark:@xl:border-white/10'
 						}`}
 						aria-label={timerRunning ? 'Pause timer' : 'Start timer'}
 					>
 						<span
 							className={`w-[72px] h-[72px] rounded-full flex items-center justify-center text-base font-medium ${
 								timerRunning
-									? 'bg-[#ff9f0a]/20 text-[#ff9f0a] dark:bg-[#ff9f0a]/25 dark:text-[#ff9f0a]'
+									? 'bg-[#332005] text-[#ff9f0a] @xl:bg-[#ff9f0a]/20 dark:@xl:bg-[#ff9f0a]/25'
 									: hasConfiguredTime || timerRemaining > 0
-										? 'bg-green-500/20 text-ios-green dark:bg-green-900/50 dark:text-ios-green'
+										? 'bg-[#0a2a12] text-[#30d158] @xl:bg-green-500/20 @xl:text-ios-green dark:@xl:bg-green-900/50 dark:@xl:text-ios-green'
 										: theme.disabledBtn
 							}`}
 						>

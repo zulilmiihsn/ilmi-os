@@ -29,32 +29,34 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 	rotateCamera,
 }) => {
 	return (
-		<div className="absolute top-12 md:top-4 left-4 right-4 z-20 flex justify-center pointer-events-none">
-			<div className="bg-black/40 backdrop-blur-2xl border border-white/15 px-4 py-2 rounded-full shadow-[0_8px_20px_-4px_rgba(0,0,0,0.3)] flex items-center gap-6 pointer-events-auto">
+		<div className="@xl:hidden shrink-0 bg-black pt-2.5 md:pt-4 pb-2.5 px-6 z-20 flex justify-center">
+			<div className="w-full max-w-[340px] flex items-center justify-between">
 				{/* Flash Toggle */}
 				<button
+					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						toggleFlash();
 					}}
-					className="relative w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1.5 after:content-['']"
+					className="relative w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1 after:content-['']"
 					aria-label={flashEnabled ? 'Disable flash' : 'Enable flash'}
 				>
 					<Zap
 						aria-hidden="true"
-						size={14}
-						className={flashEnabled ? 'text-ios-yellow' : 'text-white/80'}
+						size={17}
+						className={flashEnabled ? 'text-[#ffd60a]' : 'text-white/90 hover:text-white'}
 					/>
 				</button>
 
 				{/* HDR Toggle */}
 				<button
+					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						toggleHdr();
 					}}
-					className={`relative text-xs font-bold tracking-tight active:scale-90 transition-transform after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] ${
-						hdrEnabled ? 'text-ios-yellow' : 'text-white/80'
+					className={`relative text-[12px] font-semibold tracking-wide active:scale-90 transition-transform after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] ${
+						hdrEnabled ? 'text-[#ffd60a]' : 'text-white/90 hover:text-white'
 					}`}
 					aria-label={hdrEnabled ? 'Disable HDR' : 'Enable HDR'}
 				>
@@ -63,20 +65,21 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 
 				{/* Timer Toggle */}
 				<button
+					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						toggleTimer();
 					}}
-					className="w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition-transform relative after:absolute after:-inset-1.5 after:content-['']"
+					className="w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-transform relative after:absolute after:-inset-1 after:content-['']"
 					aria-label="Toggle camera timer"
 				>
 					<Clock
 						aria-hidden="true"
-						size={14}
-						className={timerSeconds > 0 ? 'text-ios-yellow' : 'text-white/80'}
+						size={17}
+						className={timerSeconds > 0 ? 'text-[#ffd60a]' : 'text-white/90 hover:text-white'}
 					/>
 					{timerSeconds > 0 && (
-						<span className="absolute -bottom-1 text-[8px] font-bold text-ios-yellow">
+						<span className="absolute -bottom-0.5 text-[9px] font-semibold text-[#ffd60a]">
 							{timerSeconds}s
 						</span>
 					)}
@@ -89,28 +92,29 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 						triggerHaptic('light');
 						toggleFilter();
 					}}
-					className="relative w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1.5 after:content-['']"
+					className="relative w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1 after:content-['']"
 					aria-label="Cycle camera filter"
 					aria-pressed={currentFilter !== 'none'}
 				>
 					<Sparkles
 						aria-hidden="true"
-						size={15}
-						className={currentFilter !== 'none' ? 'text-ios-yellow' : 'text-white/80'}
+						size={17}
+						className={currentFilter !== 'none' ? 'text-[#ffd60a]' : 'text-white/90 hover:text-white'}
 					/>
 				</button>
 
 				{/* Rotate Orientation Toggle */}
 				{rotateCamera && (
 					<button
+						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							rotateCamera();
 						}}
-						className="relative w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1.5 after:content-['']"
+						className="relative w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1 after:content-['']"
 						aria-label="Rotate camera orientation"
 					>
-						<RotateCw aria-hidden="true" size={12} className="text-white/80" />
+						<RotateCw aria-hidden="true" size={15} className="text-white/90 hover:text-white" />
 					</button>
 				)}
 			</div>

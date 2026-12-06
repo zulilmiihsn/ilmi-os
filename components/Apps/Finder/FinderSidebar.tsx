@@ -7,21 +7,19 @@ interface FinderSidebarProps {
 	sidebarSections: SidebarSection[];
 	currentFolderId: string | null;
 	navigateTo: (folderId: string | null) => void;
-	totalItemsCount: number;
 }
 
 export const FinderSidebar: React.FC<FinderSidebarProps> = ({
 	sidebarSections,
 	currentFolderId,
 	navigateTo,
-	totalItemsCount,
 }) => {
 	return (
-		<div className="sidebar w-48 bg-[#F0F0F0]/80 dark:bg-[#252525]/80 backdrop-blur-md border-r border-gray-300/50 dark:border-black/50 p-2 overflow-y-auto shrink-0 flex flex-col justify-between">
+		<div className="sidebar w-44 sm:w-48 h-full bg-[#f5f5f7]/80 dark:bg-[#1e1e20]/85 backdrop-blur-xl border-r border-black/[0.08] dark:border-white/[0.08] px-2.5 pt-3 pb-2 overflow-y-auto shrink-0 flex flex-col">
 			<div>
 				{sidebarSections.map(section => (
 					<div key={section.title} className="mb-4">
-						<div className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase px-2 mb-1 tracking-wider">
+						<div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 px-2 mb-1">
 							{section.title}
 						</div>
 						<div className="space-y-0.5">
@@ -30,16 +28,48 @@ export const FinderSidebar: React.FC<FinderSidebarProps> = ({
 								return (
 									<button
 										key={item.id}
+										type="button"
 										onClick={() => navigateTo(item.folderId)}
 										className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium transition-colors ${
 											isActive
-												? 'bg-ios-blue text-white'
-												: 'hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300'
+												? 'bg-black/[0.08] dark:bg-white/[0.12] text-gray-900 dark:text-white'
+												: 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-gray-700 dark:text-gray-300'
 										}`}
 									>
-										<span className={isActive ? 'text-white' : 'text-ios-blue'}>
+										<span className="text-ios-blue shrink-0">
+											{item.icon === 'home' && (
+												<svg
+													aria-hidden="true"
+													className="w-3.5 h-3.5"
+													viewBox="0 0 24 24"
+													fill="none"
+													stroke="currentColor"
+													strokeWidth="2"
+													strokeLinecap="round"
+													strokeLinejoin="round"
+												>
+													<path d="M3 10.5L12 3l9 7.5" />
+													<path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+												</svg>
+											)}
+											{item.icon === 'apps' && (
+												<svg
+													aria-hidden="true"
+													className="w-3.5 h-3.5"
+													viewBox="0 0 24 24"
+													fill="none"
+													stroke="currentColor"
+													strokeWidth="2"
+												>
+													<rect x="3" y="3" width="7" height="7" rx="1.5" />
+													<rect x="14" y="3" width="7" height="7" rx="1.5" />
+													<rect x="14" y="14" width="7" height="7" rx="1.5" />
+													<rect x="3" y="14" width="7" height="7" rx="1.5" />
+												</svg>
+											)}
 											{item.icon === 'desktop' && (
 												<svg
+													aria-hidden="true"
 													className="w-3.5 h-3.5"
 													viewBox="0 0 24 24"
 													fill="none"
@@ -53,6 +83,7 @@ export const FinderSidebar: React.FC<FinderSidebarProps> = ({
 											)}
 											{item.icon === 'file-text' && (
 												<svg
+													aria-hidden="true"
 													className="w-3.5 h-3.5"
 													viewBox="0 0 24 24"
 													fill="none"
@@ -67,6 +98,7 @@ export const FinderSidebar: React.FC<FinderSidebarProps> = ({
 											)}
 											{item.icon === 'download' && (
 												<svg
+													aria-hidden="true"
 													className="w-3.5 h-3.5"
 													viewBox="0 0 24 24"
 													fill="none"
@@ -80,6 +112,7 @@ export const FinderSidebar: React.FC<FinderSidebarProps> = ({
 											)}
 											{item.icon === 'image' && (
 												<svg
+													aria-hidden="true"
 													className="w-3.5 h-3.5"
 													viewBox="0 0 24 24"
 													fill="none"
@@ -99,11 +132,6 @@ export const FinderSidebar: React.FC<FinderSidebarProps> = ({
 						</div>
 					</div>
 				))}
-			</div>
-
-			{/* Storage status footer */}
-			<div className="px-2 py-1 text-[11px] text-gray-400 border-t border-gray-300/40 dark:border-white/5">
-				{totalItemsCount} items total
 			</div>
 		</div>
 	);

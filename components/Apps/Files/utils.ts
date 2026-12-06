@@ -114,6 +114,23 @@ export function migrateLegacyFilesStorage(): FilesMigrationResult {
 	if (!saveFileSystem(fs)) {
 		return 'persist-failed';
 	}
+	// Re-read the destination key to verify persistence before removing legacy data.
+	const verifiedRaw = readRaw(SHARED_STORAGE_KEY);
+	if (verifiedRaw === null) {
+		return 'persist-failed';
+	}
+	try {
+		const verifiedParsed: unknown = JSON.parse(verifiedRaw);
+		if (!isValidFileSystemData(verifiedParsed)) {
+			return 'persist-failed';
+		}
+		const verifiedIds = new Set(verifiedParsed.items.map(item => item.id));
+		if (!legacyItems.every(legacy => verifiedIds.has(legacy.id))) {
+			return 'persist-failed';
+		}
+	} catch {
+		return 'persist-failed';
+	}
 	try {
 		window.localStorage.removeItem(LEGACY_STORAGE_KEY);
 	} catch {

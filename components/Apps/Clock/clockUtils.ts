@@ -62,7 +62,16 @@ export const zoneOffsetHours = (timezone: string, at = new Date()): number => {
 	return Math.round((asUTC - at.getTime()) / 3600000);
 };
 
-export function computeCityTimes(cities: CityTime[], currentTime: Date) {
+export interface CityTimeData extends CityTime {
+	time: string;
+	dayLabel: string;
+	hourDiffString: string;
+	hours: number;
+	minutes: number;
+	seconds: number;
+}
+
+export function computeCityTimes(cities: CityTime[], currentTime: Date): CityTimeData[] {
 	const localTime = new Date();
 	const localOffset = -localTime.getTimezoneOffset() / 60; // Local timezone offset in hours from UTC
 
@@ -71,6 +80,7 @@ export function computeCityTimes(cities: CityTime[], currentTime: Date) {
 
 		const hours = cityTime.getHours();
 		const minutes = cityTime.getMinutes();
+		const seconds = cityTime.getSeconds();
 		const ampm = hours >= 12 ? 'PM' : 'AM';
 		const displayHours = hours % 12 || 12;
 		const timeString = `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`;
@@ -100,6 +110,9 @@ export function computeCityTimes(cities: CityTime[], currentTime: Date) {
 			time: timeString,
 			dayLabel,
 			hourDiffString,
+			hours,
+			minutes,
+			seconds,
 		};
 	});
 }

@@ -23,13 +23,16 @@ describe('calendarUtils storage helpers', () => {
 		const absent = resolveInitialCalendarEvents(null, false, defaults);
 		expect(absent.events).toEqual(defaults);
 		expect(absent.skipInitialSave).toBe(false);
+		expect(absent.storageCorrupted).toBe(false);
 
 		const empty = resolveInitialCalendarEvents([], true, defaults);
 		expect(empty.events).toEqual([]);
 		expect(empty.skipInitialSave).toBe(false);
+		expect(empty.storageCorrupted).toBe(false);
 
 		const corrupted = resolveInitialCalendarEvents({ bad: true }, true, defaults);
 		expect(corrupted.events).toEqual(defaults);
 		expect(corrupted.skipInitialSave).toBe(true);
+		expect(corrupted.storageCorrupted).toBe(true);
 	});
 });

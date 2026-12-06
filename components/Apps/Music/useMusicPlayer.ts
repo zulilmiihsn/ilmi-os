@@ -1,12 +1,14 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { triggerHaptic } from '../../../utils/haptic';
+import { useNowPlayingStore, type MusicControlAction } from '../../../stores/nowPlaying';
 import {
 	DEMO_TRACKS,
 	buildQueue,
 	createCatalogCache,
-	loadLiked,
+	loadLikedResult,
 	nextIndex,
 	parseItunesResults,
+	partitionLocalBlobUrls,
 	prevIndex,
 	saveLiked,
 	toggleLiked,
@@ -16,6 +18,9 @@ import {
 
 // Shared across window reopens in the same session to avoid burning iTunes rate limits.
 const appleMusicSearchCache = createCatalogCache();
+// Track session local blob URLs across window close/reopen so active background tracks
+// stay playable while superseded ones are still cleanly revoked.
+const trackedLocalBlobUrls = new Set<string>();
 import { getEnginePosition, playTrack, setEngineVolume, stopPlayback } from './audioEngine';
 
 export function useMusicPlayer() {
@@ -35,6 +40,7 @@ export function useMusicPlayer() {
 	const [fullPlayer, setFullPlayer] = useState(false);
 	const [searchQuery, setSearchQuery] = useState('');
 	const [persistError, setPersistError] = useState(false);
+	const [likedCorrupted, setLikedCorrupted] = useState(false);
 
 	const allTracks = useMemo(() => {
 		const map = new Map<string, DemoTrack>();
@@ -48,13 +54,25 @@ export function useMusicPlayer() {
 	const allTracksRef = useRef(allTracks);
 	allTracksRef.current = allTracks;
 	const activePoolRef = useRef<DemoTrack[]>(DEMO_TRACKS);
-	const localUrlsRef = useRef<string[]>([]);
+	const mountedRef = useRef(true);
+	const likedCorruptedRef = useRef(false);
 	const playToken = useRef(0);
 	const searchSeq = useRef(0);
 	const stateRef = useRef({ queue, qi, repeat });
 	stateRef.current = { queue, qi, repeat };
 	const advanceRef = useRef(() => {});
 	advanceRef.current = () => {
+		if (!mountedRef.current) {
+			const store = useNowPlayingStore.getState();
+			stopPlayback();
+			store.syncFromPlayer({
+				currentTrack: store.currentTrack,
+				isPlaying: false,
+				position: 0,
+				duration: store.duration,
+			});
+			return;
+		}
 		const s = stateRef.current;
 		const next = nextIndex(s.queue, s.qi, s.repeat);
 		if (next === null) {
@@ -67,11 +85,38 @@ export function useMusicPlayer() {
 	};
 
 	useEffect(() => {
-		setLiked(loadLiked());
-		const urls = localUrlsRef.current;
+		mountedRef.current = true;
+		const loaded = loadLikedResult();
+		setLiked(loaded.liked);
+		if (loaded.status === 'invalid') {
+			likedCorruptedRef.current = true;
+			setLikedCorrupted(true);
+		}
+		const store = useNowPlayingStore.getState();
+		store.setPlayerMounted(true);
+		// Resume display state if a track is already playing in the background
+		if (store.currentTrack) {
+			const existing = store.currentTrack;
+			setLibraryTracks(prev => (prev.some(t => t.id === existing.id) ? prev : [existing, ...prev]));
+			setQueue([existing.id]);
+			setQi(0);
+			setIsPlaying(store.isPlaying);
+			setDuration(store.duration || existing.durationSec);
+			setPosition(getEnginePosition());
+		}
 		return () => {
-			stopPlayback();
-			urls.forEach(u => URL.revokeObjectURL(u));
+			mountedRef.current = false;
+			// Keep audio playing in the background like real iOS so Dynamic Island & Control Center stay live!
+			const latestStore = useNowPlayingStore.getState();
+			latestStore.setPlayerMounted(false);
+			// Only revoke blob URLs that are no longer referenced by the background player.
+			const { toRevoke } = partitionLocalBlobUrls(trackedLocalBlobUrls, [
+				latestStore.currentTrack?.audioUrl,
+			]);
+			for (const url of toRevoke) {
+				URL.revokeObjectURL(url);
+				trackedLocalBlobUrls.delete(url);
+			}
 		};
 	}, []);
 
@@ -86,13 +131,22 @@ export function useMusicPlayer() {
 		const track = allTracksRef.current.find(t => t.id === q[index]);
 		if (!track) return;
 		const token = ++playToken.current;
-		const realDuration = await playTrack(track, offset, () => advanceRef.current());
-		if (token !== playToken.current) return;
-		setQueue(q);
-		setQi(index);
-		setDuration(realDuration);
-		setPosition(offset);
-		setIsPlaying(true);
+		try {
+			const realDuration = await playTrack(track, offset, () => advanceRef.current());
+			if (token !== playToken.current || !mountedRef.current) return;
+			setQueue(q);
+			setQi(index);
+			setDuration(realDuration);
+			setPosition(offset);
+			setIsPlaying(true);
+		} catch {
+			if (token !== playToken.current || !mountedRef.current) return;
+			setQueue(q);
+			setQi(index);
+			setDuration(track.durationSec);
+			setPosition(offset);
+			setIsPlaying(false);
+		}
 	};
 
 	const togglePlay = () => {
@@ -155,9 +209,17 @@ export function useMusicPlayer() {
 
 	const toggleLike = (id: string) => {
 		triggerHaptic('light');
+		if (likedCorruptedRef.current) {
+			setPersistError(true);
+			return;
+		}
 		const next = toggleLiked(liked, id);
+		if (!saveLiked(next)) {
+			setPersistError(true);
+			return;
+		}
+		setPersistError(false);
 		setLiked(next);
-		if (!saveLiked(next)) setPersistError(true);
 	};
 
 	const seek = (value: number) => {
@@ -178,7 +240,7 @@ export function useMusicPlayer() {
 				continue;
 			}
 			const objectUrl = URL.createObjectURL(file);
-			localUrlsRef.current.push(objectUrl);
+			trackedLocalBlobUrls.add(objectUrl);
 			const cleanTitle =
 				file.name
 					.replace(/\.[^/.]+$/, '')
@@ -248,13 +310,62 @@ export function useMusicPlayer() {
 	const updateSearchQuery = useCallback((value: string) => {
 		setSearchQuery(value);
 		if (!value.trim()) {
+			searchSeq.current++;
+			setCatalogLoading(false);
 			setCatalogTracks([]);
 			setCatalogError(null);
 		}
 	}, []);
 
+	// Auto-search iTunes catalog after a brief 450ms debounce (protected by 15m LRU cache)
+	useEffect(() => {
+		const term = searchQuery.trim();
+		if (term.length < 2) return;
+		if (appleMusicSearchCache.get(term) !== null) {
+			void searchAppleMusic(term);
+			return;
+		}
+		const timer = setTimeout(() => {
+			void searchAppleMusic(term);
+		}, 450);
+		return () => clearTimeout(timer);
+	}, [searchQuery, searchAppleMusic]);
+
 	const currentId = queue[qi] ?? null;
 	const current = allTracks.find(t => t.id === currentId) ?? null;
+
+	useEffect(() => {
+		if (!current) return;
+		useNowPlayingStore.getState().syncFromPlayer({
+			currentTrack: current,
+			isPlaying,
+			position,
+			duration,
+		});
+	}, [current, isPlaying, position, duration]);
+
+	const controlRef = useRef({ togglePlay, playNext, playPrev, playTrackId, queue, libraryTracks });
+	controlRef.current = { togglePlay, playNext, playPrev, playTrackId, queue, libraryTracks };
+
+	useEffect(() => {
+		const onControl = (e: Event) => {
+			const action = (e as CustomEvent<MusicControlAction>).detail;
+			const c = controlRef.current;
+			if (action === 'toggle') {
+				if (c.queue.length === 0 && c.libraryTracks[0]) {
+					c.playTrackId(c.libraryTracks[0].id, c.libraryTracks);
+				} else {
+					c.togglePlay();
+				}
+			} else if (action === 'next') {
+				c.playNext();
+			} else if (action === 'prev') {
+				c.playPrev();
+			}
+		};
+		window.addEventListener('ilmi:music-control', onControl);
+		return () => window.removeEventListener('ilmi:music-control', onControl);
+	}, []);
 	const results = useMemo(() => {
 		const q = searchQuery.trim().toLowerCase();
 		if (!q) return libraryTracks;
@@ -280,6 +391,7 @@ export function useMusicPlayer() {
 		searchQuery,
 		setSearchQuery: updateSearchQuery,
 		persistError,
+		likedCorrupted,
 		current,
 		results,
 		togglePlay,

@@ -11,21 +11,24 @@ interface CameraModeSelectorProps {
 
 export const CameraModeSelector: React.FC<CameraModeSelectorProps> = ({ mode, setMode }) => {
 	return (
-		<div className="absolute bottom-32 md:bottom-24 left-0 right-0 z-20 flex justify-center">
+		<div className="@xl:hidden shrink-0 bg-black pt-3 pb-1 px-4 z-20 flex justify-center">
 			<div
 				role="tablist"
 				aria-label="Camera modes"
-				className="flex items-center gap-5 px-4 py-1.5 rounded-full bg-black/40 backdrop-blur-xl border border-white/10"
+				className="flex items-center justify-center gap-5"
 			>
 				{CAMERA_MODES.map(m => (
 					<button
 						key={m}
+						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							setMode(m);
 						}}
-						className={`text-xs tracking-wider transition-all duration-200 ${
-							mode === m ? 'text-ios-yellow font-bold scale-105' : 'text-white/60 font-medium'
+						className={`text-[11px] uppercase tracking-[0.08em] transition-colors duration-150 active:scale-95 ${
+							mode === m
+								? 'text-[#ffd60a] font-semibold'
+								: 'text-white/75 font-medium hover:text-white'
 						}`}
 						aria-label={`Switch to ${m} mode`}
 						role="tab"

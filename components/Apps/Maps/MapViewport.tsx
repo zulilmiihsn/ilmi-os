@@ -21,6 +21,7 @@ interface MapViewportProps {
 	mapStyle: MapStyle;
 	darkMode: boolean;
 	userLocation: { lat: number; lon: number } | null;
+	routeOrigin: { lat: number; lon: number };
 	selectedPlace: MapPlace | null;
 	showDirections: boolean;
 	onMoveCenter: (next: { lat: number; lon: number }) => void;
@@ -34,6 +35,7 @@ export function MapViewport({
 	mapStyle,
 	darkMode,
 	userLocation,
+	routeOrigin,
 	selectedPlace,
 	showDirections,
 	onMoveCenter,
@@ -92,6 +94,20 @@ export function MapViewport({
 		[userLocation, center.lat, center.lon, zoom, size.width, size.height]
 	);
 
+	const routeOriginPt = useMemo(
+		() =>
+			projectPoint(
+				routeOrigin.lat,
+				routeOrigin.lon,
+				center.lat,
+				center.lon,
+				zoom,
+				size.width,
+				size.height
+			),
+		[routeOrigin.lat, routeOrigin.lon, center.lat, center.lon, zoom, size.width, size.height]
+	);
+
 	const pinPt = useMemo(
 		() =>
 			selectedPlace
@@ -144,6 +160,8 @@ export function MapViewport({
 		onChangeZoom(clampZoom(zoom + (e.deltaY < 0 ? 1 : -1)));
 	};
 
+	const isDarkExplore = darkMode && mapStyle === 'explore';
+
 	return (
 		<div
 			ref={containerRef}
@@ -185,29 +203,43 @@ export function MapViewport({
 					transformOrigin: 'center 60%',
 				}}
 			>
-				{tiles.map(tile => (
-					<Image
-						key={tile.key}
-						src={tile.url}
-						alt=""
-						width={TILE_SIZE}
-						height={TILE_SIZE}
-						unoptimized
-						draggable={false}
-						className="absolute max-w-none select-none pointer-events-none"
-						style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
-					/>
-				))}
+				{/* Tile images only: dark filter stays scoped here so route, user dot, and pins keep true colors */}
+				<div
+					data-map-tile-layer="true"
+					className="absolute inset-0 pointer-events-none"
+					style={
+						isDarkExplore
+							? {
+									filter:
+										'invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(85%)',
+								}
+							: undefined
+					}
+				>
+					{tiles.map(tile => (
+						<Image
+							key={tile.key}
+							src={tile.url}
+							alt=""
+							width={TILE_SIZE}
+							height={TILE_SIZE}
+							unoptimized
+							draggable={false}
+							className="absolute max-w-none select-none pointer-events-none"
+							style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
+						/>
+					))}
+				</div>
 
 				{/* Route line when Directions is active */}
-				{showDirections && userPt && pinPt && (
+				{showDirections && pinPt && (
 					<svg
 						aria-hidden="true"
 						className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
 					>
 						<line
-							x1={userPt.x}
-							y1={userPt.y}
+							x1={routeOriginPt.x}
+							y1={routeOriginPt.y}
 							x2={pinPt.x}
 							y2={pinPt.y}
 							stroke={darkMode || mapStyle === 'satellite' ? '#0a84ff' : '#007aff'}
@@ -245,9 +277,9 @@ export function MapViewport({
 				)}
 			</div>
 
-			{/* Attribution (stays visible above bottom sheet on narrow layouts) */}
-			<div className="absolute top-4 left-3 @2xl:top-auto @2xl:left-auto @2xl:bottom-2 @2xl:right-3 z-[15] px-1.5 py-0.5 rounded bg-white/75 dark:bg-black/55 backdrop-blur-xs text-[9px] text-black/70 dark:text-white/75 pointer-events-none">
-				{mapStyle === 'satellite' ? '© Esri, Maxar · OpenStreetMap' : '© OpenStreetMap · CARTO'}
+			{/* Attribution (clears transparent iOS StatusBar on narrow layouts) */}
+			<div className="absolute top-[max(env(safe-area-inset-top),54px)] left-3 @2xl:top-auto @2xl:left-auto @2xl:bottom-2 @2xl:right-3 z-[15] px-1.5 py-0.5 rounded bg-white/75 dark:bg-black/55 backdrop-blur-xs text-[9px] text-black/70 dark:text-white/75 pointer-events-none">
+				{mapStyle === 'satellite' ? '© Esri, Maxar · World Imagery' : '© OpenStreetMap'}
 			</div>
 		</div>
 	);

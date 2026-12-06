@@ -1,143 +1,578 @@
 'use client';
 
-import { useState } from 'react';
-import { Music as MusicIcon, Pause, Play, Search, SkipForward } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+	Music as MusicIcon,
+	Pause,
+	Play,
+	Plus,
+	Repeat,
+	Repeat1,
+	Search,
+	Shuffle,
+	SkipForward,
+	Star,
+} from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settings';
 import { triggerHaptic } from '../../../utils/haptic';
+import {
+	BackwardFillIcon,
+	ForwardFillIcon,
+	PauseFillIcon,
+	PlayFillIcon,
+	SpeakerVolumeIcon,
+} from '../../Mobile/ControlCenter/ControlCenterIcons';
 import { TrackArt } from './TrackArt';
 import { LibraryTab, SearchTab } from './MusicTabs';
 import NowPlayingModal from './NowPlayingModal';
 import { useMusicPlayer } from './useMusicPlayer';
 
-type Tab = 'library' | 'search';
+type Tab = 'library' | 'favorites' | 'search';
+
+function renderMusicTabIcon(id: Tab, isActive: boolean) {
+	switch (id) {
+		case 'library':
+			return isActive ? (
+				<svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="none">
+					<defs>
+						<mask id="music-tab-library-mask">
+							<rect width="24" height="24" fill="white" />
+							<path
+								d="M11 16.9V12.2l4.5-.85v4.65"
+								stroke="black"
+								strokeWidth="1.45"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+							<circle cx="9.7" cy="17.1" r="1.45" fill="black" />
+							<circle cx="14.2" cy="16.2" r="1.45" fill="black" />
+						</mask>
+					</defs>
+					<path
+						d="M8 3.2h8M6 5.8h12"
+						stroke="currentColor"
+						strokeWidth="1.8"
+						strokeLinecap="round"
+					/>
+					<rect
+						x="4"
+						y="8.4"
+						width="16"
+						height="12.6"
+						rx="2.75"
+						fill="currentColor"
+						mask="url(#music-tab-library-mask)"
+					/>
+				</svg>
+			) : (
+				<svg
+					aria-hidden="true"
+					className="w-6 h-6"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.65"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+				>
+					<path d="M8 3.2h8M6 5.8h12" />
+					<rect x="4" y="8.4" width="16" height="12.6" rx="2.75" />
+					<path d="M11 16.9V12.2l4.5-.85v4.65" strokeWidth="1.45" />
+					<circle cx="9.7" cy="17.1" r="1.35" fill="currentColor" stroke="none" />
+					<circle cx="14.2" cy="16.2" r="1.35" fill="currentColor" stroke="none" />
+				</svg>
+			);
+		case 'favorites':
+			return (
+				<Star
+					aria-hidden="true"
+					size={24}
+					strokeWidth={isActive ? 2 : 1.7}
+					fill={isActive ? 'currentColor' : 'none'}
+				/>
+			);
+		case 'search':
+			return <Search aria-hidden="true" size={24} strokeWidth={isActive ? 2.4 : 1.7} />;
+	}
+}
 
 export default function Music() {
 	const { darkMode } = useSettingsStore();
 	const [tab, setTab] = useState<Tab>('library');
+	const sidebarUploadRef = useRef<HTMLInputElement>(null);
 	const player = useMusicPlayer();
 
-	const rowCard = darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5';
+	const rowCard = darkMode
+		? 'bg-transparent @xl:bg-white/[0.04] @xl:border-white/8'
+		: 'bg-transparent @xl:bg-white @xl:border-black/5';
+
+	const favoriteTracks = player.libraryTracks.filter(t => player.liked.includes(t.id));
+	const progressPct =
+		player.duration > 0 ? Math.min(100, Math.max(0, (player.position / player.duration) * 100)) : 0;
 
 	return (
-		<div
-			className={`music-app w-full h-full flex flex-col overflow-hidden font-sans select-none transition-colors duration-300 ${
-				darkMode ? 'bg-black text-white' : 'bg-[#f2f2f7] text-black'
-			}`}
-		>
-			{player.persistError && (
-				<div
-					role="alert"
-					className="shrink-0 mx-4 mt-2 px-3 py-2 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
-				>
-					Could not save likes. Storage may be unavailable — changes will be lost on reload.
+		<div className="music-app @container w-full h-full overflow-hidden font-sans select-none">
+			<div
+				className={`w-full h-full flex flex-col @xl:flex-row overflow-hidden transition-colors duration-300 ${
+					darkMode ? 'bg-black @xl:bg-[#1e1e20] text-white' : 'bg-white text-black'
+				}`}
+			>
+			{/* macOS Desktop Left Sidebar */}
+			<aside
+				className={`hidden @xl:flex w-[204px] shrink-0 flex-col justify-between p-3 border-r ${
+					darkMode
+						? 'bg-[#161618] border-white/10 text-white'
+						: 'bg-[#f5f5f7] border-black/8 text-gray-900'
+				}`}
+			>
+				<div className="space-y-4">
+					<div role="tablist" aria-label="Music sections" className="space-y-4">
+						<div>
+							<div className="px-2.5 pb-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+								Apple Music
+							</div>
+							<button
+								type="button"
+								role="tab"
+								aria-selected={tab === 'search'}
+								aria-label="Search"
+								onClick={() => {
+									triggerHaptic('light');
+									setTab('search');
+								}}
+								className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
+									tab === 'search'
+										? 'bg-[#fa2d48]/15 text-[#fa2d48]'
+										: darkMode
+											? 'text-gray-200 hover:bg-white/8'
+											: 'text-gray-700 hover:bg-black/5'
+								}`}
+							>
+								<Search aria-hidden="true" size={15} className="text-[#fa2d48] shrink-0" />
+								<span>Search</span>
+							</button>
+						</div>
+
+						<div>
+							<div className="px-2.5 pb-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+								Library
+							</div>
+							<div className="space-y-0.5">
+								<button
+									type="button"
+									role="tab"
+									aria-selected={tab === 'library'}
+									aria-label="Library"
+									onClick={() => {
+										triggerHaptic('light');
+										setTab('library');
+									}}
+									className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
+										tab === 'library'
+											? 'bg-[#fa2d48]/15 text-[#fa2d48]'
+											: darkMode
+												? 'text-gray-200 hover:bg-white/8'
+												: 'text-gray-700 hover:bg-black/5'
+									}`}
+								>
+									<span className="flex items-center gap-2.5">
+										<MusicIcon aria-hidden="true" size={15} className="text-[#fa2d48] shrink-0" />
+										<span>Songs</span>
+									</span>
+									<span className="text-[11px] opacity-60 tabular-nums">
+										{player.libraryTracks.length}
+									</span>
+								</button>
+
+								<button
+									type="button"
+									role="tab"
+									aria-selected={tab === 'favorites'}
+									aria-label="Favorites"
+									onClick={() => {
+										triggerHaptic('light');
+										setTab('favorites');
+									}}
+									className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
+										tab === 'favorites'
+											? 'bg-[#fa2d48]/15 text-[#fa2d48]'
+											: darkMode
+												? 'text-gray-200 hover:bg-white/8'
+												: 'text-gray-700 hover:bg-black/5'
+									}`}
+								>
+									<span className="flex items-center gap-2.5">
+										<Star aria-hidden="true" size={15} className="text-[#fa2d48] shrink-0" />
+										<span>Favorites</span>
+									</span>
+									{favoriteTracks.length > 0 && (
+										<span className="text-[11px] opacity-60 tabular-nums">
+											{favoriteTracks.length}
+										</span>
+									)}
+								</button>
+							</div>
+						</div>
+					</div>
 				</div>
-			)}
 
-			{tab === 'library' && (
-				<LibraryTab
-					tracks={player.libraryTracks}
-					rowCard={rowCard}
-					liked={player.liked}
-					currentTrackId={player.current?.id ?? null}
-					isPlaying={player.isPlaying}
-					onPlayTrack={player.playTrackId}
-					onToggleLike={player.toggleLike}
-					onImportFiles={player.importLocalFiles}
-				/>
-			)}
-
-			{tab === 'search' && (
-				<SearchTab
-					rowCard={rowCard}
-					searchQuery={player.searchQuery}
-					results={player.results}
-					catalogTracks={player.catalogTracks}
-					catalogLoading={player.catalogLoading}
-					catalogError={player.catalogError}
-					currentTrackId={player.current?.id ?? null}
-					isPlaying={player.isPlaying}
-					onSearchChange={player.setSearchQuery}
-					onSearchAppleMusic={player.searchAppleMusic}
-					onPlayTrack={player.playTrackId}
-				/>
-			)}
-
-			{/* MiniPlayer */}
-			{player.current && (
-				<div className="shrink-0 mx-3 mb-2 rounded-2xl backdrop-blur-2xl border shadow-lg bg-white/85 dark:bg-[#1c1c1e]/85 border-black/5 dark:border-white/15 flex items-center gap-1 pl-2 pr-1 py-1.5">
+				{/* Sidebar bottom Import Audio button */}
+				<div>
 					<button
-						onClick={() => {
-							triggerHaptic('light');
-							player.setFullPlayer(true);
+						type="button"
+						onClick={() => sidebarUploadRef.current?.click()}
+						aria-label="Import local audio files"
+						className={`w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors ${
+							darkMode
+								? 'bg-white/8 hover:bg-white/14 text-gray-200'
+								: 'bg-black/5 hover:bg-black/10 text-gray-700'
+						}`}
+					>
+						<Plus aria-hidden="true" size={14} className="text-[#fa2d48]" />
+						<span>Import Audio</span>
+					</button>
+					<input
+						ref={sidebarUploadRef}
+						type="file"
+						accept="audio/*,.mp3,.m4a,.wav,.ogg"
+						multiple
+						onChange={e => {
+							player.importLocalFiles(e.target.files);
+							e.target.value = '';
 						}}
-						aria-label={`Open now playing: ${player.current.title}`}
-						className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-0.5"
-					>
-						<TrackArt track={player.current} className="w-11 h-11" />
-						<span className="flex-1 min-w-0">
-							<span className="block text-sm font-medium truncate">{player.current.title}</span>
-							<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-								{player.current.artist}
-							</span>
-						</span>
-					</button>
-					<button
-						onClick={player.togglePlay}
-						aria-label={player.isPlaying ? 'Pause' : 'Play'}
-						className="w-11 h-11 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
-					>
-						{player.isPlaying ? (
-							<Pause aria-hidden="true" size={22} className="fill-current" />
-						) : (
-							<Play aria-hidden="true" size={22} className="fill-current" />
-						)}
-					</button>
-					<button
-						onClick={player.playNext}
-						aria-label="Next track"
-						className="w-11 h-11 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
-					>
-						<SkipForward aria-hidden="true" size={22} className="fill-current" />
-					</button>
+						className="hidden"
+					/>
 				</div>
-			)}
+			</aside>
 
-			{/* Floating Liquid Glass pill tab bar */}
-			<div className="shrink-0 px-4 pt-1 pb-[max(env(safe-area-inset-bottom),1.75rem)] flex items-center justify-center">
+			{/* Main Column (Desktop Top Player Bar + Content + Mobile Bottom Controls) */}
+			<div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+				{/* macOS Desktop Top Playback Bar */}
+				<div
+					className={`hidden @xl:flex h-[54px] shrink-0 items-center justify-between gap-4 px-4 border-b ${
+						darkMode
+							? 'bg-[#1c1c1e]/90 border-white/10 text-white'
+							: 'bg-[#fafafa]/95 border-black/8 text-gray-900'
+					}`}
+				>
+					{/* Transport Controls */}
+					<div className="flex items-center gap-1 shrink-0">
+						<button
+							type="button"
+							onClick={player.toggleShuffle}
+							aria-label="Shuffle"
+							aria-pressed={player.shuffle}
+							className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+								player.shuffle
+									? 'text-[#fa2d48] bg-[#fa2d48]/12'
+									: 'text-gray-400 hover:text-current'
+							}`}
+						>
+							<Shuffle aria-hidden="true" size={13} />
+						</button>
+						<button
+							type="button"
+							onClick={player.playPrev}
+							aria-label="Previous track"
+							className="w-7 h-7 rounded-md flex items-center justify-center text-current/80 hover:text-current active:scale-90 transition-transform"
+						>
+							<BackwardFillIcon size={15} />
+						</button>
+						<button
+							type="button"
+							onClick={() => {
+								if (!player.current) {
+									const first = player.libraryTracks[0];
+									if (first) player.playTrackId(first.id, player.libraryTracks);
+									return;
+								}
+								player.togglePlay();
+							}}
+							aria-label={player.isPlaying ? 'Pause' : 'Play'}
+							className="w-8 h-8 rounded-md flex items-center justify-center text-current hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 transition-all"
+						>
+							{player.isPlaying ? <PauseFillIcon size={17} /> : <PlayFillIcon size={17} />}
+						</button>
+						<button
+							type="button"
+							onClick={player.playNext}
+							aria-label="Next track"
+							className="w-7 h-7 rounded-md flex items-center justify-center text-current/80 hover:text-current active:scale-90 transition-transform"
+						>
+							<ForwardFillIcon size={15} />
+						</button>
+						<button
+							type="button"
+							onClick={player.cycleRepeat}
+							aria-label="Repeat"
+							aria-pressed={player.repeat !== 'off'}
+							className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+								player.repeat !== 'off'
+									? 'text-[#fa2d48] bg-[#fa2d48]/12'
+									: 'text-gray-400 hover:text-current'
+							}`}
+						>
+							{player.repeat === 'one' ? (
+								<Repeat1 aria-hidden="true" size={13} />
+							) : (
+								<Repeat aria-hidden="true" size={13} />
+							)}
+						</button>
+					</div>
+
+					{/* Centered macOS LCD Now Playing Capsule */}
+					<div
+						className={`relative flex-1 max-w-[360px] h-[38px] rounded-lg border overflow-hidden flex items-center ${
+							darkMode
+								? 'bg-white/[0.06] border-white/10'
+								: 'bg-black/[0.04] border-black/8'
+						}`}
+					>
+						{player.current ? (
+							<>
+								<button
+									type="button"
+									onClick={() => {
+										triggerHaptic('light');
+										player.setFullPlayer(true);
+									}}
+									aria-label={`Open now playing: ${player.current.title}`}
+									className="w-full h-full flex items-center gap-2.5 px-2 text-left min-w-0 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors"
+								>
+									<TrackArt track={player.current} className="w-7 h-7 rounded-[5px]" />
+									<span className="flex-1 min-w-0 leading-tight">
+										<span className="block text-[12px] font-semibold truncate">
+											{player.current.title}
+										</span>
+										<span className="block text-[10.5px] text-gray-500 dark:text-gray-400 truncate">
+											{player.current.artist}
+										</span>
+									</span>
+								</button>
+								<div className="absolute bottom-0 left-0 right-0 h-[2px] bg-black/10 dark:bg-white/10 pointer-events-none">
+									<div
+										className="h-full bg-[#fa2d48] transition-[width] duration-200"
+										style={{ width: `${progressPct}%` }}
+									/>
+								</div>
+							</>
+						) : (
+							<div className="w-full flex items-center justify-center text-gray-400">
+								<MusicIcon aria-hidden="true" size={15} className="opacity-50" />
+							</div>
+						)}
+					</div>
+
+					{/* Volume Control */}
+					<div className="flex items-center gap-2 w-[108px] shrink-0">
+						<SpeakerVolumeIcon
+							value={Math.round(player.volume * 100)}
+							size={14}
+							className="text-gray-400 shrink-0"
+						/>
+						<input
+							type="range"
+							min={0}
+							max={1}
+							step={0.05}
+							value={player.volume}
+							aria-label="Music volume"
+							onChange={e => player.changeVolume(Number(e.target.value))}
+							className="w-full h-1 accent-[#fa2d48] cursor-pointer"
+						/>
+					</div>
+				</div>
+
+				{(player.likedCorrupted || player.persistError) && (
+					<div
+						role="alert"
+						className="shrink-0 mx-4 mt-2 px-3 py-2 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
+					>
+						{player.likedCorrupted
+							? 'Stored likes data is corrupted. Likes are read-only so your saved data is not overwritten.'
+							: 'Could not save likes. Storage may be unavailable — changes will be lost on reload.'}
+					</div>
+				)}
+
+				{tab === 'library' && (
+					<LibraryTab
+						title="Library"
+						tracks={player.libraryTracks}
+						rowCard={rowCard}
+						liked={player.liked}
+						currentTrackId={player.current?.id ?? null}
+						isPlaying={player.isPlaying}
+						onPlayTrack={player.playTrackId}
+						onToggleLike={player.toggleLike}
+						onImportFiles={player.importLocalFiles}
+					/>
+				)}
+
+				{tab === 'favorites' && (
+					<LibraryTab
+						title="Favorites"
+						tracks={favoriteTracks}
+						rowCard={rowCard}
+						liked={player.liked}
+						currentTrackId={player.current?.id ?? null}
+						isPlaying={player.isPlaying}
+						onPlayTrack={player.playTrackId}
+						onToggleLike={player.toggleLike}
+						onImportFiles={player.importLocalFiles}
+						emptyLabel="No favorite songs yet. Tap the star icon on any track."
+					/>
+				)}
+
+				{tab === 'search' && (
+					<SearchTab
+						rowCard={rowCard}
+						searchQuery={player.searchQuery}
+						results={player.results}
+						catalogTracks={player.catalogTracks}
+						catalogLoading={player.catalogLoading}
+						catalogError={player.catalogError}
+						currentTrackId={player.current?.id ?? null}
+						isPlaying={player.isPlaying}
+						onSearchChange={player.setSearchQuery}
+						onSearchAppleMusic={player.searchAppleMusic}
+						onPlayTrack={player.playTrackId}
+					/>
+				)}
+
+				{/* Authentic iOS 18 MiniPlayer bar (always present above tab bar on mobile, shows Not Playing when idle) */}
+				<div className="@xl:hidden shrink-0 mx-3 mb-2 rounded-2xl backdrop-blur-2xl border shadow-[0_4px_20px_rgba(0,0,0,0.08)] bg-white/95 dark:bg-[#1c1c1e]/95 border-black/[0.08] dark:border-white/15 flex items-center gap-1 pl-2 pr-1 py-1.5">
+					{player.current ? (
+						<>
+							<button
+								type="button"
+								onClick={() => {
+									triggerHaptic('light');
+									player.setFullPlayer(true);
+								}}
+								aria-label={`Open now playing: ${player.current.title}`}
+								className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-0.5"
+							>
+								<TrackArt track={player.current} className="w-10 h-10" />
+								<span className="flex-1 min-w-0">
+									<span className="block text-sm font-medium truncate">
+										{player.current.title}
+									</span>
+									<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+										{player.current.artist}
+									</span>
+								</span>
+							</button>
+							<button
+								type="button"
+								onClick={player.togglePlay}
+								aria-label={player.isPlaying ? 'Pause' : 'Play'}
+								className="w-10 h-10 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
+							>
+								{player.isPlaying ? (
+									<Pause aria-hidden="true" size={20} className="fill-current" />
+								) : (
+									<Play aria-hidden="true" size={20} className="fill-current" />
+								)}
+							</button>
+							<button
+								type="button"
+								onClick={player.playNext}
+								aria-label="Next track"
+								className="w-10 h-10 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
+							>
+								<SkipForward aria-hidden="true" size={20} className="fill-current" />
+							</button>
+						</>
+					) : (
+						<>
+							<div className="flex-1 flex items-center gap-3 min-w-0 py-0.5">
+								<div className="w-10 h-10 rounded-lg bg-black/5 dark:bg-white/10 flex items-center justify-center text-gray-400 shrink-0">
+									<MusicIcon aria-hidden="true" size={18} />
+								</div>
+								<span className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+									Not Playing
+								</span>
+							</div>
+							<button
+								type="button"
+								onClick={() => {
+									const first = player.libraryTracks[0];
+									if (first) player.playTrackId(first.id);
+								}}
+								aria-label="Play first track"
+								className="w-10 h-10 flex items-center justify-center shrink-0 text-gray-700 dark:text-gray-200 active:opacity-50 transition-opacity"
+							>
+								<Play aria-hidden="true" size={20} className="fill-current" />
+							</button>
+							<button
+								type="button"
+								disabled
+								aria-label="Next track"
+								className="w-10 h-10 flex items-center justify-center shrink-0 text-gray-300 dark:text-gray-600"
+							>
+								<SkipForward aria-hidden="true" size={20} className="fill-current" />
+							</button>
+						</>
+					)}
+				</div>
+
+				{/* iOS 26/27 Liquid Glass Floating Pill Tab Bar + detached circular Search role */}
 				<div
 					role="tablist"
 					aria-label="Music sections"
-					className="w-full max-w-[260px] rounded-full backdrop-blur-2xl border shadow-[0_8px_20px_-4px_rgba(0,0,0,0.12)] bg-white/85 dark:bg-[#1c1c1e]/85 border-black/5 dark:border-white/15 px-2 py-1.5"
+					className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none flex items-center gap-2.5"
 				>
-					<div className="flex items-center justify-around gap-1">
+					<div className="ios-glass-pill flex-1 h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
 						{(
 							[
-								{ id: 'library', label: 'Library', Icon: MusicIcon },
-								{ id: 'search', label: 'Search', Icon: Search },
+								{ id: 'library', label: 'Library' },
+								{ id: 'favorites', label: 'Favorites' },
 							] as const
-						).map(({ id, label, Icon }) => (
-							<button
-								key={id}
-								role="tab"
-								aria-selected={tab === id}
-								aria-label={label}
-								onClick={() => {
-									triggerHaptic('light');
-									setTab(id);
-								}}
-								className={`relative flex-1 flex flex-col items-center justify-center py-1 rounded-full transition-all duration-200 active:scale-95 ${
-									tab === id ? 'text-[#fa2d48] bg-[#fa2d48]/10' : 'text-gray-500 dark:text-gray-400'
-								}`}
-							>
-								<Icon aria-hidden="true" size={20} className="mb-0.5" />
-								<span className="text-[10px] font-semibold tracking-tight">{label}</span>
-							</button>
-						))}
+						).map(({ id, label }) => {
+							const isActive = tab === id;
+							return (
+								<button
+									key={id}
+									type="button"
+									role="tab"
+									aria-selected={isActive}
+									aria-label={label}
+									onClick={() => {
+										triggerHaptic('light');
+										setTab(id);
+									}}
+									className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+										isActive ? 'ios-glass-tab-active text-[#fa2d48]' : 'text-ios-gray'
+									}`}
+								>
+									{renderMusicTabIcon(id, isActive)}
+									<span className="text-[10px] font-medium leading-[12px] tracking-tight">
+										{label}
+									</span>
+								</button>
+							);
+						})}
 					</div>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={tab === 'search'}
+						aria-label="Search"
+						onClick={() => {
+							triggerHaptic('light');
+							setTab('search');
+						}}
+						className={`ios-glass-circle w-[58px] h-[58px] rounded-full shrink-0 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+							tab === 'search' ? 'text-[#fa2d48]' : 'text-ios-gray'
+						}`}
+					>
+						{renderMusicTabIcon('search', tab === 'search')}
+					</button>
 				</div>
 			</div>
+			</div>
 
-			{/* Now Playing */}
+			{/* Now Playing Modal */}
 			{player.current && player.fullPlayer && (
 				<NowPlayingModal
 					current={player.current}

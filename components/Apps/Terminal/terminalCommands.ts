@@ -3,8 +3,10 @@ import {
 	createFolder as fsCreateFolder,
 	createFile as fsCreateFile,
 	deleteItem as fsDeleteItem,
+	updateFileContent as fsUpdateFileContent,
 	getBreadcrumbs,
 	formatFileSize,
+	type FileItem,
 } from '../../../utils/fileSystem';
 import { parseTerminalInput } from './terminalInput';
 
@@ -32,13 +34,116 @@ export interface OutputLine {
 
 export interface TerminalCommandContext {
 	currentFolderId: string | null;
+	shellUser?: string;
 	addOutput: (text: string, type?: OutputLine['type']) => void;
 	setCurrentFolderId: (id: string | null) => void;
 	clearOutputs: () => void;
 }
 
+type PathResolution =
+	| { kind: 'folder'; folderId: string | null }
+	| { kind: 'file'; item: FileItem }
+	| { kind: 'not-a-directory'; name: string }
+	| { kind: 'not-found' };
+
+function resolvePathTarget(
+	rawPath: string,
+	currentFolderId: string | null,
+	items: readonly FileItem[],
+	shellUser: string
+): PathResolution {
+	const trimmed = rawPath.trim();
+	if (!trimmed || trimmed === '.') {
+		return { kind: 'folder', folderId: currentFolderId };
+	}
+	if (trimmed === '~' || trimmed === '/') {
+		return { kind: 'folder', folderId: null };
+	}
+
+	let folderId: string | null = currentFolderId;
+	let rest = trimmed;
+
+	const homePrefix = `/Users/${shellUser}`;
+	if (rest === homePrefix || rest === `${homePrefix}/`) {
+		return { kind: 'folder', folderId: null };
+	}
+	if (rest.startsWith(`${homePrefix}/`)) {
+		folderId = null;
+		rest = rest.slice(homePrefix.length + 1);
+	} else if (rest.startsWith('~/')) {
+		folderId = null;
+		rest = rest.slice(2);
+	} else if (rest.startsWith('/')) {
+		folderId = null;
+		rest = rest.slice(1);
+	}
+
+	const segments = rest.split('/').filter(seg => seg.length > 0);
+	for (let idx = 0; idx < segments.length; idx += 1) {
+		const seg = segments[idx];
+		if (!seg || seg === '.') continue;
+		if (seg === '..') {
+			if (folderId !== null) {
+				const current = items.find(i => i.id === folderId);
+				folderId = current?.parentId ?? null;
+			}
+			continue;
+		}
+
+		const match = items.find(
+			i => i.parentId === folderId && i.name.toLowerCase() === seg.toLowerCase()
+		);
+		if (!match) {
+			return { kind: 'not-found' };
+		}
+		if (match.type === 'file') {
+			if (idx === segments.length - 1) {
+				return { kind: 'file', item: match };
+			}
+			return { kind: 'not-a-directory', name: match.name };
+		}
+		folderId = match.id;
+	}
+
+	return { kind: 'folder', folderId };
+}
+
+function formatLongLsDate(isoDate?: string): string {
+	const date = isoDate ? new Date(isoDate) : new Date();
+	if (Number.isNaN(date.getTime())) return 'Jan  1 00:00';
+	const months = [
+		'Jan',
+		'Feb',
+		'Mar',
+		'Apr',
+		'May',
+		'Jun',
+		'Jul',
+		'Aug',
+		'Sep',
+		'Oct',
+		'Nov',
+		'Dec',
+	];
+	const month = months[date.getMonth()] ?? 'Jan';
+	const day = String(date.getDate()).padStart(2, ' ');
+	const hh = String(date.getHours()).padStart(2, '0');
+	const mm = String(date.getMinutes()).padStart(2, '0');
+	return `${month} ${day} ${hh}:${mm}`;
+}
+
+function formatLongLsRow(item: FileItem, user: string): string {
+	const perms = item.type === 'folder' ? 'drwxr-xr-x' : '-rw-r--r--';
+	const sizeText = (item.type === 'folder' ? '0B' : formatFileSize(item.size || 0)).padStart(7);
+	const dateText = formatLongLsDate(item.modified);
+	const displayName = item.type === 'folder' ? `${item.name}/` : item.name;
+	return `${perms}  1 ${user}  staff ${sizeText} ${dateText} ${displayName}`;
+}
+
 export function runTerminalCommand(cmd: string, ctx: TerminalCommandContext): void {
 	const { currentFolderId, addOutput, setCurrentFolderId, clearOutputs } = ctx;
+	const user =
+		ctx.shellUser && ctx.shellUser.trim().length > 0 ? ctx.shellUser.trim() : 'user';
 	const parsed = parseTerminalInput(cmd);
 	if (!parsed) return;
 	const { command, args } = parsed;
@@ -49,11 +154,11 @@ export function runTerminalCommand(cmd: string, ctx: TerminalCommandContext): vo
 		case 'help':
 			addOutput(
 				'Available commands:\n' +
-					'  ls [dir]        List directory contents\n' +
-					'  cd <dir>        Change directory (cd .., cd ~, cd <folder>)\n' +
+					'  ls [-la] [dir]  List directory contents\n' +
+					'  cd <dir>        Change directory (cd .., cd ~, cd a/b)\n' +
 					'  pwd             Print current working directory\n' +
 					'  mkdir <name>    Create a new directory\n' +
-					'  touch <name>    Create a new empty file\n' +
+					'  touch <name>    Create a file or update its timestamp\n' +
 					'  cat <file>      Display file content\n' +
 					'  rm <name>       Remove a file or directory\n' +
 					'  echo <text>     Print text\n' +
@@ -66,71 +171,111 @@ export function runTerminalCommand(cmd: string, ctx: TerminalCommandContext): vo
 			break;
 
 		case 'ls': {
-			const rawTarget = args[0];
-			let listItems = currentItems;
+			let longFormat = false;
+			let showAll = false;
+			let rawTarget: string | undefined;
+			let illegalOption: string | null = null;
 
-			if (rawTarget && rawTarget !== '.') {
-				if (rawTarget === '~' || rawTarget === '/') {
-					listItems = fs.items.filter(i => i.parentId === null);
-				} else if (rawTarget === '..') {
-					const parentId = currentFolderId
-						? (fs.items.find(i => i.id === currentFolderId)?.parentId ?? null)
-						: null;
-					listItems = fs.items.filter(i => i.parentId === parentId);
-				} else {
-					const cleaned = rawTarget.replace(/\/+$/, '');
-					const match = currentItems.find(i => i.name.toLowerCase() === cleaned.toLowerCase());
-					if (!match) {
-						addOutput(`ls: ${rawTarget}: No such file or directory`, 'error');
-						break;
+			for (const arg of args) {
+				if (arg.startsWith('-') && arg.length > 1) {
+					for (let i = 1; i < arg.length; i += 1) {
+						const ch = arg[i];
+						if (ch === 'l') {
+							longFormat = true;
+						} else if (ch === 'a') {
+							showAll = true;
+						} else if (ch) {
+							illegalOption = ch;
+							break;
+						}
 					}
-					if (match.type === 'file') {
-						addOutput(`${match.name} (${formatFileSize(match.size || 0)})`, 'output');
-						break;
-					}
-					listItems = fs.items.filter(i => i.parentId === match.id);
+					if (illegalOption) break;
+				} else if (rawTarget === undefined) {
+					rawTarget = arg;
 				}
 			}
 
-			if (listItems.length === 0) {
+			if (illegalOption) {
+				addOutput(`ls: illegal option -- ${illegalOption}\nusage: ls [-la] [file ...]`, 'error');
+				break;
+			}
+
+			let listItems = currentItems;
+			if (rawTarget !== undefined) {
+				const resolved = resolvePathTarget(rawTarget, currentFolderId, fs.items, user);
+				if (resolved.kind === 'not-found') {
+					addOutput(`ls: ${rawTarget}: No such file or directory`, 'error');
+					break;
+				}
+				if (resolved.kind === 'not-a-directory') {
+					addOutput(`ls: ${rawTarget}: Not a directory`, 'error');
+					break;
+				}
+				if (resolved.kind === 'file') {
+					const singleLine = longFormat
+						? formatLongLsRow(resolved.item, user)
+						: `${resolved.item.name} (${formatFileSize(resolved.item.size || 0)})`;
+					addOutput(singleLine, 'output');
+					break;
+				}
+				listItems = fs.items.filter(i => i.parentId === resolved.folderId);
+			}
+
+			const visibleItems = showAll ? listItems : listItems.filter(i => !i.name.startsWith('.'));
+
+			if (longFormat) {
+				const lines: string[] = [];
+				if (showAll) {
+					const nowLabel = formatLongLsDate();
+					lines.push(`drwxr-xr-x  1 ${user}  staff ${'0B'.padStart(7)} ${nowLabel} ./`);
+					lines.push(`drwxr-xr-x  1 ${user}  staff ${'0B'.padStart(7)} ${nowLabel} ../`);
+				}
+				for (const item of visibleItems) {
+					lines.push(formatLongLsRow(item, user));
+				}
+				if (lines.length === 0) {
+					addOutput('(empty directory)', 'info');
+					break;
+				}
+				addOutput(lines.join('\n'), 'output');
+				break;
+			}
+
+			const entries: string[] = [];
+			if (showAll) {
+				entries.push('./', '../');
+			}
+			for (const item of visibleItems) {
+				entries.push(
+					item.type === 'folder' ? `${item.name}/` : `${item.name} (${formatFileSize(item.size || 0)})`
+				);
+			}
+
+			if (entries.length === 0) {
 				addOutput('(empty directory)', 'info');
 				break;
 			}
-			const formattedList = listItems
-				.map(i =>
-					i.type === 'folder' ? `${i.name}/` : `${i.name} (${formatFileSize(i.size || 0)})`
-				)
-				.join('    ');
-			addOutput(formattedList, 'success');
+			addOutput(entries.join('    '), 'success');
 			break;
 		}
 
 		case 'pwd': {
 			const crumbs = getBreadcrumbs(currentFolderId);
 			const fullPath =
-				'/Users/user' + (crumbs.length > 0 ? '/' + crumbs.map(c => c.name).join('/') : '');
+				`/Users/${user}` + (crumbs.length > 0 ? '/' + crumbs.map(c => c.name).join('/') : '');
 			addOutput(fullPath, 'output');
 			break;
 		}
 
 		case 'cd': {
 			const target = args[0] || '~';
-			if (target === '~' || target === '/') {
-				setCurrentFolderId(null);
-			} else if (target === '..') {
-				if (currentFolderId) {
-					const current = fs.items.find(i => i.id === currentFolderId);
-					setCurrentFolderId(current?.parentId || null);
-				}
+			const resolved = resolvePathTarget(target, currentFolderId, fs.items, user);
+			if (resolved.kind === 'folder') {
+				setCurrentFolderId(resolved.folderId);
+			} else if (resolved.kind === 'file' || resolved.kind === 'not-a-directory') {
+				addOutput(`cd: not a directory: ${target}`, 'error');
 			} else {
-				const match = currentItems.find(
-					i => i.type === 'folder' && i.name.toLowerCase() === target.toLowerCase()
-				);
-				if (match) {
-					setCurrentFolderId(match.id);
-				} else {
-					addOutput(`cd: no such file or directory: ${target}`, 'error');
-				}
+				addOutput(`cd: no such file or directory: ${target}`, 'error');
 			}
 			break;
 		}
@@ -157,6 +302,19 @@ export function runTerminalCommand(cmd: string, ctx: TerminalCommandContext): vo
 			const fileName = args[0];
 			if (!fileName) {
 				addOutput('usage: touch <file_name>', 'error');
+				break;
+			}
+			const existing = currentItems.find(i => i.name.toLowerCase() === fileName.toLowerCase());
+			if (existing) {
+				if (existing.type === 'file') {
+					if (!fsUpdateFileContent(existing.id, existing.content ?? '')) {
+						addOutput(`touch: cannot update '${fileName}': storage unavailable`, 'error');
+						break;
+					}
+					addOutput(`Updated file: ${existing.name}`, 'info');
+				} else {
+					addOutput(`Updated directory: ${existing.name}/`, 'info');
+				}
 				break;
 			}
 			if (!fsCreateFile(fileName, currentFolderId, '')) {
@@ -212,7 +370,7 @@ export function runTerminalCommand(cmd: string, ctx: TerminalCommandContext): vo
 			break;
 
 		case 'whoami':
-			addOutput('user (uid=501)', 'output');
+			addOutput(`${user} (uid=501)`, 'output');
 			break;
 
 		case 'date':

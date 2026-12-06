@@ -28,7 +28,7 @@ export default function ClockNavBar({
 }: ClockNavBarProps) {
 	return (
 		<div
-			className={`px-4 pt-3 pb-2 border-b z-10 backdrop-blur-md sticky top-0 transition-colors ${theme.header}`}
+			className={`@xl:hidden px-4 pt-3 pb-2 border-b z-10 backdrop-blur-md sticky top-0 transition-colors ${theme.header}`}
 		>
 			{activeTab === 'world' && (
 				<>
@@ -80,7 +80,7 @@ export default function ClockNavBar({
 			{activeTab === 'stopwatch' && (
 				<h1 className={`${theme.text} text-ios-large-title`}>Stopwatch</h1>
 			)}
-			{activeTab === 'timers' && <h1 className={`${theme.text} text-ios-large-title`}>Timer</h1>}
+			{activeTab === 'timers' && <h1 className={`${theme.text} text-ios-large-title`}>Timers</h1>}
 		</div>
 	);
 }

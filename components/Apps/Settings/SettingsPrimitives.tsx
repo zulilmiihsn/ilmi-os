@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+	Battery,
 	Bell,
 	Bluetooth,
 	Check,
@@ -11,8 +12,10 @@ import {
 	Images,
 	Info,
 	Moon,
+	Radio,
 	Server,
 	StickyNote,
+	Sun,
 	SunMoon,
 	Wifi,
 	type LucideIcon,
@@ -25,23 +28,26 @@ export const SETTINGS_THEME = {
 		bg: 'bg-[#f2f2f7]',
 		text: 'text-black',
 		textSecondary: 'text-gray-500',
-		sectionBg: 'bg-white border border-black/5',
-		separator: 'border-gray-100',
+		sectionBg: 'bg-white border border-black/5 @xl:border-black/[0.07]',
+		separator: 'border-gray-100 @xl:border-black/[0.06]',
 	},
 	dark: {
 		bg: 'bg-black',
 		text: 'text-white',
 		textSecondary: 'text-gray-400',
-		sectionBg: 'bg-[#1c1c1e] border border-white/10',
-		separator: 'border-white/10',
+		sectionBg: 'bg-[#1c1c1e] @xl:bg-white/[0.05] border border-white/10 @xl:border-white/[0.08]',
+		separator: 'border-white/10 @xl:border-white/[0.08]',
 	},
 };
 
 const SETTINGS_ICONS: Record<string, LucideIcon> = {
+	battery: Battery,
 	moon: Moon,
 	'sun-moon': SunMoon,
+	sun: Sun,
 	wifi: Wifi,
 	bluetooth: Bluetooth,
+	radio: Radio,
 	bell: Bell,
 	images: Images,
 	folder: Folder,
@@ -56,22 +62,24 @@ export const Section = ({
 	children,
 	title,
 	darkMode,
+	className = '',
 }: {
 	children: React.ReactNode;
 	title?: string;
 	darkMode: boolean;
+	className?: string;
 }) => {
 	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
 	return (
-		<div className="mb-6 mx-4 sm:mx-6 md:max-w-2xl md:mx-auto">
+		<div className={`mb-6 mx-4 sm:mx-6 md:max-w-2xl md:mx-auto @xl:mx-0 @xl:max-w-none @xl:mb-5 ${className}`}>
 			{title && (
 				<h2
-					className={`text-xs uppercase mb-2 pl-4 font-semibold tracking-wider transition-colors ${theme.textSecondary}`}
+					className={`text-xs uppercase @xl:normal-case mb-1.5 pl-4 @xl:pl-1 @xl:text-[13px] @xl:font-semibold font-normal tracking-wide @xl:tracking-normal transition-colors ${theme.textSecondary} ${darkMode ? '@xl:text-white/85' : '@xl:text-black/80'}`}
 				>
 					{title}
 				</h2>
 			)}
-			<div className={`${theme.sectionBg} rounded-2xl overflow-hidden shadow-xs transition-colors`}>
+			<div className={`${theme.sectionBg} rounded-xl @xl:rounded-[10px] overflow-hidden transition-colors`}>
 				{children}
 			</div>
 		</div>
@@ -87,6 +95,7 @@ export const ListItem = ({
 	iconColor = 'bg-gray-400',
 	iconClass = 'cog',
 	isLast = false,
+	isLastDesktop = false,
 	onClick,
 	children,
 	darkMode,
@@ -100,6 +109,7 @@ export const ListItem = ({
 	iconColor?: string;
 	iconClass?: string;
 	isLast?: boolean;
+	isLastDesktop?: boolean;
 	onClick?: () => void;
 	children?: React.ReactNode;
 	darkMode: boolean;
@@ -128,9 +138,9 @@ export const ListItem = ({
 			tabIndex={onClick ? 0 : undefined}
 		>
 			{/* Icon Column */}
-			<div className="pl-4 pr-3 py-3">
+			<div className="pl-4 pr-3 py-3 @xl:py-2.5">
 				<div
-					className={`w-7 h-7 rounded-lg flex items-center justify-center ${iconColor} text-white shadow-xs shrink-0 text-sm`}
+					className={`w-7 h-7 @xl:w-6 @xl:h-6 rounded-lg @xl:rounded-[6px] flex items-center justify-center ${iconColor} text-white shadow-xs shrink-0 text-sm`}
 				>
 					{icon ? icon : ItemIcon ? <ItemIcon aria-hidden="true" size={14} /> : null}
 				</div>
@@ -138,14 +148,14 @@ export const ListItem = ({
 
 			{/* Content Column */}
 			<div
-				className={`flex-1 flex items-center justify-between py-3 pr-4 border-b min-w-0 ${!isLast && showSeparator ? theme.separator : 'border-transparent'} transition-colors`}
+				className={`flex-1 flex items-center justify-between py-3 @xl:py-2.5 pr-4 border-b min-w-0 ${!isLast && showSeparator ? theme.separator : 'border-transparent'} ${isLastDesktop ? '@xl:border-transparent' : ''} transition-colors`}
 			>
 				<div className="min-w-0 pr-2">
-					<span className={`block text-[15px] ${theme.text} font-normal truncate tracking-tight`}>
+					<span className={`block text-[15px] @xl:text-[13px] ${theme.text} font-normal truncate tracking-tight`}>
 						{label}
 					</span>
 					{subtitle && (
-						<span className={`block text-xs ${theme.textSecondary} mt-0.5 leading-snug`}>
+						<span className={`block text-xs @xl:text-[11px] ${theme.textSecondary} mt-0.5 leading-snug`}>
 							{subtitle}
 						</span>
 					)}
@@ -157,8 +167,9 @@ export const ListItem = ({
 					{hasArrow && onClick && (
 						<ChevronRight
 							aria-hidden="true"
-							size={12}
-							className="text-gray-300 dark:text-gray-600"
+							size={15}
+							strokeWidth={2.2}
+							className="text-[#c7c7cc] dark:text-[#545458]"
 						/>
 					)}
 				</div>
@@ -179,7 +190,13 @@ export const Toggle = ({
 	label?: string;
 }) => (
 	<div
-		className={`w-[51px] h-[31px] rounded-full p-[2px] cursor-pointer transition-colors duration-300 ease-in-out ${checked ? 'bg-ios-green' : darkMode ? 'bg-[#39393d]' : 'bg-[#e9e9ea]'}`}
+		className={`w-[51px] h-[31px] @xl:w-[38px] @xl:h-[22px] rounded-full p-[2px] flex items-center cursor-pointer transition-colors duration-300 ease-in-out ${
+			checked
+				? 'bg-ios-green @xl:bg-ios-blue'
+				: darkMode
+					? 'bg-[#39393d]'
+					: 'bg-[#e9e9ea]'
+		}`}
 		onClick={e => {
 			e.stopPropagation();
 			triggerHaptic('medium');
@@ -198,7 +215,9 @@ export const Toggle = ({
 		tabIndex={0}
 	>
 		<div
-			className={`w-[27px] h-[27px] bg-white rounded-full shadow-[0_2px_4px_rgba(0,0,0,0.2)] transform transition-transform duration-300 ${checked ? 'translate-x-[20px]' : 'translate-x-0'}`}
+			className={`w-[27px] h-[27px] @xl:w-[18px] @xl:h-[18px] bg-white rounded-full shadow-[0_2px_4px_rgba(0,0,0,0.2)] transform transition-transform duration-300 ${
+				checked ? 'translate-x-[20px] @xl:translate-x-[16px]' : 'translate-x-0'
+			}`}
 		/>
 	</div>
 );
@@ -260,7 +279,7 @@ export const ProfileHeader = ({
 					onClick();
 				}
 			}}
-			className="w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] md:w-full md:max-w-2xl mx-4 sm:mx-6 md:mx-auto mb-6 flex items-center gap-4 px-4 py-3 text-left rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/5 dark:border-white/10 shadow-xs cursor-pointer active:scale-[0.99] transition-all"
+			className="w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] md:w-full md:max-w-2xl mx-4 sm:mx-6 md:mx-auto mb-6 flex items-center gap-4 px-4 py-3 text-left rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/5 dark:border-white/10 cursor-pointer active:scale-[0.99] transition-all"
 		>
 			<div className="relative shrink-0">
 				<div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-br from-ios-blue to-ios-indigo text-white text-xl font-bold shadow-md">
@@ -273,7 +292,12 @@ export const ProfileHeader = ({
 					Apple ID, iCloud+, Media &amp; Purchases
 				</p>
 			</div>
-			<ChevronRight aria-hidden="true" size={12} className="text-gray-300 dark:text-gray-600" />
+			<ChevronRight
+				aria-hidden="true"
+				size={15}
+				strokeWidth={2.2}
+				className="text-[#c7c7cc] dark:text-[#545458]"
+			/>
 		</button>
 	);
 };

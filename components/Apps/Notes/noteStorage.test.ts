@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { decodeNotes, readLegacyNotes, resolveInitialNotes } from './hooks/useNotes';
+import { formatNoteTimestamp } from './hooks/notesStorage';
 
 function installMemoryStorage() {
 	const storage = new Map<string, string>();
@@ -72,6 +73,7 @@ describe('resolveInitialNotes (Tahap 2 hook logic)', () => {
 			expect(result.notes).toHaveLength((stored as unknown[]).length);
 			expect(result.skipInitialSave).toBe(false);
 			expect(result.removeLegacy).toBe(false);
+			expect(result.storageCorrupted).toBe(false);
 		}
 		expect(readLegacy).not.toHaveBeenCalled();
 	});
@@ -87,6 +89,7 @@ describe('resolveInitialNotes (Tahap 2 hook logic)', () => {
 		expect(result.notes.map(n => n.title)).toContain('Welcome to iLmi Notes');
 		expect(result.skipInitialSave).toBe(true);
 		expect(result.removeLegacy).toBe(false);
+		expect(result.storageCorrupted).toBe(true);
 	});
 
 	it('removes the legacy source only after a verified migration write', () => {
@@ -174,5 +177,32 @@ describe('readLegacyNotes (Tahap 6)', () => {
 		vi.stubGlobal('window', browser);
 		expect(readLegacyNotes()).toBeNull();
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('formatNoteTimestamp', () => {
+	const now = new Date(2026, 10, 28, 15, 30, 0);
+
+	it('formats today notes as HH:MM time', () => {
+		const todayMorning = new Date(2026, 10, 28, 9, 5, 0);
+		expect(formatNoteTimestamp(todayMorning, now)).toMatch(/09:05/);
+	});
+
+	it('formats earlier same-year notes as date rather than time', () => {
+		const earlierThisYear = new Date(2026, 10, 20, 9, 5, 0);
+		const formatted = formatNoteTimestamp(earlierThisYear, now);
+		expect(formatted).not.toMatch(/09:05/);
+		expect(formatted).toContain('20');
+	});
+
+	it('formats previous-year notes with short numeric date', () => {
+		const lastYear = new Date(2025, 4, 10, 8, 15, 0);
+		const formatted = formatNoteTimestamp(lastYear, now);
+		expect(formatted).not.toMatch(/08:15/);
+		expect(formatted).toContain('25');
+	});
+
+	it('returns empty string for invalid dates', () => {
+		expect(formatNoteTimestamp('not-a-date', now)).toBe('');
 	});
 });

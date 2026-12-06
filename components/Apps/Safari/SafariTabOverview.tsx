@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { currentUrl, displayHost, type BrowserTab } from './browsing';
 
 interface SafariTabOverviewProps {
@@ -20,66 +20,109 @@ export function SafariTabOverview({
 	onCloseTab,
 	onAddTab,
 }: SafariTabOverviewProps) {
+	const tabCountLabel = `${tabs.length} ${tabs.length === 1 ? 'Tab' : 'Tabs'}`;
+
 	return (
-		<div className="absolute inset-0 overflow-y-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1.75rem)]">
-			<div className="max-w-3xl mx-auto">
-				<div className="flex items-center justify-between mb-4 px-1">
-					<h1 className="text-ios-large-title">{tabs.length} Tabs</h1>
+		<div className="absolute inset-0 flex flex-col overflow-hidden bg-[#f2f2f7] dark:bg-black md:bg-[#f5f5f7] md:dark:bg-[#1e1e20]">
+			{/* macOS Desktop Top Header */}
+			<div className="hidden md:flex shrink-0 items-center justify-between px-6 pt-5 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+				<h1 className="text-[22px] font-bold tracking-[-0.015em] text-gray-900 dark:text-white">
+					{tabCountLabel}
+				</h1>
+				<div className="flex items-center gap-3">
 					<button
+						type="button"
+						onClick={onAddTab}
+						aria-label="New tab"
+						className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.1] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-xs font-medium text-ios-blue active:scale-[0.97] transition-all"
+					>
+						<Plus aria-hidden="true" size={14} />
+						<span>New Tab</span>
+					</button>
+					<button
+						type="button"
 						onClick={onDone}
 						aria-label="Done viewing tabs"
-						className="text-ios-blue text-base font-normal active:opacity-50 transition-opacity"
+						className="text-ios-blue text-sm font-semibold px-1 active:opacity-50 transition-opacity"
 					>
 						Done
 					</button>
 				</div>
-				<div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-					{tabs.map(t => {
-						const u = currentUrl(t);
-						const isActive = active !== null && t.id === active.id;
-						return (
-							<div
-								key={t.id}
-								className={`rounded-2xl border overflow-hidden ${
-									isActive ? 'border-ios-blue' : 'border-black/5 dark:border-white/10'
-								} bg-[#f2f2f7] dark:bg-[#1c1c1e]`}
-							>
-								<button
-									onClick={() => onOpenTab(t.id)}
-									aria-label={u ? `Open ${displayHost(u)}` : 'Open empty tab'}
-									className="w-full p-3 text-left active:opacity-60 transition-opacity"
+			</div>
+
+			{/* Scrollable Tab Cards Grid */}
+			<div className="flex-1 overflow-y-auto px-4 md:px-6 pt-4 md:pt-5 pb-6">
+				<div className="max-w-3xl mx-auto">
+					<div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+						{tabs.map(t => {
+							const u = currentUrl(t);
+							const isActive = active !== null && t.id === active.id;
+							return (
+								<div
+									key={t.id}
+									className={`relative rounded-2xl border overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition-colors ${
+										isActive
+											? 'border-ios-blue ring-1 ring-ios-blue/30'
+											: 'border-black/[0.06] dark:border-white/10'
+									} bg-white dark:bg-[#1c1c1e] md:dark:bg-[#2a2a2c]`}
 								>
-									<span
-										aria-hidden="true"
-										className="w-10 h-10 rounded-xl bg-ios-blue/15 text-ios-blue text-lg font-semibold flex items-center justify-center mb-2"
+									<button
+										type="button"
+										onClick={() => onOpenTab(t.id)}
+										aria-label={u ? `Open ${displayHost(u)}` : 'Open empty tab'}
+										className="w-full p-3.5 pr-9 text-left active:opacity-60 transition-opacity"
 									>
-										{u ? displayHost(u).charAt(0).toUpperCase() : '+'}
-									</span>
-									<span className="block text-sm font-medium truncate">
-										{u ? displayHost(u) : 'Start Page'}
-									</span>
-									<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-										{u ?? 'No page open'}
-									</span>
-								</button>
-								<button
-									onClick={() => onCloseTab(t.id)}
-									aria-label={u ? `Close ${displayHost(u)}` : 'Close tab'}
-									className="w-full py-2 text-xs text-gray-500 dark:text-gray-400 active:opacity-50 transition-opacity border-t border-black/5 dark:border-white/10"
-								>
-									Close
-								</button>
-							</div>
-						);
-					})}
+										<span
+											aria-hidden="true"
+											className="w-10 h-10 rounded-xl bg-ios-blue/12 text-ios-blue text-lg font-semibold flex items-center justify-center mb-3"
+										>
+											{u ? displayHost(u).charAt(0).toUpperCase() : '+'}
+										</span>
+										<span className="block text-sm font-semibold truncate text-gray-900 dark:text-white">
+											{u ? displayHost(u) : 'Start Page'}
+										</span>
+										<span className="block text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+											{u ?? 'No page open'}
+										</span>
+									</button>
+									<button
+										type="button"
+										onClick={() => onCloseTab(t.id)}
+										aria-label={u ? `Close ${displayHost(u)}` : 'Close tab'}
+										className="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-black/[0.08] dark:bg-white/[0.14] hover:bg-black/[0.15] dark:hover:bg-white/[0.22] text-gray-700 dark:text-gray-200 flex items-center justify-center active:scale-90 transition-all"
+									>
+										<X aria-hidden="true" size={13} strokeWidth={2.4} />
+									</button>
+								</div>
+							);
+						})}
+					</div>
 				</div>
-				<button
-					onClick={onAddTab}
-					aria-label="New tab"
-					className="mt-4 w-full py-3 rounded-2xl border border-dashed border-black/10 dark:border-white/20 text-ios-blue text-base font-medium active:opacity-60 transition-opacity flex items-center justify-center gap-2"
-				>
-					<Plus aria-hidden="true" size={18} /> New Tab
-				</button>
+			</div>
+
+			{/* iOS 26/27 Liquid Glass Floating Bottom Tab Overview Pill */}
+			<div className="md:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill h-[52px] rounded-full grid grid-cols-3 items-center px-5">
+					<button
+						type="button"
+						onClick={onAddTab}
+						aria-label="New tab"
+						className="justify-self-start w-9 h-9 -ml-1.5 flex items-center justify-center rounded-full text-ios-blue active:scale-90 transition-transform"
+					>
+						<Plus aria-hidden="true" size={22} strokeWidth={2} />
+					</button>
+					<h1 className="justify-self-center text-[15px] font-semibold tracking-tight text-gray-900 dark:text-white">
+						{tabCountLabel}
+					</h1>
+					<button
+						type="button"
+						onClick={onDone}
+						aria-label="Done viewing tabs"
+						className="justify-self-end text-ios-blue text-[16px] font-semibold active:opacity-50 transition-opacity"
+					>
+						Done
+					</button>
+				</div>
 			</div>
 		</div>
 	);

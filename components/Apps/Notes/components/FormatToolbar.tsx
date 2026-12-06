@@ -42,8 +42,8 @@ export default function FormatToolbar({
 	const inactiveChipClass = 'bg-black/5 dark:bg-white/10 text-black dark:text-white';
 
 	return (
-		<div className="z-30 absolute bottom-[max(env(safe-area-inset-bottom),1.5rem)] left-4 right-4">
-			<div className="bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 px-4 py-3 rounded-2xl shadow-[0_12px_30px_-5px_rgba(0,0,0,0.15)] transition-all">
+		<div className="z-30 absolute bottom-[calc(max(env(safe-area-inset-bottom),30px)+54px)] @xl:bottom-6 left-4 right-4 @xl:max-w-md @xl:mx-auto">
+			<div className="bg-white/95 dark:bg-[#1c1c1e]/95 dark:@xl:bg-[#262629]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 px-4 py-3 rounded-2xl shadow-[0_12px_30px_-5px_rgba(0,0,0,0.15)] transition-all">
 				<div className="flex items-center justify-between mb-2.5">
 					<span className="text-xs font-bold text-gray-500 dark:text-gray-300 uppercase tracking-wider">
 						Format

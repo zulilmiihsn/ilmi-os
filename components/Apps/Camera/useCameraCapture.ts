@@ -12,6 +12,7 @@ import {
 	subscribePhotosChanged,
 } from '../../../utils/photoStorage';
 import { TIMING } from '../../../constants';
+import { useNotificationsStore } from '../../../stores/notifications';
 import type { CameraMode, FilterType, ZoomLevel } from './types';
 import { applyCanvasFilter } from './cameraFilters';
 
@@ -59,11 +60,33 @@ export function useCameraCapture({
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 	const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const unmountedRef = useRef(false);
 
 	const [countdown, setCountdown] = useState<number | null>(null);
 	const [isFlashing, setIsFlashing] = useState(false);
 	const [lastPhoto, setLastPhoto] = useState<string | null>(null);
 	const [isRecording, setIsRecording] = useState(false);
+
+	useEffect(() => {
+		unmountedRef.current = false;
+		return () => {
+			unmountedRef.current = true;
+			if (flashTimerRef.current !== null) {
+				clearTimeout(flashTimerRef.current);
+				flashTimerRef.current = null;
+			}
+			const recorder = mediaRecorderRef.current;
+			if (recorder && (recorder.state === 'recording' || recorder.state === 'paused')) {
+				try {
+					recorder.stop();
+				} catch {
+					// Recorder already inactive during teardown.
+				}
+			}
+			mediaRecorderRef.current = null;
+		};
+	}, []);
 
 	// Keep the bottom-left gallery thumbnail in sync with stored photos.
 	useEffect(() => {
@@ -86,7 +109,15 @@ export function useCameraCapture({
 	const capturePhoto = useCallback(() => {
 		if (flashEnabled) {
 			setIsFlashing(true);
-			setTimeout(() => setIsFlashing(false), TIMING.FLASH_DURATION);
+			if (flashTimerRef.current !== null) {
+				clearTimeout(flashTimerRef.current);
+			}
+			flashTimerRef.current = setTimeout(() => {
+				flashTimerRef.current = null;
+				if (!unmountedRef.current) {
+					setIsFlashing(false);
+				}
+			}, TIMING.FLASH_DURATION);
 		}
 
 		if (videoRef.current && canvasRef.current) {
@@ -135,6 +166,15 @@ export function useCameraCapture({
 				const photoData = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
 				if (savePhotoToStorage(photoData, setError)) {
 					setLastPhoto(photoData);
+					useNotificationsStore.getState().addNotification({
+						appId: 'photos',
+						appName: 'Photos',
+						appIcon: '/media/Gallery.webp',
+						title: 'Photo Saved',
+						message: 'Captured photo has been saved to your library.',
+						time: 'now',
+						unread: true,
+					});
 				}
 			}
 		}
@@ -206,6 +246,7 @@ export function useCameraCapture({
 			if (mediaRecorderRef.current === mediaRecorder) {
 				mediaRecorderRef.current = null;
 			}
+			if (unmountedRef.current) return;
 			setIsRecording(false);
 			if (chunks.length === 0) return;
 			const blob = new Blob(chunks, { type: mediaRecorder.mimeType || 'video/webm' });
@@ -214,13 +255,14 @@ export function useCameraCapture({
 			link.href = url;
 			link.download = `video-${Date.now()}.webm`;
 			link.click();
-			URL.revokeObjectURL(url);
+			window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 		};
 
 		mediaRecorder.onerror = () => {
 			if (mediaRecorderRef.current === mediaRecorder) {
 				mediaRecorderRef.current = null;
 			}
+			if (unmountedRef.current) return;
 			setIsRecording(false);
 			setError('Recording failed unexpectedly.');
 		};

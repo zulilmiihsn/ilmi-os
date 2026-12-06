@@ -61,20 +61,31 @@ export function recordVisit(
 	return [{ url, at }, ...history].slice(0, MAX_HISTORY);
 }
 
-function loadList(key: string): string[] {
-	if (typeof window === 'undefined') return [];
+export interface LoadStorageResult<T> {
+	data: T;
+	corrupted: boolean;
+}
+
+function loadListResult(key: string): LoadStorageResult<string[]> {
+	if (typeof window === 'undefined') return { data: [], corrupted: false };
+	let raw: string | null;
 	try {
-		const raw = window.localStorage.getItem(key);
-		if (!raw) return [];
+		raw = window.localStorage.getItem(key);
+	} catch (error) {
+		console.warn(`[Safari] failed to access storage for list: ${key}`, error);
+		return { data: [], corrupted: false };
+	}
+	if (raw === null) return { data: [], corrupted: false };
+	try {
 		const parsed: unknown = JSON.parse(raw);
 		if (!Array.isArray(parsed) || !parsed.every(x => typeof x === 'string')) {
 			console.warn(`[Safari] stored list failed validation: ${key}`);
-			return [];
+			return { data: [], corrupted: true };
 		}
-		return parsed;
+		return { data: parsed, corrupted: false };
 	} catch (error) {
 		console.warn(`[Safari] failed to load list: ${key}`, error);
-		return [];
+		return { data: [], corrupted: true };
 	}
 }
 
@@ -89,8 +100,12 @@ function saveList(key: string, urls: string[]): boolean {
 	}
 }
 
+export function loadBookmarksResult(): LoadStorageResult<string[]> {
+	return loadListResult(BOOKMARKS_KEY);
+}
+
 export function loadBookmarks(): string[] {
-	return loadList(BOOKMARKS_KEY);
+	return loadBookmarksResult().data;
 }
 
 export function saveBookmarks(urls: string[]): boolean {
@@ -101,11 +116,17 @@ export function toggleBookmark(urls: string[], url: string): string[] {
 	return urls.includes(url) ? urls.filter(u => u !== url) : [...urls, url];
 }
 
-export function loadHistory(): HistoryEntry[] {
-	if (typeof window === 'undefined') return [];
+export function loadHistoryResult(): LoadStorageResult<HistoryEntry[]> {
+	if (typeof window === 'undefined') return { data: [], corrupted: false };
+	let raw: string | null;
 	try {
-		const raw = window.localStorage.getItem(HISTORY_KEY);
-		if (!raw) return [];
+		raw = window.localStorage.getItem(HISTORY_KEY);
+	} catch (error) {
+		console.warn('[Safari] failed to access storage for history', error);
+		return { data: [], corrupted: false };
+	}
+	if (raw === null) return { data: [], corrupted: false };
+	try {
 		const parsed: unknown = JSON.parse(raw);
 		if (
 			!Array.isArray(parsed) ||
@@ -118,13 +139,17 @@ export function loadHistory(): HistoryEntry[] {
 			)
 		) {
 			console.warn('[Safari] stored history failed validation, showing empty');
-			return [];
+			return { data: [], corrupted: true };
 		}
-		return parsed as HistoryEntry[];
+		return { data: parsed as HistoryEntry[], corrupted: false };
 	} catch (error) {
 		console.warn('[Safari] failed to load history, showing empty', error);
-		return [];
+		return { data: [], corrupted: true };
 	}
+}
+
+export function loadHistory(): HistoryEntry[] {
+	return loadHistoryResult().data;
 }
 
 export function saveHistory(entries: HistoryEntry[]): boolean {

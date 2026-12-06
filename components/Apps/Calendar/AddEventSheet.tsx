@@ -1,12 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 
 interface AddEventSheetProps {
 	sheetRef: React.RefObject<HTMLDivElement>;
 	selectedDate: Date;
 	newTitle: string;
 	setNewTitle: (title: string) => void;
+	saveError?: string | null;
 	onClose: () => void;
 	onAdd: () => void;
 }
@@ -16,9 +17,21 @@ export function AddEventSheet({
 	selectedDate,
 	newTitle,
 	setNewTitle,
+	saveError,
 	onClose,
 	onAdd,
 }: AddEventSheetProps) {
+	useEffect(() => {
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				event.stopPropagation();
+				onClose();
+			}
+		};
+		document.addEventListener('keydown', handleKeyDown);
+		return () => document.removeEventListener('keydown', handleKeyDown);
+	}, [onClose]);
+
 	return (
 		<div
 			className="absolute inset-0 z-50 flex items-center justify-center bg-black/30"
@@ -45,7 +58,15 @@ export function AddEventSheet({
 						})}
 					</p>
 				</div>
-				<div className="p-4">
+				<div className="p-4 space-y-2.5">
+					{saveError && (
+						<div
+							role="alert"
+							className="px-2.5 py-2 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
+						>
+							{saveError}
+						</div>
+					)}
 					<input
 						type="text"
 						value={newTitle}

@@ -46,10 +46,10 @@ export default function ActionMenu({
 				onKeyDown={e => {
 					if (e.key === 'Escape') onClose();
 				}}
-				className="absolute top-14 right-4 z-50"
+				className="absolute top-14 right-4 z-50 max-w-[calc(100%-2rem)]"
 			>
 				<div
-					className={`${theme.actionMenuBg} backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden min-w-[240px] border ${darkMode ? 'border-white/10' : 'border-black/10'}`}
+					className={`${theme.actionMenuBg} backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden w-[240px] max-w-full border ${darkMode ? 'border-white/10' : 'border-black/10'}`}
 					style={{ willChange: 'backdrop-filter' }}
 				>
 					<button

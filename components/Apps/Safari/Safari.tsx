@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settings';
 import { triggerHaptic } from '../../../utils/haptic';
@@ -10,8 +10,8 @@ import {
 	displayHost,
 	extractSearchQuery,
 	isLikelyFrameBlocked,
-	loadBookmarks,
-	loadHistory,
+	loadBookmarksResult,
+	loadHistoryResult,
 	navigateTab,
 	newTab,
 	normalizeUrl,
@@ -39,10 +39,17 @@ export default function Safari() {
 	const [bookmarks, setBookmarks] = useState<string[]>([]);
 	const [history, setHistory] = useState<HistoryEntry[]>([]);
 	const [persistError, setPersistError] = useState(false);
+	const bookmarksCorruptedRef = useRef(false);
+	const historyCorruptedRef = useRef(false);
 
 	useEffect(() => {
-		setBookmarks(loadBookmarks());
-		setHistory(loadHistory());
+		const bookmarksRes = loadBookmarksResult();
+		const historyRes = loadHistoryResult();
+		bookmarksCorruptedRef.current = bookmarksRes.corrupted;
+		historyCorruptedRef.current = historyRes.corrupted;
+		setBookmarks(bookmarksRes.data);
+		setHistory(historyRes.data);
+		if (bookmarksRes.corrupted || historyRes.corrupted) setPersistError(true);
 	}, []);
 
 	const active = tabs.find(t => t.id === (activeId ?? tabs[0]?.id)) ?? tabs[0] ?? null;
@@ -59,7 +66,7 @@ export default function Safari() {
 		updateTab(active.id, navigateTab(active, target));
 		const nextHistory = recordVisit(history, target);
 		setHistory(nextHistory);
-		if (!saveHistory(nextHistory)) setPersistError(true);
+		if (historyCorruptedRef.current || !saveHistory(nextHistory)) setPersistError(true);
 		setLoading(true);
 		setEditing(false);
 	};
@@ -97,11 +104,15 @@ export default function Safari() {
 		triggerHaptic('light');
 		const next = toggleBookmark(bookmarks, url);
 		setBookmarks(next);
-		if (!saveBookmarks(next)) setPersistError(true);
+		if (bookmarksCorruptedRef.current || !saveBookmarks(next)) setPersistError(true);
 	};
 
 	const openTab = (id: string) => {
 		triggerHaptic('light');
+		const target = tabs.find(t => t.id === id);
+		if (!target || currentUrl(target) === null) {
+			setLoading(false);
+		}
 		setActiveId(id);
 		setOverview(false);
 		setEditing(false);
@@ -109,14 +120,16 @@ export default function Safari() {
 
 	const closeTab = (id: string) => {
 		triggerHaptic('medium');
-		setTabs(prev => {
-			const rest = prev.filter(t => t.id !== id);
-			const kept = rest.length > 0 ? rest : [newTab()];
-			if (activeId === id || !rest.some(t => t.id === activeId)) {
-				setActiveId(kept[0]?.id ?? null);
+		const rest = tabs.filter(t => t.id !== id);
+		const kept = rest.length > 0 ? rest : [newTab()];
+		setTabs(kept);
+		if (activeId === id || !rest.some(t => t.id === activeId)) {
+			const nextActive = kept[0] ?? null;
+			setActiveId(nextActive?.id ?? null);
+			if (!nextActive || currentUrl(nextActive) === null) {
+				setLoading(false);
 			}
-			return kept;
-		});
+		}
 	};
 
 	const addTab = () => {
@@ -124,6 +137,7 @@ export default function Safari() {
 		const tab = newTab();
 		setTabs(prev => [...prev, tab]);
 		setActiveId(tab.id);
+		setLoading(false);
 		setOverview(false);
 		setEditing(false);
 	};
@@ -131,7 +145,7 @@ export default function Safari() {
 	const clearHistory = () => {
 		triggerHaptic('medium');
 		setHistory([]);
-		if (!saveHistory([])) setPersistError(true);
+		if (historyCorruptedRef.current || !saveHistory([])) setPersistError(true);
 	};
 
 	const handleSearchLoaded = useCallback(() => setLoading(false), []);

@@ -1,12 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import {
 	DEMO_TRACKS,
+	LIKED_KEY,
 	buildQueue,
 	createCatalogCache,
 	formatPlayerTime,
 	isValidLiked,
+	loadLikedResult,
 	nextIndex,
 	parseItunesResults,
+	partitionLocalBlobUrls,
 	prevIndex,
 	toggleLiked,
 } from './library';
@@ -104,5 +107,61 @@ describe('music queue', () => {
 		expect(cache.get('beta', 2300)).toBeNull();
 		expect(cache.get('alpha', 2300)).toEqual(trackA);
 		expect(cache.get('gamma', 2300)).toEqual(trackC);
+	});
+
+	it('partitions local blob URLs so active background tracks stay alive', () => {
+		const result = partitionLocalBlobUrls(
+			['blob:active', 'blob:old-1', 'blob:old-2'],
+			['blob:active', undefined]
+		);
+		expect(result.retained).toEqual(['blob:active']);
+		expect(result.toRevoke).toEqual(['blob:old-1', 'blob:old-2']);
+	});
+});
+
+describe('music liked storage status', () => {
+	const holder = globalThis as unknown as {
+		window?: unknown;
+		localStorage?: Storage;
+	};
+	const origWindow = holder.window;
+	const origStorage = holder.localStorage;
+
+	afterEach(() => {
+		if (origWindow === undefined) delete holder.window;
+		else holder.window = origWindow;
+		if (origStorage === undefined) delete holder.localStorage;
+		else holder.localStorage = origStorage;
+	});
+
+	it('distinguishes absent, ok, and invalid liked payloads without overwriting', () => {
+		const map = new Map<string, string>();
+		holder.localStorage = {
+			getItem: (k: string) => map.get(k) ?? null,
+			setItem: (k: string, v: string) => {
+				map.set(k, v);
+			},
+			removeItem: (k: string) => {
+				map.delete(k);
+			},
+			clear: () => map.clear(),
+			key: (i: number) => Array.from(map.keys())[i] ?? null,
+			get length() {
+				return map.size;
+			},
+		} as Storage;
+		holder.window = holder;
+
+		expect(loadLikedResult()).toEqual({ liked: [], status: 'absent' });
+
+		map.set(LIKED_KEY, '{corrupt');
+		expect(loadLikedResult()).toEqual({ liked: [], status: 'invalid' });
+		expect(map.get(LIKED_KEY)).toBe('{corrupt');
+
+		map.set(LIKED_KEY, JSON.stringify({ not: 'an-array' }));
+		expect(loadLikedResult()).toEqual({ liked: [], status: 'invalid' });
+
+		map.set(LIKED_KEY, JSON.stringify(['glasswing']));
+		expect(loadLikedResult()).toEqual({ liked: ['glasswing'], status: 'ok' });
 	});
 });

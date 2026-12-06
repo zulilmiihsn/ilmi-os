@@ -65,7 +65,15 @@ export function computeStorageBreakdown(): StorageBreakdown {
 		notesBytes = utf16Bytes(rawNotes);
 		if (rawNotes) {
 			const parsed: unknown = JSON.parse(rawNotes);
-			if (Array.isArray(parsed)) notesCount = parsed.length;
+			if (Array.isArray(parsed)) {
+				notesCount = parsed.length;
+			} else if (
+				typeof parsed === 'object' &&
+				parsed !== null &&
+				Array.isArray((parsed as { data?: unknown }).data)
+			) {
+				notesCount = (parsed as { data: unknown[] }).data.length;
+			}
 		}
 	} catch {
 		notesCount = 0;

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { decodeEmails, loadEmails, saveEmails, SEED_EMAILS } from './utils';
+import { decodeEmails, loadEmails, loadEmailsResult, saveEmails, SEED_EMAILS } from './utils';
 
 function installMemoryStorage() {
 	const storage = new Map<string, string>();
@@ -56,15 +56,26 @@ describe('mail storage (Tahap 2)', () => {
 	});
 
 	it('falls back to seeds without a browser or stored key', () => {
+		expect(loadEmailsResult()).toEqual({ emails: SEED_EMAILS, status: 'absent' });
 		expect(loadEmails()).toEqual(SEED_EMAILS);
 		const holder = globalThis as unknown as Record<string, unknown>;
 		const prevWindow = holder.window;
 		delete holder.window;
 		try {
+			expect(loadEmailsResult()).toEqual({ emails: SEED_EMAILS, status: 'unavailable' });
 			expect(loadEmails()).toEqual(SEED_EMAILS);
 			expect(saveEmails(SEED_EMAILS)).toBe(false);
 		} finally {
 			holder.window = prevWindow;
 		}
+	});
+
+	it('reports invalid status for corrupt payloads without modifying storage', () => {
+		globalThis.localStorage.setItem('ilmi_mail_data_v1', '{broken');
+		expect(loadEmailsResult()).toEqual({ emails: SEED_EMAILS, status: 'invalid' });
+		expect(globalThis.localStorage.getItem('ilmi_mail_data_v1')).toBe('{broken');
+
+		globalThis.localStorage.setItem('ilmi_mail_data_v1', JSON.stringify([]));
+		expect(loadEmailsResult()).toEqual({ emails: [], status: 'ok' });
 	});
 });

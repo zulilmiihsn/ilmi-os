@@ -45,7 +45,7 @@ function PhotoTile({
 		<button
 			type="button"
 			aria-label={`Open photo from ${formatPhotoDate(photo.date)}`}
-			className="aspect-square relative cursor-pointer overflow-hidden group rounded-sm md:rounded-lg bg-gray-200/70 dark:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue active:scale-[0.98] transition-transform"
+			className="aspect-square relative cursor-pointer overflow-hidden group rounded-none md:rounded-lg bg-gray-200/70 dark:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue active:scale-[0.98] transition-transform"
 			onClick={() => onSelectPhoto(photo)}
 		>
 			<Image
@@ -95,34 +95,38 @@ export default function PhotoGrid({
 
 	if (photos.length === 0) {
 		return (
-			<div className="flex flex-col items-center justify-center min-h-[280px] h-[60%] px-6 text-center">
-				<div className="w-16 h-16 rounded-2xl bg-black/5 dark:bg-white/10 flex items-center justify-center mb-4">
-					<ImageIcon aria-hidden="true" className="w-8 h-8 text-gray-400 dark:text-gray-500" />
-				</div>
-				<h2 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{emptyTitle}</h2>
-				<p className="text-xs text-gray-500 dark:text-gray-400 max-w-[260px] leading-relaxed">
+			<div className="flex flex-col items-center justify-center min-h-[300px] h-[65%] px-8 text-center">
+				<ImageIcon
+					aria-hidden="true"
+					strokeWidth={1.35}
+					className="w-12 h-12 text-[#8e8e93] dark:text-[#636366] mb-3.5"
+				/>
+				<h2 className="text-[20px] font-semibold tracking-tight text-gray-900 dark:text-white mb-1.5">
+					{emptyTitle}
+				</h2>
+				<p className="text-[13px] text-[#8e8e93] dark:text-[#98989d] max-w-[270px] leading-snug">
 					{emptyDescription}
 				</p>
 				{showEmptyActions && (onOpenCamera || onTriggerImport) && (
 					<div className="flex flex-wrap items-center justify-center gap-2.5 mt-5">
-						{onOpenCamera && (
-							<button
-								type="button"
-								onClick={onOpenCamera}
-								className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-ios-blue text-white text-xs font-medium shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
-							>
-								<Camera aria-hidden="true" className="w-3.5 h-3.5" />
-								<span>Open Camera</span>
-							</button>
-						)}
 						{onTriggerImport && (
 							<button
 								type="button"
 								onClick={onTriggerImport}
-								className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-black/5 dark:bg-white/10 text-gray-800 dark:text-gray-100 text-xs font-medium hover:bg-black/10 dark:hover:bg-white/15 active:scale-[0.98] transition-all"
+								className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-ios-blue/12 dark:bg-ios-blue/20 text-ios-blue dark:text-[#409cff] text-[13px] font-semibold hover:bg-ios-blue/18 active:scale-[0.97] transition-all"
 							>
 								<Upload aria-hidden="true" className="w-3.5 h-3.5" />
 								<span>Import Photos</span>
+							</button>
+						)}
+						{onOpenCamera && (
+							<button
+								type="button"
+								onClick={onOpenCamera}
+								className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-black/5 dark:bg-white/10 text-gray-800 dark:text-gray-200 text-[13px] font-medium hover:bg-black/10 dark:hover:bg-white/15 active:scale-[0.97] transition-all"
+							>
+								<Camera aria-hidden="true" className="w-3.5 h-3.5" />
+								<span>Open Camera</span>
 							</button>
 						)}
 					</div>
@@ -133,16 +137,18 @@ export default function PhotoGrid({
 
 	if (groupedPhotos) {
 		return (
-			<div className="space-y-5 p-2 md:p-4">
+			<div className="space-y-5 py-2 md:p-4">
 				{groupedPhotos.map(([label, items]) => (
 					<section key={label}>
-						<div className="flex items-baseline justify-between px-1 mb-2">
-							<h2 className="text-sm font-semibold text-gray-900 dark:text-white">{label}</h2>
-							<span className="text-[11px] text-gray-500 dark:text-gray-400">
+						<div className="flex items-baseline justify-between px-4 md:px-1 mb-2">
+							<h2 className="text-[15px] md:text-sm font-bold md:font-semibold tracking-tight text-gray-900 dark:text-white">
+								{label}
+							</h2>
+							<span className="text-[12px] md:text-[11px] text-gray-500 dark:text-gray-400">
 								{items.length} {items.length === 1 ? 'Photo' : 'Photos'}
 							</span>
 						</div>
-						<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1 md:gap-3">
+						<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-[2px] md:gap-3">
 							{items.map(photo => (
 								<PhotoTile key={photo.id} photo={photo} onSelectPhoto={onSelectPhoto} />
 							))}
@@ -154,7 +160,7 @@ export default function PhotoGrid({
 	}
 
 	return (
-		<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1 md:gap-3 p-1 md:p-4">
+		<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-[2px] md:gap-3 md:p-4">
 			{photos.map(photo => (
 				<PhotoTile key={photo.id} photo={photo} onSelectPhoto={onSelectPhoto} />
 			))}

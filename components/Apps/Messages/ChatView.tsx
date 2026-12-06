@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type RefObject } from 'react';
-import { ArrowUp, ChevronLeft, Mic, Phone, Plus } from 'lucide-react';
+import { ArrowUp, ChevronLeft, Mic, Phone, Plus, Video } from 'lucide-react';
 import { avatarGradient, formatDayLabel, initials, type Conversation } from './conversations';
 
 interface ChatViewProps {
@@ -36,44 +36,50 @@ export function ChatView({
 	return (
 		<>
 			{/* Chat header */}
-			<div className="pt-3 px-2 pb-2 shrink-0 border-b border-black/5 dark:border-white/10">
-				<div className="flex items-center justify-between">
+			<div className="pt-2.5 px-2 pb-2 shrink-0 border-b border-black/5 dark:border-white/10 bg-white/85 dark:bg-black/85 backdrop-blur-xl @xl:bg-transparent dark:@xl:bg-transparent @xl:backdrop-blur-none @xl:min-h-[46px] @xl:py-2 @xl:px-3.5 @xl:border-black/8 dark:@xl:border-white/10">
+				<div className="flex items-center justify-between gap-2">
 					<button
+						type="button"
 						onClick={onBack}
 						aria-label="Back to messages"
-						className="relative p-2 active:opacity-50 transition-opacity after:absolute after:-inset-2 after:content-['']"
+						className="@xl:hidden relative p-2 active:opacity-50 transition-all after:absolute after:-inset-2 after:content-['']"
 					>
-						<ChevronLeft aria-hidden="true" size={22} className="text-ios-blue" />
+						<ChevronLeft aria-hidden="true" className="w-[22px] h-[22px] text-ios-blue" />
 					</button>
 					{mode === 'chat' && active ? (
-						<span className="flex items-center gap-2 min-w-0">
+						<span className="flex flex-col items-center gap-0.5 min-w-0 @xl:flex-row @xl:gap-2">
+							<span className="hidden @xl:inline text-[13px] text-[#8e8e93] shrink-0">To:</span>
 							<span
 								aria-hidden="true"
-								className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(active.name)} text-white text-xs font-semibold flex items-center justify-center shrink-0 shadow-xs`}
+								className={`w-9 h-9 @xl:w-6 @xl:h-6 rounded-full bg-gradient-to-br ${avatarGradient(active.name)} text-white text-[13px] @xl:text-[10px] font-semibold flex items-center justify-center shrink-0 shadow-xs`}
 							>
 								{initials(active.name)}
 							</span>
-							<span className="text-base font-semibold truncate">{active.name}</span>
+							<span className="text-[12px] leading-tight @xl:text-[13px] font-medium @xl:font-semibold truncate max-w-[180px] @xl:max-w-none">
+								{active.name}
+							</span>
 						</span>
 					) : (
-						<span className="text-base font-semibold">New Message</span>
+						<span className="text-base @xl:text-[13px] font-semibold">New Message</span>
 					)}
 					{mode === 'chat' && active ? (
 						<button
+							type="button"
 							onClick={onCallContact}
 							aria-label={`Call ${active.name}`}
-							className="relative p-2 text-ios-blue active:opacity-50 transition-opacity after:absolute after:-inset-2 after:content-['']"
+							className="relative p-2 text-ios-blue active:opacity-50 transition-all after:absolute after:-inset-2 after:content-[''] @xl:after:hidden @xl:p-1.5 @xl:rounded-md @xl:hover:bg-black/6 dark:@xl:hover:bg-white/10"
 						>
-							<Phone aria-hidden="true" size={20} />
+							<Video aria-hidden="true" className="w-[22px] h-[22px] @xl:hidden" />
+							<Phone aria-hidden="true" className="hidden @xl:block w-4 h-4" />
 						</button>
 					) : (
-						<span className="w-10" aria-hidden="true" />
+						<span className="w-10 @xl:hidden" aria-hidden="true" />
 					)}
 				</div>
 				{mode === 'new' && (
-					<div className="px-2 pt-2">
+					<div className="px-2 pt-2 @xl:px-1">
 						<div className="flex items-center gap-2">
-							<span className="text-sm text-gray-500 dark:text-gray-400">To:</span>
+							<span className="text-sm @xl:text-[13px] text-gray-500 dark:text-gray-400">To:</span>
 							<input
 								type="text"
 								value={draftTo}
@@ -81,7 +87,7 @@ export function ChatView({
 								placeholder="Name or number"
 								aria-label="Recipient"
 								autoFocus
-								className="flex-1 bg-transparent border-none outline-none text-base placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
+								className="flex-1 bg-transparent border-none outline-none text-base @xl:text-[13px] placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
 							/>
 						</div>
 						{recipientError && (
@@ -94,7 +100,7 @@ export function ChatView({
 			</div>
 
 			{/* Thread */}
-			<div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3">
+			<div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 @xl:px-5 @xl:py-4">
 				{mode === 'chat' &&
 					active &&
 					(() => {
@@ -116,11 +122,11 @@ export function ChatView({
 
 							const bubbleCorners = m.fromMe
 								? isLastInGroup
-									? 'rounded-[20px] rounded-br-md'
-									: 'rounded-[20px]'
+									? 'rounded-[20px] rounded-br-md @xl:rounded-[16px] @xl:rounded-br-[5px]'
+									: 'rounded-[20px] @xl:rounded-[16px]'
 								: isLastInGroup
-									? 'rounded-[20px] rounded-bl-md'
-									: 'rounded-[20px]';
+									? 'rounded-[20px] rounded-bl-md @xl:rounded-[16px] @xl:rounded-bl-[5px]'
+									: 'rounded-[20px] @xl:rounded-[16px]';
 
 							return (
 								<div key={m.id}>
@@ -133,7 +139,7 @@ export function ChatView({
 										className={`flex ${m.fromMe ? 'justify-end' : 'justify-start'} ${groupBreak ? 'mt-3' : 'mt-1'}`}
 									>
 										<div
-											className={`max-w-[72%] px-3.5 py-2 text-[17px] leading-[22px] whitespace-pre-wrap break-words ${bubbleCorners} ${
+											className={`max-w-[72%] px-3.5 py-2 text-[17px] leading-[22px] @xl:px-3 @xl:py-1.5 @xl:text-[13.5px] @xl:leading-[19px] whitespace-pre-wrap break-words ${bubbleCorners} ${
 												m.fromMe
 													? 'bg-ios-blue text-white'
 													: 'bg-[#e9e9eb] dark:bg-[#2c2c2e] text-black dark:text-white'
@@ -173,7 +179,7 @@ export function ChatView({
 			)}
 
 			{/* Input bar */}
-			<div className="shrink-0 px-3 pb-[max(env(safe-area-inset-bottom),1.75rem)] pt-2 flex items-center gap-2">
+			<div className="shrink-0 px-3 pb-[max(env(safe-area-inset-bottom),1.75rem)] pt-2 @xl:px-4 @xl:py-3 @xl:pb-3 flex items-center gap-2">
 				<button
 					type="button"
 					onClick={() =>
@@ -184,11 +190,11 @@ export function ChatView({
 						)
 					}
 					aria-label="Add attachment"
-					className="w-9 h-9 rounded-full bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-300 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+					className="w-9 h-9 @xl:w-7 @xl:h-7 rounded-full bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-300 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
 				>
-					<Plus aria-hidden="true" size={18} />
+					<Plus aria-hidden="true" className="w-[18px] h-[18px] @xl:w-4 @xl:h-4" />
 				</button>
-				<div className="flex-1 flex items-center rounded-full border bg-transparent pl-4 pr-1.5 py-1 border-black/15 dark:border-white/20 min-w-0">
+				<div className="flex-1 flex items-center rounded-full border bg-transparent pl-4 pr-1.5 py-1 @xl:pl-3.5 @xl:pr-1 @xl:py-0.5 border-black/15 dark:border-white/20 min-w-0">
 					<input
 						type="text"
 						value={draft}
@@ -198,16 +204,17 @@ export function ChatView({
 						}}
 						placeholder="iMessage"
 						aria-label="Message text"
-						className="flex-1 bg-transparent py-1.5 text-[17px] outline-none placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
+						className="flex-1 bg-transparent py-1.5 @xl:py-1 text-[17px] @xl:text-[13.5px] outline-none placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
 					/>
-					<span className="w-8 h-8 shrink-0 flex items-center justify-center ml-1">
+					<span className="w-8 h-8 @xl:w-7 @xl:h-7 shrink-0 flex items-center justify-center ml-1">
 						{draft.trim() ? (
 							<button
+								type="button"
 								onClick={onSend}
 								aria-label="Send message"
-								className="w-8 h-8 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+								className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform"
 							>
-								<ArrowUp aria-hidden="true" size={18} strokeWidth={2.5} />
+								<ArrowUp aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" strokeWidth={2.5} />
 							</button>
 						) : (
 							<button
@@ -220,9 +227,9 @@ export function ChatView({
 									)
 								}
 								aria-label="Voice message"
-								className="w-8 h-8 rounded-full text-gray-500 dark:text-gray-400 flex items-center justify-center active:scale-95 transition-transform"
+								className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full text-gray-500 dark:text-gray-400 flex items-center justify-center active:scale-95 transition-transform"
 							>
-								<Mic aria-hidden="true" size={18} />
+								<Mic aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" />
 							</button>
 						)}
 					</span>

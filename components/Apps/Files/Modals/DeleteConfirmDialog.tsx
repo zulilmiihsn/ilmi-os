@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
 
@@ -20,6 +20,19 @@ export default function DeleteConfirmDialog({
 	const rootRef = useRef<HTMLDivElement>(null);
 	useRestoreFocus(isOpen, rootRef);
 	useFocusTrap(isOpen, rootRef);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const handleKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.stopPropagation();
+				onClose();
+			}
+		};
+		document.addEventListener('keydown', handleKeyDown);
+		return () => document.removeEventListener('keydown', handleKeyDown);
+	}, [isOpen, onClose]);
+
 	if (!isOpen) return null;
 
 	const theme = {
@@ -31,9 +44,6 @@ export default function DeleteConfirmDialog({
 	return (
 		<div
 			ref={rootRef}
-			onKeyDown={e => {
-				if (e.key === 'Escape') onClose();
-			}}
 			className="absolute inset-0 backdrop-blur-sm bg-black/30 flex items-center justify-center z-50"
 		>
 			<div
@@ -51,6 +61,7 @@ export default function DeleteConfirmDialog({
 				>
 					<button
 						type="button"
+						autoFocus
 						onClick={onClose}
 						className="flex-1 py-3 text-ios-blue font-medium active:bg-ios-gray6/10 transition-colors"
 					>

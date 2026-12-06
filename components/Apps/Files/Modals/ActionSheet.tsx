@@ -44,7 +44,7 @@ export default function ActionSheet({
 				role="dialog"
 				aria-modal="true"
 				aria-label={`Actions for ${itemName}`}
-				className={`${darkMode ? 'bg-ios-dark-gray6/95 border-ios-dark-separator' : 'bg-white/95 border-ios-separator/50'} backdrop-blur-md rounded-t-2xl w-full max-w-md pb-safe shadow-2xl transition-colors`}
+				className={`${darkMode ? 'bg-ios-dark-gray6/95 border-ios-dark-separator' : 'bg-white/95 border-ios-separator/50'} backdrop-blur-md rounded-t-2xl w-full max-w-[min(28rem,100%)] max-h-[85%] overflow-y-auto pb-safe shadow-2xl transition-colors`}
 				onClick={e => e.stopPropagation()}
 			>
 				<div

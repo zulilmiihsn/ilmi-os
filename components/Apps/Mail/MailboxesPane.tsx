@@ -1,14 +1,17 @@
 'use client';
 
+import type React from 'react';
 import { ChevronRight, SquarePen } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
 import { Email, Mailbox, ACCOUNT_FOLDERS, MailboxItem } from './index';
+import { DEFAULT_MAILBOXES_WIDTH } from './mailLayout';
 
 interface MailboxesPaneProps {
 	darkMode: boolean;
 	isActiveView: boolean;
 	animationClass: string;
 	isEditing: boolean;
+	width?: number;
 	onToggleEditMode: () => void;
 	mailboxesWithCounts: Mailbox[];
 	hiddenMailboxes: string[];
@@ -26,6 +29,7 @@ export default function MailboxesPane({
 	isActiveView,
 	animationClass,
 	isEditing,
+	width = DEFAULT_MAILBOXES_WIDTH,
 	onToggleEditMode,
 	mailboxesWithCounts,
 	hiddenMailboxes,
@@ -39,17 +43,22 @@ export default function MailboxesPane({
 }: MailboxesPaneProps) {
 	return (
 		<div
+			data-mail-pane="mailboxes"
+			style={{ '--mailboxes-width': `${width}px` } as React.CSSProperties}
 			className={`
-					flex flex-col
-					w-full @2xl:w-[260px] @2xl:shrink-0 @2xl:border-r ${darkMode ? '@2xl:border-white/10' : '@2xl:border-gray-200'}
+					flex flex-col min-w-0
+					w-full @2xl:w-[var(--mailboxes-width)] @2xl:shrink-0 ${
+						darkMode ? 'bg-black @2xl:bg-[#161618]' : 'bg-[#f2f2f7] @2xl:bg-[#f5f5f7]'
+					}
 					${isActiveView ? `flex ${animationClass}` : 'hidden @2xl:flex'}
 				`}
 		>
-			{/* Mailboxes Navigation Bar */}
+			{/* iOS Mailboxes Navigation Bar (mobile only — macOS Mail has no Edit button) */}
 			<div
-				className={`pt-3 px-4 pb-2 flex items-center justify-end shrink-0 ${darkMode ? 'bg-black' : 'bg-[#f2f2f7]'}`}
+				className={`@2xl:hidden pt-3 px-4 pb-2 flex items-center justify-end shrink-0 ${darkMode ? 'bg-black' : 'bg-[#f2f2f7]'}`}
 			>
 				<button
+					type="button"
 					onClick={onToggleEditMode}
 					className="relative text-ios-blue text-base font-normal active:opacity-50 transition-opacity after:absolute after:-inset-y-2.5 after:content-['']"
 				>
@@ -57,16 +66,25 @@ export default function MailboxesPane({
 				</button>
 			</div>
 
-			{/* Mailboxes Large Title */}
-			<div className={`px-4 pb-3 ${darkMode ? 'bg-black' : 'bg-[#f2f2f7]'}`}>
+			{/* iOS Large Title (mobile only) */}
+			<div className={`@2xl:hidden px-4 pb-3 ${darkMode ? 'bg-black' : 'bg-[#f2f2f7]'}`}>
 				<h1 className="text-ios-large-title">Mailboxes</h1>
 			</div>
 
+			{/* macOS Compact Sidebar Header (desktop only) */}
+			<div className="hidden @2xl:flex items-center justify-between px-3.5 pt-3 pb-1 shrink-0">
+				<span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+					Favorites
+				</span>
+			</div>
+
 			{/* Mailboxes Grouped Content */}
-			<div className="flex-1 overflow-y-auto pb-4 space-y-4">
-				{/* Smart Mailboxes Card */}
+			<div className="flex-1 overflow-y-auto pb-4 space-y-4 @2xl:space-y-3">
+				{/* Smart Mailboxes Card (iOS grouped card on mobile; flat macOS sidebar list on desktop) */}
 				<div
-					className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'}`}
+					className={`mx-4 rounded-xl overflow-hidden shadow-xs border @2xl:mx-2 @2xl:rounded-none @2xl:shadow-none @2xl:border-0 @2xl:bg-transparent @2xl:space-y-0.5 ${
+						darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'
+					}`}
 				>
 					{mailboxesWithCounts
 						.filter(m => m.type !== 'account')
@@ -89,9 +107,9 @@ export default function MailboxesPane({
 				{mailboxesWithCounts
 					.filter(m => m.type === 'account')
 					.map(account => (
-						<div key={account.id} className="space-y-1.5">
+						<div key={account.id} className="space-y-1.5 @2xl:space-y-1">
 							<div
-								className="flex items-center justify-between px-6 cursor-pointer select-none"
+								className="flex items-center justify-between px-6 @2xl:px-3.5 cursor-pointer select-none"
 								onClick={() => onToggleAccount(account.id)}
 								onKeyDown={e => {
 									if (e.key === 'Enter' || e.key === ' ') {
@@ -104,13 +122,13 @@ export default function MailboxesPane({
 								aria-expanded={expandedAccounts.has(account.id)}
 								aria-label={`${account.name} folders`}
 							>
-								<span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+								<span className="text-xs @2xl:text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 truncate">
 									{account.name}
 								</span>
 								<ChevronRight
 									aria-hidden="true"
-									size={10}
-									className={`text-gray-400 transition-transform duration-200 ${
+									size={11}
+									className={`text-gray-500 dark:text-gray-400 shrink-0 transition-transform duration-200 ${
 										expandedAccounts.has(account.id) ? 'rotate-90' : ''
 									}`}
 								/>
@@ -118,7 +136,9 @@ export default function MailboxesPane({
 
 							{expandedAccounts.has(account.id) && (
 								<div
-									className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'}`}
+									className={`mx-4 rounded-xl overflow-hidden shadow-xs border @2xl:mx-2 @2xl:rounded-none @2xl:shadow-none @2xl:border-0 @2xl:bg-transparent @2xl:space-y-0.5 ${
+										darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'
+									}`}
 								>
 									{ACCOUNT_FOLDERS.filter(folder =>
 										isEditing ? true : !hiddenMailboxes.includes(`${account.id}-${folder.id}`)
@@ -132,6 +152,7 @@ export default function MailboxesPane({
 														? emails.filter(e => e.mailbox === 'inbox' && !e.read).length
 														: emails.filter(e => e.mailbox === folder.id).length,
 											}}
+											ariaLabel={`${account.name} ${folder.name}`}
 											isActive={selectedMailbox === folder.id}
 											dimmed={hiddenMailboxes.includes(`${account.id}-${folder.id}`)}
 											onClick={() =>
@@ -148,26 +169,23 @@ export default function MailboxesPane({
 					))}
 			</div>
 
-			{/* Mailboxes Floating Liquid Glass Toolbar */}
-			<div className="shrink-0 p-4 pb-[max(env(safe-area-inset-bottom),2rem)] flex items-center justify-center">
-				<div
-					className={`w-full max-w-[340px] px-5 py-2.5 rounded-full backdrop-blur-2xl flex items-center justify-between border shadow-[0_8px_20px_-4px_rgba(0,0,0,0.08)] transition-all ${
-						darkMode
-							? 'bg-[#1c1c1e]/80 border-white/15 text-white'
-							: 'bg-white/80 border-black/5 text-black'
-					}`}
-				>
-					<div className="w-8"></div>
-					<div className="text-xs text-gray-400 font-medium">Updated Just Now</div>
+			{/* iOS 26/27 Liquid Glass Floating Bottom Toolbar */}
+			<div className="@2xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill h-[52px] rounded-full px-5 flex items-center justify-between text-black dark:text-white">
+					<div className="w-8" />
+					<div className="text-[12px] text-gray-500 dark:text-gray-400 font-medium">
+						Updated Just Now
+					</div>
 					<button
+						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							onOpenCompose();
 						}}
-						className="relative text-ios-blue active:scale-95 transition-transform after:absolute after:-inset-2.5 after:content-['']"
+						className="relative w-8 h-8 flex items-center justify-end text-ios-blue active:scale-95 transition-transform after:absolute after:-inset-2 after:content-['']"
 						aria-label="Compose Email"
 					>
-						<SquarePen aria-hidden="true" size={24} />
+						<SquarePen aria-hidden="true" size={22} />
 					</button>
 				</div>
 			</div>

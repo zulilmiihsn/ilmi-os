@@ -70,7 +70,11 @@ function ClockAlarmsTab({
 	};
 
 	return (
-		<div key="alarms" className="h-full" onClick={onClearDeletable}>
+		<div
+			key="alarms"
+			className="h-full pt-1 pb-4 @xl:max-w-[980px] @xl:mx-auto @xl:p-6"
+			onClick={onClearDeletable}
+		>
 			{showAddAlarm && (
 				<form
 					onSubmit={handleSubmit}
@@ -78,15 +82,15 @@ function ClockAlarmsTab({
 						if (e.key === 'Escape') onCloseAddAlarm();
 					}}
 					onClick={e => e.stopPropagation()}
-					className={`mx-4 my-3 p-4 rounded-2xl border ${theme.border} bg-black/[0.03] dark:bg-white/[0.06] space-y-3`}
+					className="mx-4 @xl:mx-0 mb-4 @xl:mt-0 p-4 rounded-2xl border border-white/12 bg-[#1c1c1e] @xl:border-black/8 dark:@xl:border-white/10 @xl:bg-black/[0.03] dark:@xl:bg-white/[0.06] space-y-3"
 				>
 					<div className="flex items-center justify-between">
-						<span className="text-sm font-semibold">New Alarm</span>
+						<span className={`${theme.text} text-sm font-semibold`}>New Alarm</span>
 						<div className="flex items-center gap-3">
 							<button
 								type="button"
 								onClick={onCloseAddAlarm}
-								className="text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+								className="text-xs font-medium text-[#8e8e93] hover:text-white @xl:text-gray-500 dark:@xl:text-gray-400 @xl:hover:text-gray-900 dark:@xl:hover:text-white"
 							>
 								Cancel
 							</button>
@@ -105,7 +109,7 @@ function ClockAlarmsTab({
 							onChange={e => setDraftTime(e.target.value)}
 							aria-label="Alarm time"
 							autoFocus
-							className={`px-3 py-2 rounded-xl border text-lg font-medium tabular-nums outline-none focus:border-[#ff9f0a] ${theme.input}`}
+							className="px-3 py-2 rounded-xl border text-lg font-medium tabular-nums outline-none focus:border-[#ff9f0a] bg-[#2c2c2e] border-white/12 text-white [color-scheme:dark] @xl:bg-ios-gray6 @xl:border-ios-gray4 @xl:text-black @xl:[color-scheme:light] dark:@xl:bg-ios-dark-gray6 dark:@xl:border-ios-dark-separator dark:@xl:text-white dark:@xl:[color-scheme:dark]"
 						/>
 						<input
 							type="text"
@@ -113,7 +117,7 @@ function ClockAlarmsTab({
 							onChange={e => setDraftLabel(e.target.value)}
 							placeholder="Label"
 							aria-label="Alarm label"
-							className={`flex-1 min-w-0 px-3 py-2 rounded-xl border text-sm outline-none focus:border-[#ff9f0a] ${theme.input}`}
+							className="flex-1 min-w-0 px-3 py-2 rounded-xl border text-sm outline-none focus:border-[#ff9f0a] bg-[#2c2c2e] border-white/12 text-white placeholder-[#8e8e93] @xl:bg-ios-gray6 @xl:border-ios-gray4 @xl:text-black @xl:placeholder-gray-400 dark:@xl:bg-ios-dark-gray6 dark:@xl:border-ios-dark-separator dark:@xl:text-white"
 						/>
 					</div>
 				</form>
@@ -122,16 +126,16 @@ function ClockAlarmsTab({
 			{alarms.length === 0 && !showAddAlarm ? (
 				<div className="flex items-center justify-center h-full min-h-[300px]">
 					<div className="text-center">
-						<div className={`${theme.textSecondary} text-lg mb-2`}>No Alarms</div>
-						<div className="text-gray-500 text-sm">Tap + to add an alarm</div>
+						<div className={`${theme.text} text-lg font-medium mb-1`}>No Alarms</div>
+						<div className={`${theme.textSecondary} text-sm`}>Tap + to add an alarm</div>
 					</div>
 				</div>
 			) : (
-				<div>
+				<div className="bg-black border-t border-white/12 @xl:bg-transparent @xl:border-0 @xl:grid @xl:grid-cols-2 @4xl:grid-cols-3 @xl:gap-4">
 					{alarms.map(alarm => (
 						<div
 							key={alarm.id}
-							className={`alarm-item px-6 py-4 border-b ${theme.border} flex items-center justify-between select-none transition-opacity ${theme.activeItem} ${
+							className={`alarm-item px-4 py-4 bg-black border-b border-white/12 @xl:px-5 @xl:py-4 @xl:rounded-2xl @xl:border @xl:border-black/8 dark:@xl:border-white/10 @xl:bg-[#f5f5f7] dark:@xl:bg-white/[0.04] flex items-center justify-between select-none transition-opacity ${theme.activeItem} ${
 								deletingAlarmId === alarm.id ? 'opacity-40' : ''
 							}`}
 							onMouseDown={() => onPressStart(alarm.id)}
@@ -155,15 +159,17 @@ function ClockAlarmsTab({
 								)}
 								<div className="flex-1 min-w-0">
 									<div
-										className={`text-5xl font-light tabular-nums mb-1 ${
-											alarm.enabled ? theme.text : 'text-gray-400 dark:text-gray-500'
+										className={`text-5xl @xl:text-4xl font-light tabular-nums mb-1 ${
+											alarm.enabled ? theme.text : 'text-[#8e8e93] @xl:text-gray-400 dark:@xl:text-gray-500'
 										}`}
 									>
 										{alarm.time}
 									</div>
 									<div
 										className={`text-base truncate ${
-											alarm.enabled ? theme.textSecondary : 'text-gray-400 dark:text-gray-500'
+											alarm.enabled
+												? theme.textSecondary
+												: 'text-[#636366] @xl:text-gray-400 dark:@xl:text-gray-500'
 										}`}
 									>
 										{alarm.label}
@@ -179,7 +185,7 @@ function ClockAlarmsTab({
 										aria-label={`Toggle alarm ${alarm.time}`}
 										className="sr-only peer"
 									/>
-									<div className="w-12 h-7 bg-[#e9e9ea] dark:bg-[#39393d] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-ios-green"></div>
+									<div className="w-12 h-7 bg-[#39393d] @xl:bg-[#e9e9ea] dark:@xl:bg-[#39393d] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-transparent @xl:after:border-gray-300 dark:@xl:after:border-transparent after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-[#30d158] @xl:peer-checked:bg-ios-green"></div>
 								</label>
 
 								{deletableAlarmId === alarm.id && !isEditingAlarms && (

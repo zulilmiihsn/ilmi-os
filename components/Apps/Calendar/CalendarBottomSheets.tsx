@@ -38,7 +38,7 @@ export function CalendarsSheet({
 
 	return (
 		<div
-			className="absolute inset-0 z-30 flex items-end justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20"
+			className="absolute inset-0 z-30 flex items-end @xl:items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20 @xl:pb-4"
 			onClick={onClose}
 		>
 			<div
@@ -116,7 +116,7 @@ export function InboxSheet({ events, onSelectDate, onClose }: InboxSheetProps) {
 
 	return (
 		<div
-			className="absolute inset-0 z-30 flex items-end justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20"
+			className="absolute inset-0 z-30 flex items-end @xl:items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20 @xl:pb-4"
 			onClick={onClose}
 		>
 			<div

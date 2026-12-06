@@ -130,14 +130,14 @@ export function projectPoint(
 
 export type MapStyle = 'explore' | 'satellite';
 
-/** Computes the grid of Carto or Esri raster tiles covering a viewport with a 1-tile pan buffer. */
+/** Computes the grid of OpenStreetMap or Esri raster tiles covering a viewport with a 1-tile pan buffer. */
 export function computeVisibleTiles(
 	centerLat: number,
 	centerLon: number,
 	zoom: number,
 	width: number,
 	height: number,
-	darkMode: boolean,
+	_darkMode = false,
 	mapStyle: MapStyle = 'explore'
 ): TileSpec[] {
 	const z = clampZoom(zoom);
@@ -151,18 +151,15 @@ export function computeVisibleTiles(
 	const minTy = Math.max(0, Math.floor(topWorld / TILE_SIZE) - 1);
 	const maxTy = Math.min(tileCount - 1, Math.floor((topWorld + height) / TILE_SIZE) + 1);
 
-	const style = darkMode ? 'dark_all' : 'rastertiles/voyager';
-	const subdomains = ['a', 'b', 'c', 'd'];
 	const tiles: TileSpec[] = [];
 
 	for (let tx = minTx; tx <= maxTx; tx++) {
 		const wrappedX = ((tx % tileCount) + tileCount) % tileCount;
 		for (let ty = minTy; ty <= maxTy; ty++) {
-			const sub = subdomains[Math.abs(wrappedX + ty) % subdomains.length] ?? 'a';
 			const url =
 				mapStyle === 'satellite'
 					? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`
-					: `https://${sub}.basemaps.cartocdn.com/${style}/${z}/${wrappedX}/${ty}@2x.png`;
+					: `https://tile.openstreetmap.org/${z}/${wrappedX}/${ty}.png`;
 			tiles.push({
 				key: `${mapStyle}/${z}/${wrappedX}/${ty}/${tx}`,
 				url,

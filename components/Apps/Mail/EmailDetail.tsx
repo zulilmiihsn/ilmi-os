@@ -64,37 +64,120 @@ function EmailDetail({
 		<div
 			className={`flex flex-col h-full select-none ${darkMode ? 'bg-black text-white' : 'bg-white text-black'}`}
 		>
-			{/* Native iOS Detail Header */}
+			{/* Native iOS Detail Header / macOS Desktop Reading Pane Toolbar */}
 			<div
-				className={`flex items-center justify-between px-4 pt-3 pb-2 border-b shrink-0 ${
-					darkMode ? 'bg-black/90 border-white/10' : 'bg-white/90 border-gray-100'
+				className={`flex items-center justify-between gap-3 px-4 pt-3 pb-2 @2xl:py-2 border-b shrink-0 ${
+					darkMode ? 'bg-black/90 @2xl:bg-[#1c1c1e] border-white/10' : 'bg-white/90 @2xl:bg-[#f5f5f7] border-gray-100 @2xl:border-black/10'
 				} backdrop-blur-md sticky top-0 z-10`}
 			>
 				<button
+					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						onBack();
 					}}
-					className="relative flex items-center text-ios-blue text-base font-normal @2xl:hidden active:opacity-60 transition-opacity after:absolute after:-inset-y-2.5 after:content-['']"
+					className="relative flex items-center min-w-0 max-w-[65%] text-ios-blue text-base font-normal @2xl:hidden active:opacity-60 transition-opacity after:absolute after:-inset-y-2.5 after:content-['']"
 				>
-					<ChevronLeft aria-hidden="true" size={18} className="mr-1.5" />
-					<span>{mailboxName}</span>
+					<ChevronLeft aria-hidden="true" size={18} className="mr-1.5 shrink-0" />
+					<span className="truncate">{mailboxName}</span>
 				</button>
-				<div className="hidden @2xl:block" aria-hidden="true" />
-				<div className="flex items-center gap-5 text-ios-blue text-base">
+
+				{/* macOS Desktop Top Action Toolbar */}
+				<div className="hidden @2xl:flex items-center gap-1">
 					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('medium');
+							onDelete(email.id);
+						}}
+						className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+							darkMode ? 'text-gray-300 hover:bg-white/10' : 'text-gray-600 hover:bg-black/5'
+						}`}
+						aria-label="Delete Email"
+						title="Delete"
+					>
+						<Trash2 aria-hidden="true" size={15} />
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							onArchive(email.id);
+						}}
+						className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+							darkMode ? 'text-gray-300 hover:bg-white/10' : 'text-gray-600 hover:bg-black/5'
+						}`}
+						aria-label="Archive Email"
+						title="Archive"
+					>
+						<FolderOpen aria-hidden="true" size={15} />
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							onReply();
+						}}
+						className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+							darkMode ? 'text-gray-300 hover:bg-white/10' : 'text-gray-600 hover:bg-black/5'
+						}`}
+						aria-label="Reply Email"
+						title="Reply"
+					>
+						<Reply aria-hidden="true" size={15} />
+					</button>
+					<button
+						type="button"
+						onClick={() => onToggleFlag(email.id)}
+						aria-pressed={Boolean(email.isFlagged)}
+						className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+							email.isFlagged
+								? 'text-ios-orange hover:bg-ios-orange/10'
+								: darkMode
+									? 'text-gray-300 hover:bg-white/10'
+									: 'text-gray-600 hover:bg-black/5'
+						}`}
+						aria-label={email.isFlagged ? 'Unflag Email' : 'Flag Email'}
+						title={email.isFlagged ? 'Unflag' : 'Flag'}
+					>
+						<Flag
+							aria-hidden="true"
+							size={15}
+							fill={email.isFlagged ? 'currentColor' : 'none'}
+						/>
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							onNewEmail();
+						}}
+						className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors ${
+							darkMode ? 'text-gray-300 hover:bg-white/10' : 'text-gray-600 hover:bg-black/5'
+						}`}
+						aria-label="New Email"
+						title="New Message"
+					>
+						<SquarePen aria-hidden="true" size={15} />
+					</button>
+				</div>
+
+				<div className="flex items-center gap-5 @2xl:gap-1 shrink-0 text-ios-blue @2xl:text-gray-600 dark:@2xl:text-gray-300 text-base">
+					<button
+						type="button"
 						onClick={onPrev}
 						disabled={!hasPrev}
 						aria-label="Previous email"
-						className="relative p-1 active:opacity-60 disabled:opacity-30 transition-opacity after:absolute after:-inset-2.5 after:content-['']"
+						className="relative p-1 @2xl:w-7 @2xl:h-7 @2xl:p-0 @2xl:rounded-md @2xl:flex @2xl:items-center @2xl:justify-center @2xl:hover:bg-black/5 dark:@2xl:hover:bg-white/10 active:opacity-60 disabled:opacity-30 transition-opacity after:absolute after:-inset-2.5 after:content-[''] @2xl:after:hidden"
 					>
 						<ChevronUp aria-hidden="true" size={16} />
 					</button>
 					<button
+						type="button"
 						onClick={onNext}
 						disabled={!hasNext}
 						aria-label="Next email"
-						className="relative p-1 active:opacity-60 disabled:opacity-30 transition-opacity after:absolute after:-inset-2.5 after:content-['']"
+						className="relative p-1 @2xl:w-7 @2xl:h-7 @2xl:p-0 @2xl:rounded-md @2xl:flex @2xl:items-center @2xl:justify-center @2xl:hover:bg-black/5 dark:@2xl:hover:bg-white/10 active:opacity-60 disabled:opacity-30 transition-opacity after:absolute after:-inset-2.5 after:content-[''] @2xl:after:hidden"
 					>
 						<ChevronDown aria-hidden="true" size={16} />
 					</button>
@@ -149,80 +232,79 @@ function EmailDetail({
 					className={`text-[15px] leading-relaxed whitespace-pre-wrap ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}
 				>
 					{email.preview}
-					{'\n\n'}
-					Best regards,
-					{'\n'}
-					{email.from}
 				</div>
 			</div>
 
-			{/* Floating Liquid Glass Action Toolbar (iOS 26 Style 5 Actions) */}
-			<div className="shrink-0 p-4 pb-[max(env(safe-area-inset-bottom),2rem)] flex items-center justify-center">
-				<div
-					className={`w-full max-w-[340px] px-6 py-2.5 rounded-full backdrop-blur-2xl flex items-center justify-between border shadow-[0_8px_20px_-4px_rgba(0,0,0,0.08)] transition-all ${
-						darkMode
-							? 'bg-[#1c1c1e]/80 border-white/15 text-white'
-							: 'bg-white/80 border-black/5 text-black'
-					}`}
-				>
+			{/* iOS 26/27 Liquid Glass Floating Action Pill (mobile; desktop uses top toolbar) */}
+			<div className="@2xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill h-[52px] rounded-full px-6 flex items-center justify-between text-black dark:text-white">
 					{/* Trash */}
 					<button
+						type="button"
 						onClick={() => {
 							triggerHaptic('medium');
 							onDelete(email.id);
 						}}
-						className="relative text-ios-blue p-1.5 text-base active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
+						className="relative text-ios-blue p-1.5 active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
 						aria-label="Delete Email"
 					>
-						<Trash2 aria-hidden="true" size={16} />
+						<Trash2 aria-hidden="true" className="w-[21px] h-[21px]" />
 					</button>
 
 					{/* Archive / Folder */}
 					<button
+						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							onArchive(email.id);
 						}}
-						className="relative text-ios-blue p-1.5 text-base active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
+						className="relative text-ios-blue p-1.5 active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
 						aria-label="Archive Email"
 					>
-						<FolderOpen aria-hidden="true" size={16} />
+						<FolderOpen aria-hidden="true" className="w-[21px] h-[21px]" />
 					</button>
 
 					{/* Reply */}
 					<button
+						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							onReply();
 						}}
-						className="relative text-ios-blue p-1.5 text-base active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
+						className="relative text-ios-blue p-1.5 active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
 						aria-label="Reply Email"
 					>
-						<Reply aria-hidden="true" size={16} />
+						<Reply aria-hidden="true" className="w-[21px] h-[21px]" />
 					</button>
 
 					{/* Flag */}
 					<button
+						type="button"
 						onClick={() => onToggleFlag(email.id)}
 						aria-pressed={Boolean(email.isFlagged)}
-						className={`relative p-1.5 text-base active:scale-90 transition-transform after:absolute after:-inset-2 after:content-[''] ${
+						className={`relative p-1.5 active:scale-90 transition-transform after:absolute after:-inset-2 after:content-[''] ${
 							email.isFlagged ? 'text-ios-orange' : 'text-ios-blue'
 						}`}
 						aria-label={email.isFlagged ? 'Unflag Email' : 'Flag Email'}
 					>
-						<Flag aria-hidden="true" size={16} fill={email.isFlagged ? 'currentColor' : 'none'} />
+						<Flag
+							aria-hidden="true"
+							className="w-[21px] h-[21px]"
+							fill={email.isFlagged ? 'currentColor' : 'none'}
+						/>
 					</button>
 
 					{/* Compose */}
 					<button
+						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							onNewEmail();
 						}}
-						className="relative text-ios-blue p-1.5 text-base active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
+						className="relative text-ios-blue p-1.5 active:scale-90 transition-transform after:absolute after:-inset-2 after:content-['']"
 						aria-label="New Email"
 					>
-						<SquarePen aria-hidden="true" size={16} />
+						<SquarePen aria-hidden="true" className="w-[21px] h-[21px]" />
 					</button>
 				</div>
 			</div>

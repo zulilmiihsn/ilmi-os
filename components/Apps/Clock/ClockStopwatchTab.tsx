@@ -72,8 +72,8 @@ function ClockStopwatchTab({
 						disabled={!canLapOrReset}
 						className={`p-1 rounded-full border-2 transition-transform active:scale-95 ${
 							canLapOrReset
-								? 'border-gray-400/50 dark:border-white/25'
-								: 'border-gray-300/40 dark:border-white/10'
+								? 'border-white/25 @xl:border-gray-400/50 dark:@xl:border-white/25'
+								: 'border-white/12 @xl:border-gray-300/40 dark:@xl:border-white/10'
 						}`}
 						aria-label={stopwatchRunning ? 'Record lap' : 'Reset stopwatch'}
 					>
@@ -89,15 +89,17 @@ function ClockStopwatchTab({
 						type="button"
 						onClick={onStartStop}
 						className={`p-1 rounded-full border-2 transition-transform active:scale-95 ${
-							stopwatchRunning ? 'border-ios-red/50' : 'border-ios-green/50'
+							stopwatchRunning
+								? 'border-[#ff453a]/45 @xl:border-ios-red/50'
+								: 'border-[#30d158]/45 @xl:border-ios-green/50'
 						}`}
 						aria-label={stopwatchRunning ? 'Stop stopwatch' : 'Start stopwatch'}
 					>
 						<span
 							className={`w-[72px] h-[72px] rounded-full flex items-center justify-center text-base font-medium ${
 								stopwatchRunning
-									? 'bg-red-500/20 text-ios-red dark:bg-red-900/50 dark:text-ios-red'
-									: 'bg-green-500/20 text-ios-green dark:bg-green-900/50 dark:text-ios-green'
+									? 'bg-[#340e0b] text-[#ff453a] @xl:bg-red-500/20 @xl:text-ios-red dark:@xl:bg-red-900/50 dark:@xl:text-ios-red'
+									: 'bg-[#0a2a12] text-[#30d158] @xl:bg-green-500/20 @xl:text-ios-green dark:@xl:bg-green-900/50 dark:@xl:text-ios-green'
 							}`}
 						>
 							{stopwatchRunning ? 'Stop' : 'Start'}
@@ -106,18 +108,20 @@ function ClockStopwatchTab({
 				</div>
 			</div>
 			{lapTimes.length > 0 && (
-				<div className={`border-t ${theme.border} max-h-48 overflow-y-auto`}>
+				<div
+					className={`mx-4 mb-2 rounded-2xl bg-[#1c1c1e] border border-white/12 max-h-48 overflow-y-auto @xl:mx-auto @xl:mb-0 @xl:w-full @xl:max-w-[560px] @xl:rounded-none @xl:rounded-t-xl @xl:bg-transparent @xl:border-0 @xl:border-t @xl:border-x ${theme.border}`}
+				>
 					{lapTimes.map((lap, index) => {
 						const rowColor =
 							lap.id === fastestId
-								? 'text-ios-green'
+								? 'text-[#30d158] @xl:text-ios-green'
 								: lap.id === slowestId
-									? 'text-ios-red'
+									? 'text-[#ff453a] @xl:text-ios-red'
 									: theme.text;
 						return (
 							<div
 								key={lap.id}
-								className={`px-6 py-3 border-b ${theme.border} flex items-center justify-between ${rowColor}`}
+								className={`px-4 py-3 border-b last:border-b-0 ${theme.border} @xl:px-6 flex items-center justify-between ${rowColor}`}
 							>
 								<div
 									className={

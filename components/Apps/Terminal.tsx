@@ -9,13 +9,22 @@ import {
 	TERMINAL_COMMANDS,
 	type OutputLine,
 } from './Terminal/terminalCommands';
+import {
+	appendTerminalHistory,
+	loadTerminalHistoryResult,
+	saveTerminalHistory,
+	toShellUsername,
+} from './Terminal/terminalHistory';
 
 export default function Terminal() {
-	const { darkMode } = useSettingsStore();
+	const { darkMode, userName } = useSettingsStore();
+	const shellUser = useMemo(() => toShellUsername(userName), [userName]);
+
 	const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
 	const [commandHistory, setCommandHistory] = useState<string[]>([]);
 	const [historyIdx, setHistoryIdx] = useState<number>(-1);
 	const [currentCommand, setCurrentCommand] = useState('');
+	const [historyError, setHistoryError] = useState<string | null>(null);
 	const [outputs, setOutputs] = useState<OutputLine[]>([
 		{
 			id: '1',
@@ -31,6 +40,21 @@ export default function Terminal() {
 
 	const inputRef = useRef<HTMLInputElement>(null);
 	const terminalEndRef = useRef<HTMLDivElement>(null);
+	const commandHistoryRef = useRef<string[]>([]);
+	const historyCorruptedRef = useRef(false);
+
+	// Hydrate persisted command history on mount
+	useEffect(() => {
+		const { data, corrupted } = loadTerminalHistoryResult();
+		historyCorruptedRef.current = corrupted;
+		commandHistoryRef.current = data;
+		setCommandHistory(data);
+		if (corrupted) {
+			setHistoryError(
+				'Stored command history is corrupted. History is read-only so saved data is preserved.'
+			);
+		}
+	}, []);
 
 	// Compute current path string
 	const currentPathStr = useMemo(() => {
@@ -39,12 +63,12 @@ export default function Terminal() {
 		return '~/' + crumbs.map(c => c.name).join('/');
 	}, [currentFolderId]);
 
-	const promptText = `user@ilmi-mac ${currentPathStr} %`;
+	const promptText = `${shellUser}@ilmi-mac ${currentPathStr} %`;
 
-	// Auto scroll to bottom
+	// Auto scroll to bottom only when new output lines are added
 	useEffect(() => {
 		terminalEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-	}, [outputs, currentCommand]);
+	}, [outputs.length]);
 
 	// Focus input
 	useEffect(() => {
@@ -65,18 +89,30 @@ export default function Terminal() {
 			}
 
 			addOutput(`${promptText} ${cmd}`, 'command');
-			setCommandHistory(prev => [...prev, cmd]);
+			const nextHistory = appendTerminalHistory(commandHistoryRef.current, cmd);
+			commandHistoryRef.current = nextHistory;
+			setCommandHistory(nextHistory);
+			if (historyCorruptedRef.current) {
+				setHistoryError(
+					'Stored command history is corrupted. History is read-only so saved data is preserved.'
+				);
+			} else if (!saveTerminalHistory(nextHistory)) {
+				setHistoryError('Could not save command history. Storage may be unavailable.');
+			} else {
+				setHistoryError(null);
+			}
 			setHistoryIdx(-1);
 			setCurrentCommand('');
 
 			runTerminalCommand(cmd, {
 				currentFolderId,
+				shellUser,
 				addOutput,
 				setCurrentFolderId,
 				clearOutputs: () => setOutputs([]),
 			});
 		},
-		[addOutput, currentFolderId, promptText]
+		[addOutput, currentFolderId, promptText, shellUser]
 	);
 
 	const handleTabComplete = () => {
@@ -167,7 +203,15 @@ export default function Terminal() {
 				inputRef.current?.focus();
 			}}
 		>
-			<div className="output flex-1 overflow-y-auto space-y-1 pr-2 scrollbar-hide">
+			<div className="output flex-1 overflow-y-auto space-y-1 pr-2 macos-scrollbar">
+				{historyError && (
+					<div
+						role="alert"
+						className="mb-2 px-2.5 py-1.5 rounded-md text-xs bg-red-500/15 text-red-600 dark:text-red-400"
+					>
+						{historyError}
+					</div>
+				)}
 				{outputs.map(line => (
 					<div
 						key={line.id}

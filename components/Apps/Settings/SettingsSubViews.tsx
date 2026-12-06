@@ -1,13 +1,35 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Bell, Briefcase, Moon, Sparkles, Trash2, User, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import {
+	AlertTriangle,
+	Bell,
+	Briefcase,
+	CheckCircle2,
+	Download,
+	Moon,
+	RefreshCw,
+	RotateCcw,
+	Sparkles,
+	Trash2,
+	Upload,
+	User,
+	X,
+} from 'lucide-react';
 import { useControlCenterStore } from '../../../stores/controlCenter';
 import { useNotificationsStore } from '../../../stores/notifications';
 import { useSettingsStore } from '../../../stores/settings';
 import { formatFileSize } from '../../../utils/fileSystem';
 import { savePhotos } from '../../../utils/photoStorage';
 import { triggerHaptic } from '../../../utils/haptic';
+import {
+	exportOsBackup,
+	factoryResetOs,
+	formatBackupFilename,
+	importOsBackup,
+} from '../../../utils/osBackup';
+import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
 import { ListItem, Section, SETTINGS_THEME, Toggle } from './SettingsPrimitives';
 import type { StorageBreakdown } from './storageMetrics';
 
@@ -179,7 +201,7 @@ export function FocusView({ darkMode }: { darkMode: boolean }) {
 					);
 				})}
 			</Section>
-			<p className="px-8 md:max-w-2xl md:mx-auto text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+			<p className="px-8 md:max-w-2xl md:mx-auto @xl:px-1 @xl:max-w-none text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
 				{focusMode && activeFocus
 					? `${activeFocus} is currently enabled and synced with Control Center.`
 					: 'Choose a Focus profile to silence distractions. Syncs live with Control Center.'}
@@ -327,6 +349,249 @@ export function StorageView({
 						)}
 					</div>
 				</Section>
+			)}
+
+			<TimeMachineResetSection
+				darkMode={darkMode}
+				onRefresh={onRefresh}
+				onStorageError={onStorageError}
+			/>
+		</>
+	);
+}
+
+export function TimeMachineResetSection({
+	darkMode,
+	onRefresh,
+	onStorageError,
+}: {
+	darkMode: boolean;
+	onRefresh?: () => void;
+	onStorageError?: (msg: string) => void;
+}) {
+	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
+	const restoreInputRef = useRef<HTMLInputElement>(null);
+	const eraseDialogRef = useRef<HTMLDivElement>(null);
+
+	const [statusMessage, setStatusMessage] = useState<{
+		type: 'success' | 'error';
+		text: string;
+		needsReload?: boolean;
+	} | null>(null);
+	const [showEraseConfirm, setShowEraseConfirm] = useState(false);
+
+	useRestoreFocus(showEraseConfirm, eraseDialogRef);
+	useFocusTrap(showEraseConfirm, eraseDialogRef);
+
+	const handleExportBackup = () => {
+		triggerHaptic('light');
+		const payload = exportOsBackup();
+		const keyCount = Object.keys(payload.keys).length;
+		try {
+			const blob = new Blob([JSON.stringify(payload, null, 2)], {
+				type: 'application/json',
+			});
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = formatBackupFilename();
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			URL.revokeObjectURL(url);
+			setStatusMessage({
+				type: 'success',
+				text: `Backup exported (${keyCount} stored ${keyCount === 1 ? 'entry' : 'entries'}).`,
+			});
+		} catch {
+			const msg = 'Could not download backup file.';
+			setStatusMessage({ type: 'error', text: msg });
+			onStorageError?.(msg);
+		}
+	};
+
+	const handleRestoreFile = async (file: File) => {
+		try {
+			const text = await file.text();
+			const result = importOsBackup(text);
+			if (!result.ok) {
+				setStatusMessage({ type: 'error', text: result.error });
+				onStorageError?.(result.error);
+				return;
+			}
+			onRefresh?.();
+			setStatusMessage({
+				type: 'success',
+				text: `Restored ${result.restoredCount} ${result.restoredCount === 1 ? 'entry' : 'entries'} from backup. Reload to apply all changes.`,
+				needsReload: true,
+			});
+		} catch {
+			const msg = 'Could not read the selected backup file.';
+			setStatusMessage({ type: 'error', text: msg });
+			onStorageError?.(msg);
+		}
+	};
+
+	const handleConfirmFactoryReset = () => {
+		triggerHaptic('medium');
+		const ok = factoryResetOs();
+		if (!ok) {
+			const msg = 'Could not erase browser storage in this session.';
+			setStatusMessage({ type: 'error', text: msg });
+			onStorageError?.(msg);
+			setShowEraseConfirm(false);
+			return;
+		}
+		window.location.reload();
+	};
+
+	return (
+		<>
+			<Section title="Time Machine & Reset" darkMode={darkMode}>
+				<input
+					ref={restoreInputRef}
+					type="file"
+					accept=".json,application/json"
+					aria-label="Restore backup JSON file"
+					className="hidden"
+					onChange={e => {
+						const file = e.target.files?.[0];
+						if (file) void handleRestoreFile(file);
+						e.target.value = '';
+					}}
+				/>
+
+				<div className="p-4 space-y-3">
+					<div>
+						<p className={`text-[13px] font-medium ${theme.text}`}>
+							Back Up or Restore iLmi OS
+						</p>
+						<p className={`text-[11px] ${theme.textSecondary} mt-0.5 leading-relaxed`}>
+							Export your settings, files, notes, photos, and app data to JSON, restore from an earlier backup, or erase everything back to factory defaults.
+						</p>
+					</div>
+
+					<div className="flex flex-wrap items-center gap-2">
+						<button
+							type="button"
+							onClick={handleExportBackup}
+							className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a84ff] text-white text-xs font-medium hover:bg-[#0070e0] active:scale-[0.98] transition-all"
+						>
+							<Download aria-hidden="true" size={13} />
+							<span>Export Backup</span>
+						</button>
+
+						<button
+							type="button"
+							onClick={() => {
+								triggerHaptic('light');
+								restoreInputRef.current?.click();
+							}}
+							className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border active:scale-[0.98] transition-all ${
+								darkMode
+									? 'bg-white/10 hover:bg-white/15 border-white/10 text-white'
+									: 'bg-black/[0.04] hover:bg-black/[0.08] border-black/10 text-black'
+							}`}
+						>
+							<Upload aria-hidden="true" size={13} />
+							<span>Restore Backup</span>
+						</button>
+
+						<button
+							type="button"
+							onClick={() => {
+								triggerHaptic('medium');
+								setShowEraseConfirm(true);
+							}}
+							className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 text-ios-red text-xs font-medium hover:bg-red-500/15 active:scale-[0.98] transition-all"
+						>
+							<RotateCcw aria-hidden="true" size={13} />
+							<span>Erase All Content &amp; Settings</span>
+						</button>
+					</div>
+
+					{statusMessage && (
+						<div
+							role={statusMessage.type === 'error' ? 'alert' : 'status'}
+							className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs border ${
+								statusMessage.type === 'error'
+									? 'bg-red-500/10 border-red-500/25 text-red-600 dark:text-red-400'
+									: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+							}`}
+						>
+							<div className="flex items-center gap-2 min-w-0">
+								{statusMessage.type === 'error' ? (
+									<AlertTriangle aria-hidden="true" size={14} className="shrink-0" />
+								) : (
+									<CheckCircle2 aria-hidden="true" size={14} className="shrink-0" />
+								)}
+								<span>{statusMessage.text}</span>
+							</div>
+							{statusMessage.needsReload && (
+								<button
+									type="button"
+									onClick={() => window.location.reload()}
+									className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 active:scale-[0.98] shrink-0"
+								>
+									<RefreshCw aria-hidden="true" size={11} />
+									<span>Reload Now</span>
+								</button>
+							)}
+						</div>
+					)}
+				</div>
+			</Section>
+
+			{showEraseConfirm && (
+				<div
+					className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+					onClick={() => setShowEraseConfirm(false)}
+				>
+					<div
+						ref={eraseDialogRef}
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="erase-all-dialog-title"
+						aria-describedby="erase-all-dialog-desc"
+						onKeyDown={e => {
+							if (e.key === 'Escape') setShowEraseConfirm(false);
+						}}
+						onClick={e => e.stopPropagation()}
+						className="w-full max-w-[320px] rounded-2xl bg-white dark:bg-[#1c1c1e] text-black dark:text-white border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden"
+					>
+						<div className="px-5 py-5 text-center">
+							<div className="w-10 h-10 rounded-full bg-red-500/15 text-ios-red flex items-center justify-center mx-auto mb-3">
+								<AlertTriangle aria-hidden="true" size={20} />
+							</div>
+							<h3 id="erase-all-dialog-title" className="text-[15px] font-bold">
+								Erase All Content &amp; Settings?
+							</h3>
+							<p
+								id="erase-all-dialog-desc"
+								className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-relaxed"
+							>
+								This clears all saved iLmi files, notes, photos, preferences, and passcode data in this browser. Export a backup first if you want to keep a copy.
+							</p>
+						</div>
+						<div className="grid grid-cols-2 border-t border-black/10 dark:border-white/10">
+							<button
+								type="button"
+								autoFocus
+								onClick={() => setShowEraseConfirm(false)}
+								className="py-3 text-sm font-medium text-ios-blue border-r border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.98] transition-colors"
+							>
+								Cancel
+							</button>
+							<button
+								type="button"
+								onClick={handleConfirmFactoryReset}
+								className="py-3 text-sm font-semibold text-ios-red hover:bg-red-500/10 active:scale-[0.98] transition-colors"
+							>
+								Erase &amp; Reload
+							</button>
+						</div>
+					</div>
+				</div>
 			)}
 		</>
 	);

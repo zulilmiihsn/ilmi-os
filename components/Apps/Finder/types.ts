@@ -10,7 +10,14 @@ export interface SidebarSection {
 	}[];
 }
 
-export type DialogType = 'createFolder' | 'createFile' | 'rename' | 'delete' | 'preview' | null;
+export type DialogType =
+	| 'createFolder'
+	| 'createFile'
+	| 'rename'
+	| 'delete'
+	| 'emptyTrash'
+	| 'preview'
+	| null;
 
 export interface DialogState {
 	type: DialogType;

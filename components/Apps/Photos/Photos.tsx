@@ -1,13 +1,12 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import {
 	AlertCircle,
 	Camera,
 	ChevronLeft,
-	Folder,
-	Heart,
+	ChevronRight,
 	Image as ImageIcon,
 	Plus,
 	Search,
@@ -19,7 +18,7 @@ import PhotosSidebar from './components/PhotosSidebar';
 import PhotoGrid from './components/PhotoGrid';
 import PhotoViewerModal from './components/PhotoViewerModal';
 import { triggerHaptic } from '../../../utils/haptic';
-import type { Album, PhotosTab, ViewMode } from './types';
+import type { Album, ViewMode } from './types';
 
 const VIEW_MODES: { id: ViewMode; label: string }[] = [
 	{ id: 'years', label: 'Years' },
@@ -28,19 +27,11 @@ const VIEW_MODES: { id: ViewMode; label: string }[] = [
 	{ id: 'all', label: 'All' },
 ];
 
-function renderTabIcon(id: PhotosTab, isActive: boolean) {
-	const className = `w-6 h-6 mb-0.5 ${isActive ? 'stroke-[2.1]' : 'stroke-[1.6]'}`;
-	switch (id) {
-		case 'library':
-			return <ImageIcon aria-hidden="true" className={className} />;
-		case 'foryou':
-			return <Heart aria-hidden="true" className={className} />;
-		case 'albums':
-			return <Folder aria-hidden="true" className={className} />;
-		case 'search':
-			return <Search aria-hidden="true" className={className} />;
-	}
-}
+const MOBILE_VIEW_MODES: { id: ViewMode; label: string }[] = [
+	{ id: 'years', label: 'Years' },
+	{ id: 'months', label: 'Months' },
+	{ id: 'all', label: 'All' },
+];
 
 function AlbumCardsGrid({
 	albums,
@@ -83,6 +74,7 @@ function AlbumCardsGrid({
 
 export default function Photos() {
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const {
 		activeTab,
 		setActiveTab,
@@ -118,12 +110,19 @@ export default function Photos() {
 					? 'Albums'
 					: 'Search');
 
-	const tabs: { id: PhotosTab; label: string }[] = [
-		{ id: 'library', label: 'Library' },
-		{ id: 'foryou', label: 'For You' },
-		{ id: 'albums', label: 'Albums' },
-		{ id: 'search', label: 'Search' },
-	];
+	const openMobileSearch = () => {
+		triggerHaptic('light');
+		setSelectedAlbum(null);
+		setActiveTab('search');
+		setMobileSearchOpen(true);
+	};
+
+	const closeMobileSearch = () => {
+		triggerHaptic('light');
+		setSearchQuery('');
+		setMobileSearchOpen(false);
+		setActiveTab('library');
+	};
 
 	const openCameraApp = () => {
 		triggerHaptic('light');
@@ -168,8 +167,11 @@ export default function Photos() {
 		};
 	})();
 
+	const showingEmptyActions =
+		!showAlbumsOverview && currentDisplayPhotos.length === 0 && emptyCopy.showActions;
+
 	return (
-		<div className="photos w-full h-full flex relative overflow-hidden font-sans bg-[#f2f2f7] dark:bg-[#0d0d0f] text-black dark:text-white select-none transition-colors">
+		<div className="photos w-full h-full flex relative overflow-hidden font-sans bg-white dark:bg-black md:bg-white md:dark:bg-[#1e1e20] text-black dark:text-white select-none transition-colors">
 			<input
 				ref={fileInputRef}
 				type="file"
@@ -198,55 +200,84 @@ export default function Photos() {
 			{/* Main Content Area */}
 			<div className="flex-1 flex flex-col overflow-hidden relative">
 				{/* Top Bar Header */}
-				<div className="pt-3 md:pt-5 px-4 pb-2.5 bg-[#f2f2f7] dark:bg-[#0d0d0f] shrink-0">
+				<div className="pt-3 md:pt-5 px-4 pb-2.5 bg-white dark:bg-black md:bg-white md:dark:bg-[#1e1e20] shrink-0">
 					{selectedAlbum && (
 						<button
 							type="button"
 							onClick={() => setSelectedAlbum(null)}
-							className="md:hidden inline-flex items-center gap-0.5 text-ios-blue text-xs font-medium mb-1 active:opacity-70"
+							className="md:hidden inline-flex items-center gap-0.5 text-ios-blue text-[15px] font-medium mb-1 -ml-1 active:opacity-60"
 						>
-							<ChevronLeft aria-hidden="true" className="w-4 h-4" />
-							<span>Albums</span>
+							<ChevronLeft aria-hidden="true" className="w-5 h-5" />
+							<span>Photos</span>
 						</button>
 					)}
 					<div className="flex items-center justify-between gap-3">
 						<div className="min-w-0">
-							<h1 className="text-ios-large-title truncate">{title}</h1>
-							<p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-								{itemCountLabel}
-							</p>
+							<h1 className="text-ios-large-title md:text-[22px] md:leading-tight font-bold tracking-tight md:tracking-[-0.015em] truncate">
+								<span className="md:hidden">{selectedAlbum ?? (mobileSearchOpen ? 'Search' : 'Photos')}</span>
+								<span className="hidden md:inline">{title}</span>
+							</h1>
+							{itemCountLabel && (
+								<p className="text-[13px] md:text-xs text-gray-500 dark:text-gray-400 font-medium">
+									{itemCountLabel}
+								</p>
+							)}
 						</div>
 
 						<div className="flex items-center gap-2 shrink-0">
-							<button
-								type="button"
-								onClick={openCameraApp}
-								aria-label="Open Camera"
-								className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-xs font-medium text-gray-800 dark:text-gray-100 active:scale-[0.98] transition-all"
-							>
-								<Camera aria-hidden="true" className="w-3.5 h-3.5" />
-								<span className="hidden sm:inline">Camera</span>
-							</button>
-							<button
-								type="button"
-								onClick={triggerImport}
-								disabled={isImporting}
-								aria-label="Import photos"
-								className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-ios-blue text-white text-xs font-medium hover:opacity-90 disabled:opacity-50 active:scale-[0.98] transition-all"
-							>
-								{isImporting ? (
-									<Upload aria-hidden="true" className="w-3.5 h-3.5 animate-pulse" />
-								) : (
-									<Plus aria-hidden="true" className="w-3.5 h-3.5" />
-								)}
-								<span>{isImporting ? 'Importing...' : 'Import'}</span>
-							</button>
+							{/* Mobile iOS 18 top-right circular Search button */}
+							{!mobileSearchOpen && selectedAlbum === null && (
+								<button
+									type="button"
+									onClick={openMobileSearch}
+									aria-label="Search photos"
+									className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-gray-800 dark:text-gray-100 active:scale-[0.94] transition-all"
+								>
+									<Search aria-hidden="true" className="w-[18px] h-[18px]" strokeWidth={2.2} />
+								</button>
+							)}
+							{mobileSearchOpen && (
+								<button
+									type="button"
+									onClick={closeMobileSearch}
+									className="md:hidden text-[15px] font-medium text-ios-blue px-1 active:opacity-60 transition-opacity"
+								>
+									Cancel
+								</button>
+							)}
+							{!showingEmptyActions && !mobileSearchOpen && (
+								<>
+									<button
+										type="button"
+										onClick={openCameraApp}
+										aria-label="Open Camera"
+										className="inline-flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:h-auto md:px-3 md:py-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] hover:bg-black/10 dark:hover:bg-white/15 text-xs font-medium text-gray-800 dark:text-gray-100 active:scale-[0.96] transition-all"
+									>
+										<Camera aria-hidden="true" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" />
+										<span className="hidden md:inline">Camera</span>
+									</button>
+									<button
+										type="button"
+										onClick={triggerImport}
+										disabled={isImporting}
+										aria-label="Import photos"
+										className="inline-flex items-center justify-center gap-1 w-9 h-9 md:w-auto md:h-auto md:px-3 md:py-1.5 rounded-full bg-ios-blue text-white text-xs font-medium hover:opacity-90 disabled:opacity-50 active:scale-[0.96] transition-all"
+									>
+										{isImporting ? (
+											<Upload aria-hidden="true" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5 animate-pulse" />
+										) : (
+											<Plus aria-hidden="true" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" strokeWidth={2.4} />
+										)}
+										<span className="hidden md:inline">{isImporting ? 'Importing...' : 'Import'}</span>
+									</button>
+								</>
+							)}
 						</div>
 					</div>
 
-					{/* Library View Mode Segmented Control */}
+					{/* Desktop Library View Mode Segmented Control */}
 					{activeTab === 'library' && selectedAlbum === null && (
-						<div className="mt-2.5 flex justify-center sm:justify-start">
+						<div className="hidden md:flex mt-2.5 justify-start">
 							<div
 								role="tablist"
 								aria-label="Library grouping"
@@ -278,8 +309,8 @@ export default function Photos() {
 						</div>
 					)}
 
-					{/* Search Input when in Search tab */}
-					{activeTab === 'search' && selectedAlbum === null && (
+					{/* Search Input when in Search mode (mobile search drawer OR desktop Search tab) */}
+					{(activeTab === 'search' || mobileSearchOpen) && selectedAlbum === null && (
 						<div className="mt-3 relative">
 							<Search
 								aria-hidden="true"
@@ -291,7 +322,7 @@ export default function Photos() {
 								onChange={e => setSearchQuery(e.target.value)}
 								placeholder="Photos by date, camera, import, favorite..."
 								aria-label="Search photos"
-								className="w-full pl-9 pr-8 py-2 rounded-xl bg-black/5 dark:bg-white/10 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ios-blue"
+								className="w-full pl-9 pr-8 py-2 rounded-xl bg-black/[0.06] dark:bg-white/10 text-[15px] md:text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ios-blue"
 							/>
 							{searchQuery && (
 								<button
@@ -300,7 +331,7 @@ export default function Photos() {
 									aria-label="Clear photo search"
 									className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
 								>
-									<X aria-hidden="true" className="w-3.5 h-3.5" />
+									<X aria-hidden="true" className="w-4 h-4 md:w-3.5 md:h-3.5" />
 								</button>
 							)}
 						</div>
@@ -310,7 +341,7 @@ export default function Photos() {
 					{storageError && (
 						<div
 							role="alert"
-							className="mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/25 text-red-600 dark:text-red-400 text-xs"
+							className="relative z-[60] mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-red-50/95 dark:bg-[#2a1215]/95 backdrop-blur-md border border-red-500/30 text-red-700 dark:text-red-300 shadow-sm text-xs"
 						>
 							<div className="flex items-center gap-2 min-w-0">
 								<AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0" />
@@ -328,8 +359,12 @@ export default function Photos() {
 					)}
 				</div>
 
-				{/* Grid / Albums Scroll Area */}
-				<div className="flex-1 overflow-y-auto px-1 pb-24 md:pb-6">
+				{/* Single-Page Unified Scroll Area (iOS 18 Library Grid + Collections below on mobile) */}
+				<div
+					className={`flex-1 overflow-y-auto px-0 md:px-1 md:pb-6 ${
+						currentDisplayPhotos.length > 0 ? 'pb-28' : 'pb-12'
+					}`}
+				>
 					{showAlbumsOverview ? (
 						<AlbumCardsGrid
 							albums={albums}
@@ -339,53 +374,124 @@ export default function Photos() {
 							}}
 						/>
 					) : (
-						<PhotoGrid
-							photos={currentDisplayPhotos}
-							viewMode={activeTab === 'library' && selectedAlbum === null ? viewMode : 'all'}
-							onSelectPhoto={photo => {
-								triggerHaptic('light');
-								setSelectedPhotoId(photo.id);
-							}}
-							onOpenCamera={openCameraApp}
-							onTriggerImport={triggerImport}
-							emptyTitle={emptyCopy.title}
-							emptyDescription={emptyCopy.description}
-							showEmptyActions={emptyCopy.showActions}
-						/>
+						<>
+							<PhotoGrid
+								photos={currentDisplayPhotos}
+								viewMode={activeTab === 'library' && selectedAlbum === null ? viewMode : 'all'}
+								onSelectPhoto={photo => {
+									triggerHaptic('light');
+									setSelectedPhotoId(photo.id);
+								}}
+								onOpenCamera={openCameraApp}
+								onTriggerImport={triggerImport}
+								emptyTitle={emptyCopy.title}
+								emptyDescription={emptyCopy.description}
+								showEmptyActions={emptyCopy.showActions}
+							/>
+
+							{/* Authentic iOS 18 Collections stacked directly below the photo grid on mobile */}
+							{activeTab === 'library' && selectedAlbum === null && !mobileSearchOpen && (
+								<section
+									aria-label="Collections"
+									className="md:hidden mt-6 px-4 pt-5 border-t border-black/[0.06] dark:border-white/[0.1]"
+								>
+									<div className="flex items-center justify-between mb-3">
+										<h2 className="text-[20px] font-bold tracking-tight text-gray-900 dark:text-white">
+											Collections
+										</h2>
+										<span className="text-[13px] font-medium text-gray-500 dark:text-gray-400">
+											{albums.length} Albums
+										</span>
+									</div>
+									<div className="grid grid-cols-2 gap-3.5">
+										{albums.map(album => (
+											<button
+												key={album.id}
+												type="button"
+												onClick={() => {
+													triggerHaptic('light');
+													setSelectedAlbum(album.id);
+												}}
+												className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue rounded-2xl active:scale-[0.97] transition-transform"
+											>
+												<div className="aspect-[4/3] relative rounded-2xl overflow-hidden bg-black/[0.05] dark:bg-white/[0.08] mb-1.5 flex items-center justify-center border border-black/[0.04] dark:border-white/[0.06]">
+													{album.image ? (
+														<Image
+															src={album.image}
+															alt={album.title}
+															fill
+															className="object-cover"
+															unoptimized
+														/>
+													) : (
+														<ImageIcon
+															aria-hidden="true"
+															strokeWidth={1.5}
+															className="w-7 h-7 text-gray-400 dark:text-gray-500"
+														/>
+													)}
+												</div>
+												<div className="flex items-center justify-between gap-1 px-0.5">
+													<p className="text-[14px] font-semibold text-gray-900 dark:text-white truncate">
+														{album.title}
+													</p>
+													<ChevronRight
+														aria-hidden="true"
+														className="w-3.5 h-3.5 text-gray-400 shrink-0"
+													/>
+												</div>
+												<p className="text-[12px] text-gray-500 dark:text-gray-400 px-0.5 tabular-nums">
+													{album.count}
+												</p>
+											</button>
+										))}
+									</div>
+								</section>
+							)}
+						</>
 					)}
 				</div>
 
-				{/* iOS Floating Liquid Glass Tab Bar */}
-				<div className="md:hidden pb-safe absolute bottom-3 left-4 right-4 z-20 flex justify-center pointer-events-none">
-					<div
-						role="tablist"
-						aria-label="Photos navigation"
-						className="w-full max-w-[340px] px-3 py-2 rounded-full backdrop-blur-2xl flex items-center justify-around border shadow-[0_8px_20px_-4px_rgba(0,0,0,0.08)] bg-white/80 dark:bg-[#1c1c1e]/80 border-black/5 dark:border-white/15 pointer-events-auto"
-					>
-						{tabs.map(tab => {
-							const isActive = activeTab === tab.id;
-							return (
-								<button
-									key={tab.id}
-									type="button"
-									role="tab"
-									aria-selected={isActive}
-									onClick={() => {
-										triggerHaptic('light');
-										setSelectedAlbum(null);
-										setActiveTab(tab.id);
-									}}
-									className={`relative flex flex-col items-center justify-center py-2 px-3 rounded-2xl transition-all duration-200 active:scale-90 after:absolute after:-inset-y-0.5 after:content-[''] ${
-										isActive ? 'text-ios-blue' : 'text-ios-gray'
-									}`}
-								>
-									{renderTabIcon(tab.id, isActive)}
-									<span className="text-[11px] font-medium tracking-tight">{tab.label}</span>
-								</button>
-							);
-						})}
-					</div>
-				</div>
+				{/* Authentic iOS 18 Floating Frosted Pill (shown on mobile only when Library has photos) */}
+				{activeTab === 'library' &&
+					selectedAlbum === null &&
+					!mobileSearchOpen &&
+					currentDisplayPhotos.length > 0 && (
+						<div
+							style={{ bottom: 'max(env(safe-area-inset-bottom), 22px)' }}
+							className="md:hidden pointer-events-none absolute left-0 right-0 z-30 flex justify-center px-4"
+						>
+							<div
+								role="tablist"
+								aria-label="Library grouping"
+								className="ios-glass-pill pointer-events-auto inline-flex items-center gap-0.5 p-[4px] rounded-full"
+							>
+								{MOBILE_VIEW_MODES.map(m => {
+									const isActive = viewMode === m.id;
+									return (
+										<button
+											key={m.id}
+											type="button"
+											role="tab"
+											aria-selected={isActive}
+											onClick={() => {
+												triggerHaptic('light');
+												setViewMode(m.id);
+											}}
+											style={{ height: '36px', paddingLeft: '16px', paddingRight: '16px' }}
+											className={`rounded-full text-[13px] font-semibold tracking-[-0.01em] transition-all duration-200 active:scale-[0.96] ${
+												isActive
+													? 'ios-glass-tab-active text-black dark:text-white'
+													: 'text-[#3c3c43]/85 dark:text-white/75'
+											}`}
+										>
+											{m.label}
+										</button>
+									);
+								})}
+							</div>
+						</div>
+					)}
 			</div>
 
 			{/* Fullscreen Photo Viewer */}

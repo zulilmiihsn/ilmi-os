@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import type { Note } from '../types';
+import { formatNoteTimestamp } from '../hooks/notesStorage';
 
 interface NoteItemProps {
 	note: Note;
@@ -30,8 +31,10 @@ export default function NoteItem({
 			role="button"
 			tabIndex={0}
 			aria-label={note.title || 'New Note'}
-			className={`flex pl-4 pr-0 py-0 active:bg-gray-200 dark:active:bg-[#2C2C2E] transition-colors cursor-pointer group ${
-				isActive ? 'md:bg-[#c98a00]/15 dark:md:bg-ios-yellow/20' : ''
+			className={`flex min-w-0 overflow-hidden pl-4 pr-0 py-0 @xl:px-3 @xl:rounded-lg active:bg-gray-200 dark:active:bg-[#2C2C2E] transition-colors cursor-pointer group ${
+				isActive
+					? '@xl:bg-[#ffe69c]/60 dark:@xl:bg-[#e5b324]/20'
+					: '@xl:hover:bg-black/[0.04] dark:@xl:hover:bg-white/[0.05]'
 			}`}
 		>
 			{selectionMode && (
@@ -64,17 +67,25 @@ export default function NoteItem({
 			)}
 
 			<div
-				className={`flex-1 flex py-3 pr-4 ${!isLast ? 'border-b border-gray-200 dark:border-white/10' : ''}`}
+				className={`flex-1 min-w-0 flex py-3 @xl:py-2.5 pr-4 @xl:pr-0 ${
+					!isLast
+						? `border-b border-gray-200 dark:border-white/10 ${
+								isActive
+									? '@xl:border-transparent dark:@xl:border-transparent'
+									: '@xl:border-black/[0.06] dark:@xl:border-white/[0.06]'
+							}`
+						: ''
+				}`}
 			>
-				<div className="flex-1 min-w-0 mr-2">
-					<h3 className="text-sm font-semibold text-black dark:text-white truncate leading-tight mb-0.5">
+				<div className={`flex-1 min-w-0 ${note.hasImage && note.imageSrc ? 'mr-2' : ''}`}>
+					<h3 className="text-sm @xl:text-[13px] font-semibold text-black dark:text-white truncate leading-tight mb-0.5">
 						{note.title || 'New Note'}
 					</h3>
-					<div className="flex items-start text-xs text-gray-500 dark:text-gray-400 leading-snug">
-						<span className="mr-2 whitespace-nowrap">
-							{new Date(note.date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+					<div className="flex items-baseline min-w-0 text-xs text-gray-500 dark:text-gray-400 leading-snug">
+						<span className="mr-2 whitespace-nowrap shrink-0">
+							{formatNoteTimestamp(note.date)}
 						</span>
-						<span className="truncate">{note.content || 'No additional text'}</span>
+						<span className="truncate min-w-0 flex-1">{note.content || 'No additional text'}</span>
 					</div>
 					<div className="flex items-center text-[11px] text-gray-500 dark:text-gray-400 mt-1.5">
 						<svg

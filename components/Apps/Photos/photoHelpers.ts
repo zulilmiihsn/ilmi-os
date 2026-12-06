@@ -88,6 +88,20 @@ export function filterPhotosBySearch(photos: StoredPhoto[], query: string): Stor
 	});
 }
 
+export function isSafePhotoDownloadUrl(url: string): boolean {
+	const trimmed = url.trim();
+	if (!trimmed) return false;
+	const lower = trimmed.toLowerCase();
+	if (
+		lower.startsWith('data:image/') ||
+		lower.startsWith('data:video/') ||
+		lower.startsWith('blob:')
+	) {
+		return true;
+	}
+	return trimmed.startsWith('/') && !trimmed.startsWith('//');
+}
+
 export function resolveDisplayedPhotos(
 	photos: StoredPhoto[],
 	activeTab: PhotosTab,

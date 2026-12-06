@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { generateId } from '../../../utils/id';
 import { triggerHaptic } from '../../../utils/haptic';
-import { Email, MOCK_MAILBOXES_STATIC, loadEmails, saveEmails } from './index';
+import { Email, MOCK_MAILBOXES_STATIC, loadEmailsResult, saveEmails } from './index';
 import { filterDisplayEmails, getMailboxCounts } from './mailSelectors';
 
 export type ViewState = 'mailboxes' | 'list' | 'detail';
@@ -54,9 +54,16 @@ export function useMailState() {
 	const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
 	const [navCount, setNavCount] = useState(0);
 	const [persistError, setPersistError] = useState(false);
+	const [storageCorrupted, setStorageCorrupted] = useState(false);
+	const storageCorruptedRef = useRef(false);
 
 	// Persist emails and surface storage failures instead of silently dropping them.
+	// When stored data was corrupted on load, refuse writes so the raw payload stays recoverable.
 	const commitEmails = (updated: Email[]): boolean => {
+		if (storageCorruptedRef.current) {
+			setPersistError(true);
+			return false;
+		}
 		setEmails(updated);
 		const saved = saveEmails(updated);
 		setPersistError(!saved);
@@ -65,7 +72,12 @@ export function useMailState() {
 
 	useEffect(() => {
 		setMounted(true);
-		setEmails(loadEmails());
+		const loaded = loadEmailsResult();
+		setEmails(loaded.emails);
+		if (loaded.status === 'invalid') {
+			storageCorruptedRef.current = true;
+			setStorageCorrupted(true);
+		}
 	}, []);
 
 	useEffect(() => {
@@ -283,9 +295,7 @@ export function useMailState() {
 	};
 
 	const animationClass =
-		navCount === 0
-			? ''
-			: `animate-in duration-200 md:animate-none ${direction === 'forward' ? 'slide-in-from-right' : 'slide-in-from-left'}`;
+		navCount === 0 ? '' : direction === 'forward' ? 'ios-push-right' : 'ios-push-left';
 
 	return {
 		emails,
@@ -307,6 +317,7 @@ export function useMailState() {
 		selectedForAction,
 		currentView,
 		persistError,
+		storageCorrupted,
 		mailboxesWithCounts,
 		displayEmails,
 		toggleAccount,

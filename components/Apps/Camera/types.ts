@@ -4,6 +4,7 @@ export type ZoomLevel = 0.5 | 1 | 2;
 
 export const CAMERA_MODES: CameraMode[] = ['SLO-MO', 'VIDEO', 'PHOTO', 'SQUARE', 'PANO'];
 export const ZOOM_LEVELS: ZoomLevel[] = [0.5, 1, 2];
+export const FILTER_TYPES: FilterType[] = ['none', 'grayscale', 'sepia', 'vintage', 'cool'];
 
 export const FILTER_LABELS: Record<FilterType, string> = {
 	none: 'Original',

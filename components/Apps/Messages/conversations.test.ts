@@ -1,14 +1,20 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
+	MESSAGES_KEY,
+	SEED_CONVERSATIONS,
+	addIncomingMessage,
 	addMessage,
 	createConversation,
+	deleteConversations,
 	filterConversations,
 	formatDayLabel,
 	formatMessageTime,
 	initials,
 	isValidConversations,
 	lastMessage,
+	loadConversationsResult,
 	markRead,
+	pickAutoReply,
 	type Conversation,
 } from './conversations';
 
@@ -54,6 +60,13 @@ describe('messages store helpers', () => {
 		expect(lastMessage(convo({ messages: [] }))).toBeNull();
 	});
 
+	it('deletes selected conversations by id', () => {
+		const convos = [convo({ id: 'a', name: 'Ilham' }), convo({ id: 'b', name: 'Kurir' })];
+		expect(deleteConversations(convos, new Set())).toBe(convos);
+		expect(deleteConversations(convos, new Set(['a'])).map(c => c.id)).toEqual(['b']);
+		expect(deleteConversations(convos, new Set(['a', 'b']))).toEqual([]);
+	});
+
 	it('filters by name or text', () => {
 		const convos = [convo({ id: 'a', name: 'Ilham' }), convo({ id: 'b', name: 'Kurir' })];
 		expect(filterConversations(convos, '').map(c => c.id)).toEqual(['a', 'b']);
@@ -85,5 +98,76 @@ describe('messages store helpers', () => {
 		expect(initials('Ilham Maulana')).toBe('IM');
 		expect(initials('kurir')).toBe('K');
 		expect(initials('  ')).toBe('?');
+	});
+
+	it('appends incoming replies and picks contextual auto-replies', () => {
+		const next = addIncomingMessage([convo()], 'c1', '  Siap!  ');
+		expect(next[0]?.messages).toHaveLength(3);
+		expect(next[0]?.messages[2]).toMatchObject({ fromMe: false, text: 'Siap!' });
+		expect(addIncomingMessage([convo()], 'c1', '   ')[0]?.messages).toHaveLength(2);
+		expect(pickAutoReply('Ilham', 'Halo bro')).toContain('Halo');
+		expect(pickAutoReply('Ilham', 'On my way')).toContain('dekat');
+		expect(pickAutoReply('Ilham', 'Jadi gak?')).toContain('cek');
+		expect(pickAutoReply('Kurir Paket', 'Sudah diterima')).toContain('konfirmasinya');
+	});
+});
+
+describe('messages storage corruption detection', () => {
+	const holder = globalThis as unknown as { window?: unknown; localStorage?: Storage };
+	const origWindow = holder.window;
+	const origStorage = holder.localStorage;
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		holder.window = origWindow;
+		holder.localStorage = origStorage;
+	});
+
+	function installStorage(initial?: Record<string, string>) {
+		const map = new Map<string, string>(Object.entries(initial ?? {}));
+		const storage = {
+			getItem: (k: string) => (map.has(k) ? (map.get(k) ?? null) : null),
+			setItem: (k: string, v: string) => {
+				map.set(k, v);
+			},
+			removeItem: (k: string) => {
+				map.delete(k);
+			},
+			clear: () => map.clear(),
+			key: (i: number) => Array.from(map.keys())[i] ?? null,
+			get length() {
+				return map.size;
+			},
+		} as unknown as Storage;
+		holder.localStorage = storage;
+		holder.window = { localStorage: storage };
+		return map;
+	}
+
+	it('distinguishes absent, valid-empty, and corrupted payloads without overwriting storage', () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		installStorage();
+		expect(loadConversationsResult()).toEqual({
+			conversations: SEED_CONVERSATIONS,
+			corrupted: false,
+		});
+
+		installStorage({ [MESSAGES_KEY]: '[]' });
+		expect(loadConversationsResult()).toEqual({ conversations: [], corrupted: false });
+
+		const invalidMap = installStorage({ [MESSAGES_KEY]: '{broken' });
+		expect(loadConversationsResult()).toEqual({
+			conversations: SEED_CONVERSATIONS,
+			corrupted: true,
+		});
+		expect(invalidMap.get(MESSAGES_KEY)).toBe('{broken');
+
+		const wrongShapeMap = installStorage({ [MESSAGES_KEY]: JSON.stringify([{ bad: true }]) });
+		expect(loadConversationsResult()).toEqual({
+			conversations: SEED_CONVERSATIONS,
+			corrupted: true,
+		});
+		expect(wrongShapeMap.get(MESSAGES_KEY)).toBe(JSON.stringify([{ bad: true }]));
 	});
 });

@@ -29,17 +29,50 @@ function ComposeModal({
 	const [isClosing, setIsClosing] = useState(false);
 	const [isVisible, setIsVisible] = useState(false);
 	const modalRef = useRef<HTMLDivElement>(null);
+	const closedRef = useRef(false);
+	const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const onCloseRef = useRef(onClose);
+	onCloseRef.current = onClose;
 	// Mounted only while open: restores focus on send/close/unmount.
 	useRestoreFocus(true, modalRef);
 	useFocusTrap(true, modalRef);
 
+	const finishClose = () => {
+		if (closedRef.current) return;
+		closedRef.current = true;
+		if (closeTimerRef.current !== null) {
+			clearTimeout(closeTimerRef.current);
+			closeTimerRef.current = null;
+		}
+		onCloseRef.current();
+	};
+
 	useEffect(() => {
-		requestAnimationFrame(() => setIsVisible(true));
+		const frameId = requestAnimationFrame(() => setIsVisible(true));
+		return () => {
+			cancelAnimationFrame(frameId);
+			if (closeTimerRef.current !== null) {
+				clearTimeout(closeTimerRef.current);
+				closeTimerRef.current = null;
+			}
+		};
 	}, []);
 
 	const handleClose = () => {
 		triggerHaptic('light');
+		if (
+			typeof window !== 'undefined' &&
+			typeof window.matchMedia === 'function' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			finishClose();
+			return;
+		}
 		setIsClosing(true);
+		if (closeTimerRef.current !== null) {
+			clearTimeout(closeTimerRef.current);
+		}
+		closeTimerRef.current = setTimeout(finishClose, 280);
 	};
 
 	const handleSend = () => {
@@ -55,12 +88,12 @@ function ComposeModal({
 
 	const handleTransitionEnd = (e: React.TransitionEvent) => {
 		if (e.target === modalRef.current && isClosing) {
-			onClose();
+			finishClose();
 		}
 	};
 
 	return (
-		<div className="absolute inset-0 z-50 flex items-end justify-center pointer-events-none">
+		<div className="absolute inset-0 z-50 flex items-end @2xl:items-center justify-center @2xl:p-6 pointer-events-none">
 			{/* Backdrop */}
 			<div
 				className={`absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300 pointer-events-auto ${
@@ -69,7 +102,7 @@ function ComposeModal({
 				onClick={handleClose}
 			/>
 
-			{/* iOS Sheet Modal */}
+			{/* iOS Slide-up Sheet on Mobile / Centered Floating Card on Desktop */}
 			<div
 				ref={modalRef}
 				role="dialog"
@@ -78,18 +111,25 @@ function ComposeModal({
 				onKeyDown={e => {
 					if (e.key === 'Escape') handleClose();
 				}}
-				className={`w-full h-[92%] rounded-t-2xl shadow-2xl flex flex-col pointer-events-auto transition-transform duration-300 ease-out transform ${
-					darkMode ? 'bg-[#1c1c1e] text-white' : 'bg-white text-black'
-				} ${isVisible && !isClosing ? 'translate-y-0' : 'translate-y-full'}`}
+				className={`relative w-full h-[92%] rounded-t-2xl @2xl:max-w-[540px] @2xl:h-auto @2xl:max-h-[85%] @2xl:rounded-2xl @2xl:border shadow-2xl flex flex-col overflow-hidden pointer-events-auto transition-all duration-300 ease-out transform ${
+					darkMode
+						? 'bg-[#1c1c1e] text-white @2xl:border-white/15'
+						: 'bg-white text-black @2xl:border-black/10'
+				} ${
+					isVisible && !isClosing
+						? 'translate-y-0 @2xl:scale-100 @2xl:opacity-100'
+						: 'translate-y-full @2xl:translate-y-0 @2xl:scale-95 @2xl:opacity-0'
+				}`}
 				onTransitionEnd={handleTransitionEnd}
 			>
 				{/* Header */}
 				<div
-					className={`flex items-center justify-between px-4 py-3 border-b ${
+					className={`flex items-center justify-between px-4 py-3 border-b shrink-0 ${
 						darkMode ? 'border-white/10' : 'border-gray-100'
 					}`}
 				>
 					<button
+						type="button"
 						onClick={handleClose}
 						className="text-ios-blue text-base font-normal active:opacity-50 transition-opacity"
 					>
@@ -97,10 +137,11 @@ function ComposeModal({
 					</button>
 					<span className="font-semibold text-base">New Message</span>
 					<button
+						type="button"
 						onClick={handleSend}
 						disabled={!to.trim()}
 						className={`font-semibold text-base transition-opacity ${
-							to.trim() ? 'text-ios-blue active:opacity-50' : 'text-gray-300 dark:text-gray-600'
+							to.trim() ? 'text-ios-blue active:opacity-50' : 'text-gray-500/50 dark:text-gray-400/50'
 						}`}
 					>
 						Send
@@ -117,7 +158,7 @@ function ComposeModal({
 				)}
 
 				{/* Fields */}
-				<div className="flex flex-col text-sm">
+				<div className="flex flex-col text-sm shrink-0">
 					<div
 						className={`flex items-center px-4 py-2.5 border-b ${
 							darkMode ? 'border-white/10' : 'border-gray-100'
@@ -130,7 +171,7 @@ function ComposeModal({
 							onChange={e => setTo(e.target.value)}
 							placeholder="recipient@example.com"
 							aria-label="To"
-							className="flex-1 bg-transparent outline-none text-sm placeholder-gray-400"
+							className="flex-1 bg-transparent outline-none text-sm placeholder-gray-500 dark:placeholder-gray-400"
 							autoFocus={!initialTo}
 						/>
 					</div>
@@ -154,7 +195,7 @@ function ComposeModal({
 							onChange={e => setSubject(e.target.value)}
 							placeholder="Subject"
 							aria-label="Subject"
-							className="flex-1 bg-transparent outline-none text-sm placeholder-gray-400"
+							className="flex-1 bg-transparent outline-none text-sm placeholder-gray-500 dark:placeholder-gray-400"
 						/>
 					</div>
 				</div>
@@ -163,7 +204,7 @@ function ComposeModal({
 				<textarea
 					value={body}
 					onChange={e => setBody(e.target.value)}
-					className="flex-1 p-4 bg-transparent outline-none resize-none text-[15px] leading-relaxed placeholder-gray-400"
+					className="flex-1 min-h-[200px] p-4 bg-transparent outline-none resize-none text-[15px] leading-relaxed placeholder-gray-500 dark:placeholder-gray-400"
 					placeholder="Sent from iLmi Mail"
 					aria-label="Message body"
 					autoFocus={Boolean(initialTo)}

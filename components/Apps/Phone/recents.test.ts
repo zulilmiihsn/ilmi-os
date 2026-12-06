@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
+	FAVORITES_KEY,
+	RECENTS_KEY,
 	addCallLog,
 	addFavorite,
 	removeFavorite,
@@ -7,6 +9,8 @@ import {
 	formatCallTime,
 	isValidCallLog,
 	isValidFavorites,
+	loadFavoritesResult,
+	loadRecentsResult,
 	type CallLogEntry,
 } from './recents';
 
@@ -76,5 +80,59 @@ describe('phone recents', () => {
 		expect(removeFavorite(addFavorite(one, '555-0200'), '555-0100').map(e => e.number)).toEqual([
 			'555-0200',
 		]);
+	});
+});
+
+describe('phone storage corruption detection', () => {
+	const holder = globalThis as unknown as { window?: unknown; localStorage?: Storage };
+	const origWindow = holder.window;
+	const origStorage = holder.localStorage;
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		holder.window = origWindow;
+		holder.localStorage = origStorage;
+	});
+
+	function installStorage(initial?: Record<string, string>) {
+		const map = new Map<string, string>(Object.entries(initial ?? {}));
+		const storage = {
+			getItem: (k: string) => (map.has(k) ? (map.get(k) ?? null) : null),
+			setItem: (k: string, v: string) => {
+				map.set(k, v);
+			},
+			removeItem: (k: string) => {
+				map.delete(k);
+			},
+			clear: () => map.clear(),
+			key: (i: number) => Array.from(map.keys())[i] ?? null,
+			get length() {
+				return map.size;
+			},
+		} as unknown as Storage;
+		holder.localStorage = storage;
+		holder.window = { localStorage: storage };
+		return map;
+	}
+
+	it('flags corrupt recents and favorites without modifying stored payloads', () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		installStorage();
+		expect(loadRecentsResult()).toEqual({ data: [], corrupted: false });
+		expect(loadFavoritesResult()).toEqual({ data: [], corrupted: false });
+
+		installStorage({ [RECENTS_KEY]: '[]', [FAVORITES_KEY]: '[]' });
+		expect(loadRecentsResult()).toEqual({ data: [], corrupted: false });
+		expect(loadFavoritesResult()).toEqual({ data: [], corrupted: false });
+
+		const map = installStorage({
+			[RECENTS_KEY]: '{broken',
+			[FAVORITES_KEY]: JSON.stringify([{ number: 42 }]),
+		});
+		expect(loadRecentsResult()).toEqual({ data: [], corrupted: true });
+		expect(loadFavoritesResult()).toEqual({ data: [], corrupted: true });
+		expect(map.get(RECENTS_KEY)).toBe('{broken');
+		expect(map.get(FAVORITES_KEY)).toBe(JSON.stringify([{ number: 42 }]));
 	});
 });

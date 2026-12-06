@@ -14,6 +14,7 @@ import type { FileItem, FolderPath } from './types';
 import { migrateLegacyFilesStorage } from './utils';
 
 export type SortMode = 'name-asc' | 'name-desc' | 'date-desc' | 'date-asc';
+const MAX_TEXT_UPLOAD_BYTES = 512 * 1024;
 const SORT_ORDER: SortMode[] = ['name-asc', 'name-desc', 'date-desc', 'date-asc'];
 export const SORT_LABELS: Record<SortMode, string> = {
 	'name-asc': 'Name A–Z',
@@ -52,6 +53,9 @@ export function useFilesState() {
 	const [navigationDirection, setNavigationDirection] = useState<'forward' | 'back' | null>(null);
 	const [isAnimating, setIsAnimating] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const folderPathRef = useRef<FolderPath[]>(folderPath);
+	folderPathRef.current = folderPath;
 
 	useEffect(() => {
 		const timer = longPressTimer;
@@ -59,6 +63,15 @@ export function useFilesState() {
 			if (timer) clearTimeout(timer);
 		};
 	}, [longPressTimer]);
+
+	useEffect(() => {
+		return () => {
+			if (navTimerRef.current) {
+				clearTimeout(navTimerRef.current);
+				navTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	useEffect(() => {
 		const result = migrateLegacyFilesStorage();
@@ -86,15 +99,24 @@ export function useFilesState() {
 			if (!list || list.length === 0) return;
 			triggerHaptic('medium');
 			let failed = false;
+			let oversized = false;
 			for (const f of Array.from(list)) {
 				const isText =
 					f.type.startsWith('text/') ||
 					/\.(txt|md|json|csv|log|xml|html?|css|js|ts|tsx)$/i.test(f.name);
+				if (isText && f.size > MAX_TEXT_UPLOAD_BYTES) {
+					oversized = true;
+					continue;
+				}
 				const content = isText ? await f.text().catch(() => '') : '';
 				if (!createFile(f.name, currentFolderId, content, f.size)) failed = true;
 			}
-			if (failed) {
+			if (oversized) {
+				setPersistError('Text files larger than 512 KB cannot be stored in browser storage.');
+			} else if (failed) {
 				setPersistError('Could not save uploaded file(s). Storage may be unavailable.');
+			} else {
+				setPersistError(null);
 			}
 			loadItems();
 		},
@@ -147,19 +169,28 @@ export function useFilesState() {
 
 	const enrichedItems = useMemo(
 		() =>
-			sortedItems.map((item: FileItem) =>
-				item.type === 'folder' ? { ...item, itemCount: `${getItemCount(item.id)} items` } : item
-			),
+			sortedItems.map((item: FileItem) => {
+				if (item.type !== 'folder') return item;
+				const count = getItemCount(item.id);
+				return { ...item, itemCount: `${count} ${count === 1 ? 'item' : 'items'}` };
+			}),
 		[sortedItems]
 	);
 
 	const handleItemClick = (item: FileItem) => {
 		if (item.type === 'folder' && activeTab === 'browse') {
+			if (navTimerRef.current) {
+				clearTimeout(navTimerRef.current);
+				navTimerRef.current = null;
+			}
 			setNavigationDirection('forward');
 			setIsAnimating(true);
-			setTimeout(() => {
+			navTimerRef.current = setTimeout(() => {
+				navTimerRef.current = null;
+				const nextPath = [...folderPathRef.current, { id: item.id, name: item.name }];
+				folderPathRef.current = nextPath;
 				setCurrentFolderId(item.id);
-				setFolderPath([...folderPath, { id: item.id, name: item.name }]);
+				setFolderPath(nextPath);
 				setSearchQuery('');
 				setIsAnimating(false);
 			}, 150);
@@ -172,11 +203,22 @@ export function useFilesState() {
 	};
 
 	const handleBack = () => {
-		if (folderPath.length > 1) {
+		if (folderPathRef.current.length > 1) {
+			if (navTimerRef.current) {
+				clearTimeout(navTimerRef.current);
+				navTimerRef.current = null;
+			}
 			setNavigationDirection('back');
 			setIsAnimating(true);
-			setTimeout(() => {
-				const newPath = folderPath.slice(0, -1);
+			navTimerRef.current = setTimeout(() => {
+				navTimerRef.current = null;
+				const current = folderPathRef.current;
+				if (current.length <= 1) {
+					setIsAnimating(false);
+					return;
+				}
+				const newPath = current.slice(0, -1);
+				folderPathRef.current = newPath;
 				setFolderPath(newPath);
 				const parent = newPath[newPath.length - 1];
 				setCurrentFolderId(parent?.id ?? null);
@@ -187,10 +229,18 @@ export function useFilesState() {
 	};
 
 	const handleTabChange = (tab: 'recents' | 'shared' | 'browse') => {
+		if (navTimerRef.current) {
+			clearTimeout(navTimerRef.current);
+			navTimerRef.current = null;
+			setIsAnimating(false);
+		}
 		setActiveTab(tab);
 		setSearchQuery('');
-		if (tab === 'browse' && folderPath.length > 1) {
-			setFolderPath([{ id: null, name: 'On My iPhone' }]);
+		setShowActionMenu(false);
+		if (tab === 'browse' && folderPathRef.current.length > 1) {
+			const rootPath: FolderPath[] = [{ id: null, name: 'On My iPhone' }];
+			folderPathRef.current = rootPath;
+			setFolderPath(rootPath);
 			setCurrentFolderId(null);
 		}
 	};

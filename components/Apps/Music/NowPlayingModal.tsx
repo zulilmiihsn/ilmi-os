@@ -4,7 +4,6 @@ import { useRef } from 'react';
 import Image from 'next/image';
 import {
 	ChevronDown,
-	Heart,
 	Music as MusicIcon,
 	Pause,
 	Play,
@@ -13,6 +12,7 @@ import {
 	Shuffle,
 	SkipBack,
 	SkipForward,
+	Star,
 	Volume1,
 	Volume2,
 } from 'lucide-react';
@@ -118,7 +118,7 @@ export default function NowPlayingModal({
 					aria-pressed={isLiked}
 					className="relative w-11 h-11 flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1 after:content-['']"
 				>
-					<Heart
+					<Star
 						aria-hidden="true"
 						size={20}
 						className={isLiked ? 'text-[#fa2d48]' : 'text-white/70'}

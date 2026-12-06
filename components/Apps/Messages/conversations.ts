@@ -75,22 +75,40 @@ export function isValidConversations(data: unknown): data is Conversation[] {
 	);
 }
 
-/** Invalid payloads render seeds without touching storage. */
-export function loadConversations(): Conversation[] {
-	if (typeof window === 'undefined') return SEED_CONVERSATIONS;
+export interface LoadConversationsResult {
+	conversations: Conversation[];
+	corrupted: boolean;
+}
+
+/** Invalid payloads render seeds without touching storage and flag corruption. */
+export function loadConversationsResult(): LoadConversationsResult {
+	if (typeof window === 'undefined') {
+		return { conversations: SEED_CONVERSATIONS, corrupted: false };
+	}
+	let raw: string | null;
 	try {
-		const raw = window.localStorage.getItem(MESSAGES_KEY);
-		if (!raw) return SEED_CONVERSATIONS;
+		raw = window.localStorage.getItem(MESSAGES_KEY);
+	} catch (error) {
+		console.warn('[Messages] failed to access storage, using seeds', error);
+		return { conversations: SEED_CONVERSATIONS, corrupted: false };
+	}
+	if (raw === null) return { conversations: SEED_CONVERSATIONS, corrupted: false };
+	try {
 		const parsed: unknown = JSON.parse(raw);
 		if (!isValidConversations(parsed)) {
 			console.warn('[Messages] stored data failed validation, using seeds');
-			return SEED_CONVERSATIONS;
+			return { conversations: SEED_CONVERSATIONS, corrupted: true };
 		}
-		return parsed;
+		return { conversations: parsed, corrupted: false };
 	} catch (error) {
 		console.warn('[Messages] failed to load conversations, using seeds', error);
-		return SEED_CONVERSATIONS;
+		return { conversations: SEED_CONVERSATIONS, corrupted: true };
 	}
+}
+
+/** Invalid payloads render seeds without touching storage. */
+export function loadConversations(): Conversation[] {
+	return loadConversationsResult().conversations;
 }
 
 /** Returns true when the conversations were actually persisted. */
@@ -125,6 +143,43 @@ export function addMessage(
 	);
 }
 
+/** Appends a reply from the contact. Pure and testable. */
+export function addIncomingMessage(
+	convos: Conversation[],
+	convoId: string,
+	text: string,
+	sentAt = new Date().toISOString()
+): Conversation[] {
+	const body = text.trim();
+	if (!body) return convos;
+	return convos.map(c =>
+		c.id === convoId
+			? {
+					...c,
+					messages: [...c.messages, { id: generateId('msg'), fromMe: false, text: body, sentAt }],
+				}
+			: c
+	);
+}
+
+/** Picks a short, contextual reply for simulator liveliness. Pure and testable. */
+export function pickAutoReply(contactName: string, userMessage: string): string {
+	const lower = userMessage.toLowerCase();
+	if (/\b(hi|hello|halo|hai|hey|pagi|siang|sore|malam)\b/.test(lower)) {
+		return `Halo! Ada yang bisa dibantu?`;
+	}
+	if (/\b(otw|way|jalan|datang|sampai|jam)\b/.test(lower)) {
+		return 'Siap, kabari kalau sudah dekat ya!';
+	}
+	if (/\?/.test(lower)) {
+		return 'Boleh banget, nanti aku cek dulu ya.';
+	}
+	if (contactName.toLowerCase().includes('kurir')) {
+		return 'Baik pak, terima kasih konfirmasinya.';
+	}
+	return 'Oke siap, noted!';
+}
+
 /** Starts a thread with the first message. Pure and testable. */
 export function createConversation(
 	convos: Conversation[],
@@ -149,6 +204,15 @@ export function createConversation(
 /** Marks a thread read. Pure and testable. */
 export function markRead(convos: Conversation[], convoId: string): Conversation[] {
 	return convos.map(c => (c.id === convoId ? { ...c, read: true } : c));
+}
+
+/** Removes threads whose ids are in the set. Pure and testable. */
+export function deleteConversations(
+	convos: Conversation[],
+	ids: ReadonlySet<string>
+): Conversation[] {
+	if (ids.size === 0) return convos;
+	return convos.filter(c => !ids.has(c.id));
 }
 
 /** Latest message of a thread, if any. */

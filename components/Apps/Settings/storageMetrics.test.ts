@@ -49,4 +49,28 @@ describe('storageMetrics', () => {
 		expect(breakdown.totalBytes).toBeGreaterThan(0);
 		expect(formatStorageSummary(breakdown)).toContain('items ·');
 	});
+
+	it('unwraps versioned { version: 1, data: [...] } Notes payloads accurately', () => {
+		localStorage.setItem(
+			'ilmi:notes:v1',
+			JSON.stringify({
+				version: 1,
+				data: [
+					{ id: 'n1', title: 'First' },
+					{ id: 'n2', title: 'Second' },
+				],
+			})
+		);
+
+		const breakdown = computeStorageBreakdown();
+		const notesCategory = breakdown.categories.find(c => c.id === 'notes');
+		expect(notesCategory?.itemCount).toBe(2);
+		expect(notesCategory?.bytes).toBeGreaterThan(0);
+
+		localStorage.setItem('ilmi:notes:v1', JSON.stringify({ version: 1, data: [] }));
+		expect(computeStorageBreakdown().categories.find(c => c.id === 'notes')?.itemCount).toBe(0);
+
+		localStorage.setItem('ilmi:notes:v1', '{invalid');
+		expect(computeStorageBreakdown().categories.find(c => c.id === 'notes')?.itemCount).toBe(0);
+	});
 });

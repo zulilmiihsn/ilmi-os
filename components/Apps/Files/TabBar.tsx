@@ -1,6 +1,5 @@
 'use client';
 
-import { Clock, Folder, Users } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
 
 type FilesTabId = 'recents' | 'shared' | 'browse';
@@ -18,27 +17,94 @@ const TABS: { id: FilesTabId; label: string }[] = [
 ];
 
 function renderTabIcon(id: FilesTabId, isActive: boolean) {
-	const className = `w-5 h-5 mb-0.5 ${isActive ? 'stroke-[2.2]' : 'stroke-[1.7]'}`;
 	switch (id) {
 		case 'recents':
-			return <Clock aria-hidden="true" className={className} />;
+			return isActive ? (
+				<svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="none">
+					<defs>
+						<mask id="files-tab-recents-mask">
+							<rect width="24" height="24" fill="white" />
+							<path
+								d="M12 7v5.2l3.4 2"
+								stroke="black"
+								strokeWidth="2.1"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+						</mask>
+					</defs>
+					<circle cx="12" cy="12" r="9.5" fill="currentColor" mask="url(#files-tab-recents-mask)" />
+				</svg>
+			) : (
+				<svg
+					aria-hidden="true"
+					className="w-6 h-6"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.7"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+				>
+					<circle cx="12" cy="12" r="9.25" />
+					<path d="M12 7.2V12l3.2 1.9" />
+				</svg>
+			);
 		case 'shared':
-			return <Users aria-hidden="true" className={className} />;
+			return isActive ? (
+				<svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+					<circle cx="9.2" cy="8.5" r="3.4" />
+					<path d="M2.6 19.2c0-3.2 2.9-5.4 6.6-5.4s6.6 2.2 6.6 5.4c0 .5-.4.8-.9.8H3.5c-.5 0-.9-.3-.9-.8Z" />
+					<circle cx="16.4" cy="9.6" r="2.6" />
+					<path d="M16.2 13.7c2.7.2 5.2 1.9 5.2 4.7 0 .5-.4.8-.9.8h-3.6c.1-.3.1-.6.1-.9 0-1.9-.6-3.4-1.7-4.5.3-.1.6-.1.9-.1Z" />
+				</svg>
+			) : (
+				<svg
+					aria-hidden="true"
+					className="w-6 h-6"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.7"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+				>
+					<circle cx="9.2" cy="8.5" r="3.2" />
+					<path d="M3 19.2c0-2.9 2.7-5 6.2-5s6.2 2.1 6.2 5" />
+					<circle cx="16.5" cy="9.5" r="2.4" />
+					<path d="M17.2 14.3c2.2.5 3.8 2.1 3.8 4.4" />
+				</svg>
+			);
 		case 'browse':
-			return <Folder aria-hidden="true" className={className} />;
+			return isActive ? (
+				<svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+					<path d="M3.5 5.25C2.67 5.25 2 5.92 2 6.75v10.75C2 18.88 3.12 20 4.5 20h15c1.38 0 2.5-1.12 2.5-2.5V9.25c0-1.38-1.12-2.5-2.5-2.5h-7.35a1.5 1.5 0 0 1-1.18-.58l-.68-.86a1.5 1.5 0 0 0-1.18-.56H3.5Z" />
+				</svg>
+			) : (
+				<svg
+					aria-hidden="true"
+					className="w-6 h-6"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.7"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+				>
+					<path d="M3.5 5.5h5.2c.46 0 .89.21 1.17.57l.86 1.1c.28.36.71.58 1.17.58H19.5A2 2 0 0 1 21.5 9.75v7.75a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2Z" />
+				</svg>
+			);
 	}
 }
 
-export default function TabBar({ activeTab, onTabChange, darkMode }: TabBarProps) {
+export default function TabBar({ activeTab, onTabChange }: TabBarProps) {
 	return (
-		<div className="pb-safe absolute bottom-3 left-4 right-4 z-20 flex justify-center pointer-events-none select-none">
-			<div
-				role="tablist"
-				aria-label="Files navigation"
-				className={`w-full max-w-[340px] px-3 py-2 rounded-full backdrop-blur-2xl flex items-center justify-around border shadow-[0_8px_20px_-4px_rgba(0,0,0,0.08)] pointer-events-auto transition-colors ${
-					darkMode ? 'bg-[#1c1c1e]/85 border-white/15' : 'bg-white/85 border-black/5'
-				}`}
-			>
+		<div
+			role="tablist"
+			aria-label="Files navigation"
+			className="ios-floating-dock-inset pb-safe shrink-0 px-4 pt-1.5 select-none"
+		>
+			<div className="ios-glass-pill h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
 				{TABS.map(tab => {
 					const isActive = activeTab === tab.id;
 					return (
@@ -51,14 +117,14 @@ export default function TabBar({ activeTab, onTabChange, darkMode }: TabBarProps
 								triggerHaptic('light');
 								onTabChange(tab.id);
 							}}
-							className={`relative flex flex-col items-center justify-center py-1.5 px-4 rounded-full transition-all duration-200 active:scale-90 ${
-								isActive
-									? 'text-ios-blue bg-ios-blue/10'
-									: 'text-ios-gray hover:text-gray-900 dark:hover:text-white'
+							className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+								isActive ? 'ios-glass-tab-active text-ios-blue' : 'text-ios-gray'
 							}`}
 						>
 							{renderTabIcon(tab.id, isActive)}
-							<span className="text-[11px] font-medium tracking-tight">{tab.label}</span>
+							<span className="text-[10px] font-medium leading-[12px] tracking-tight">
+								{tab.label}
+							</span>
 						</button>
 					);
 				})}

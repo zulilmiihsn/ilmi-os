@@ -113,22 +113,37 @@ export function decodeEmails(payload: unknown): Email[] | null {
 	return emails;
 }
 
-export const loadEmails = (): Email[] => {
-	if (typeof window === 'undefined') return SEED_EMAILS;
+export type MailLoadStatus = 'ok' | 'absent' | 'invalid' | 'unavailable';
+
+export interface MailLoadResult {
+	emails: Email[];
+	status: MailLoadStatus;
+}
+
+export const loadEmailsResult = (): MailLoadResult => {
+	if (typeof window === 'undefined') return { emails: SEED_EMAILS, status: 'unavailable' };
+	let stored: string | null;
 	try {
-		const stored = window.localStorage.getItem(STORAGE_KEY);
-		if (!stored) return SEED_EMAILS;
+		stored = window.localStorage.getItem(STORAGE_KEY);
+	} catch (e) {
+		console.warn('[Mail] storage unavailable, using seeds', e);
+		return { emails: SEED_EMAILS, status: 'unavailable' };
+	}
+	if (stored === null) return { emails: SEED_EMAILS, status: 'absent' };
+	try {
 		const decoded = decodeEmails(JSON.parse(stored));
 		if (!decoded) {
 			console.warn('[Mail] stored data failed validation, using seeds');
-			return SEED_EMAILS;
+			return { emails: SEED_EMAILS, status: 'invalid' };
 		}
-		return decoded;
+		return { emails: decoded, status: 'ok' };
 	} catch (e) {
 		console.warn('[Mail] failed to load emails, using seeds', e);
-		return SEED_EMAILS;
+		return { emails: SEED_EMAILS, status: 'invalid' };
 	}
 };
+
+export const loadEmails = (): Email[] => loadEmailsResult().emails;
 
 /** Returns true when the emails were actually persisted. */
 export const saveEmails = (emails: Email[]): boolean => {

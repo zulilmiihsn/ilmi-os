@@ -41,6 +41,10 @@ export const formatDateStr = (date: Date) => {
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
+export function isHolidayEvent(event: CalendarEvent): boolean {
+	return event.title === 'Christmas' || event.title === 'New Year';
+}
+
 export function getDefaultCalendarEvents(now = new Date()): CalendarEvent[] {
 	return [
 		{ date: formatDateStr(new Date(now.getFullYear(), 11, 25)), title: 'Christmas' },
@@ -71,6 +75,7 @@ export function decodeCalendarEvents(payload: unknown): CalendarEvent[] | null {
 export interface CalendarLoadResult {
 	events: CalendarEvent[];
 	skipInitialSave: boolean;
+	storageCorrupted: boolean;
 }
 
 export function resolveInitialCalendarEvents(
@@ -80,10 +85,10 @@ export function resolveInitialCalendarEvents(
 ): CalendarLoadResult {
 	const decoded = stored === null ? null : decodeCalendarEvents(stored);
 	if (decoded) {
-		return { events: decoded, skipInitialSave: false };
+		return { events: decoded, skipInitialSave: false, storageCorrupted: false };
 	}
 	if (destinationPresent) {
-		return { events: defaults, skipInitialSave: true };
+		return { events: defaults, skipInitialSave: true, storageCorrupted: true };
 	}
-	return { events: defaults, skipInitialSave: false };
+	return { events: defaults, skipInitialSave: false, storageCorrupted: false };
 }

@@ -19,18 +19,21 @@ export default function Files() {
 	const state = useFilesState();
 
 	const currentPathName = state.folderPath[state.folderPath.length - 1]?.name ?? '';
+	const parentPathName = state.folderPath[state.folderPath.length - 2]?.name ?? 'Browse';
 
 	if (!state.mounted) return null;
 
 	const theme = {
-		bg: darkMode ? 'bg-black' : 'bg-ios-gray6',
+		bg: darkMode ? 'bg-black' : 'bg-white',
 		text: darkMode ? 'text-white' : 'text-black',
 		textSecondary: darkMode ? 'text-ios-gray' : 'text-gray-700',
 		textMuted: 'text-ios-gray',
-		headerBg: darkMode ? 'bg-black border-ios-dark-separator' : 'bg-white border-ios-separator',
-		searchBg: darkMode ? 'bg-ios-dark-gray6' : 'bg-ios-gray5',
-		searchPlaceholder: 'placeholder-gray-500',
-		itemBg: darkMode ? 'bg-ios-dark-gray6' : 'bg-white',
+		headerBg: darkMode ? 'bg-black border-ios-dark-separator' : 'bg-white border-ios-separator/60',
+		searchBg: 'bg-[#767680]/12 dark:bg-[#767680]/24',
+		searchPlaceholder: 'placeholder-[#3c3c43]/60 dark:placeholder-[#ebebf5]/60',
+		itemBg: darkMode
+			? 'bg-ios-dark-gray6 border border-white/8'
+			: 'bg-[#f2f2f7] border border-black/5',
 		itemIconFolder: 'text-ios-blue',
 		itemIconFile: 'text-ios-gray',
 		activeTab: 'text-ios-blue',
@@ -43,7 +46,7 @@ export default function Files() {
 			{state.persistError && (
 				<div
 					role="alert"
-					className="shrink-0 mx-4 mt-2 px-3 py-2 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
+					className="relative z-[60] shrink-0 mx-4 mt-2 px-3 py-2 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
 				>
 					{state.persistError}
 				</div>
@@ -53,6 +56,7 @@ export default function Files() {
 				activeTab={state.activeTab}
 				canGoBack={state.activeTab === 'browse' && state.folderPath.length > 1}
 				currentPathName={currentPathName}
+				parentPathName={parentPathName}
 				searchQuery={state.searchQuery}
 				onSearchChange={state.setSearchQuery}
 				onBack={state.handleBack}
@@ -104,7 +108,7 @@ export default function Files() {
 			/>
 
 			<ActionMenu
-				isOpen={state.showActionMenu}
+				isOpen={state.showActionMenu && state.activeTab !== 'shared'}
 				onClose={() => state.setShowActionMenu(false)}
 				onNewFolder={() => {
 					state.setShowActionMenu(false);

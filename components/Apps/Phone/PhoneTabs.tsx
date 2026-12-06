@@ -20,7 +20,9 @@ export function FavoritesTab({ favorites, darkMode, onCall, onRemoveFavorite }: 
 	return (
 		<>
 			<div className="pt-3 px-4 pb-2 shrink-0">
-				<h1 className="text-ios-large-title">Favorites</h1>
+				<h1 className="text-ios-large-title md:text-[20px] md:font-semibold md:tracking-tight">
+					Favorites
+				</h1>
 			</div>
 			<div className="flex-1 overflow-y-auto pb-4">
 				{favorites.length === 0 ? (
@@ -31,7 +33,9 @@ export function FavoritesTab({ favorites, darkMode, onCall, onRemoveFavorite }: 
 				) : (
 					<div
 						className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${
-							darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'
+							darkMode
+								? 'bg-[#1c1c1e] md:bg-[#262629] border-white/10'
+								: 'bg-white border-black/5'
 						}`}
 					>
 						{favorites.map((fav, i) => (
@@ -85,7 +89,7 @@ export function RecentsTab({ recents, darkMode, onCall, onClearRecents }: Recent
 		<>
 			<div className="pt-3 px-4 pb-2 shrink-0">
 				<div className="flex items-center justify-between mb-2">
-					<span className="w-12" aria-hidden="true" />
+					<span className="min-w-14" aria-hidden="true" />
 					<div
 						role="group"
 						aria-label="Filter recent calls"
@@ -109,20 +113,22 @@ export function RecentsTab({ recents, darkMode, onCall, onClearRecents }: Recent
 							</button>
 						))}
 					</div>
-					<div className="w-12 flex justify-end">
+					<div className="min-w-14 flex justify-end">
 						{recents.length > 0 && (
 							<button
 								type="button"
 								onClick={onClearRecents}
 								aria-label="Clear recents"
-								className="text-xs font-medium text-ios-blue active:opacity-50 transition-opacity"
+								className="text-[17px] md:text-xs font-normal md:font-medium text-ios-blue active:opacity-50 transition-opacity"
 							>
 								Clear
 							</button>
 						)}
 					</div>
 				</div>
-				<h1 className="text-ios-large-title">Recents</h1>
+				<h1 className="text-ios-large-title md:text-[20px] md:font-semibold md:tracking-tight">
+					Recents
+				</h1>
 			</div>
 			<div className="flex-1 overflow-y-auto pb-4">
 				{displayed.length === 0 ? (
@@ -139,7 +145,9 @@ export function RecentsTab({ recents, darkMode, onCall, onClearRecents }: Recent
 				) : (
 					<div
 						className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${
-							darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'
+							darkMode
+								? 'bg-[#1c1c1e] md:bg-[#262629] border-white/10'
+								: 'bg-white border-black/5'
 						}`}
 					>
 						{displayed.map((entry, i) => (
@@ -189,22 +197,25 @@ export function ContactsTab({
 	return (
 		<>
 			<div className="pt-3 px-4 pb-2 shrink-0">
-				<h1 className="text-ios-large-title">Contacts</h1>
+				<h1 className="text-ios-large-title md:text-[20px] md:font-semibold md:tracking-tight">
+					Contacts
+				</h1>
 			</div>
 			<div className="px-4 pb-3 shrink-0">
-				<div className="flex items-center rounded-xl px-3 py-2 border bg-black/5 dark:bg-white/10 border-black/5 dark:border-white/10">
+				<div className="flex items-center rounded-xl md:rounded-[8px] px-3 py-2 md:py-1.5 border bg-black/5 dark:bg-white/10 border-black/5 dark:border-white/10">
 					<Search
 						aria-hidden="true"
 						size={14}
 						className="text-gray-500 dark:text-gray-400 mr-2 shrink-0"
 					/>
 					<input
-						type="text"
+						type="search"
+						autoComplete="off"
 						value={contactQuery}
 						onChange={e => onContactQueryChange(e.target.value)}
 						placeholder="Search"
 						aria-label="Search contacts"
-						className="flex-1 bg-transparent border-none outline-none text-sm placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
+						className="flex-1 bg-transparent border-none outline-none text-sm placeholder-gray-500 dark:placeholder-gray-400 min-w-0 [&::-webkit-search-cancel-button]:hidden"
 					/>
 					{contactQuery && (
 						<button
@@ -227,7 +238,9 @@ export function ContactsTab({
 				) : (
 					<div
 						className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${
-							darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'
+							darkMode
+								? 'bg-[#1c1c1e] md:bg-[#262629] border-white/10'
+								: 'bg-white border-black/5'
 						}`}
 					>
 						{contacts.map((c, i) => (
@@ -257,7 +270,9 @@ export function VoicemailTab() {
 	return (
 		<>
 			<div className="pt-3 px-4 pb-2 shrink-0">
-				<h1 className="text-ios-large-title">Voicemail</h1>
+				<h1 className="text-ios-large-title md:text-[20px] md:font-semibold md:tracking-tight">
+					Voicemail
+				</h1>
 			</div>
 			<div className="flex-1 overflow-y-auto pb-4">
 				<div className="flex flex-col items-center justify-center h-full text-gray-500 dark:text-gray-400 px-8 text-center">

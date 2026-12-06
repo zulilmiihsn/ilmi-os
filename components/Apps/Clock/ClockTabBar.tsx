@@ -19,31 +19,67 @@ const tabs: { id: TabType; label: string; icon: 'world' | 'alarm' | 'stopwatch' 
 
 function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 	const renderIcon = (icon: string, isActive: boolean) => {
-		const className = 'w-6 h-6 mb-1';
+		const className = 'w-6 h-6';
 
 		switch (icon) {
 			case 'world':
-				return (
+				return isActive ? (
+					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
+						<defs>
+							<mask id="clock-tab-world-mask">
+								<rect width="24" height="24" fill="white" />
+								<path
+									d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 4 9.5 14.5 14.5 0 0 1-4 9.5 14.5 14.5 0 0 1-4-9.5 14.5 14.5 0 0 1 4-9.5Z"
+									stroke="black"
+									strokeWidth="1.7"
+								/>
+							</mask>
+						</defs>
+						<circle cx="12" cy="12" r="9.6" fill="currentColor" mask="url(#clock-tab-world-mask)" />
+					</svg>
+				) : (
 					<svg
 						aria-hidden="true"
 						className={className}
 						fill="none"
 						stroke="currentColor"
-						strokeWidth={isActive ? '2' : '1.5'}
+						strokeWidth="1.6"
 						viewBox="0 0 24 24"
 					>
-						<circle cx="12" cy="12" r="10" />
-						<path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+						<circle cx="12" cy="12" r="9.5" />
+						<path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 4 9.5 14.5 14.5 0 0 1-4 9.5 14.5 14.5 0 0 1-4-9.5 14.5 14.5 0 0 1 4-9.5z" />
 					</svg>
 				);
 			case 'alarm':
-				return (
+				return isActive ? (
+					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
+						<defs>
+							<mask id="clock-tab-alarm-mask">
+								<rect width="24" height="24" fill="white" />
+								<path
+									d="M12 9v4l2.7 1.6"
+									stroke="black"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</mask>
+						</defs>
+						<path
+							d="M5.6 6.2L3.8 4M18.4 6.2l1.8-2.2M8.8 19.6l-1.5 2M15.2 19.6l1.5 2"
+							stroke="currentColor"
+							strokeWidth="2.1"
+							strokeLinecap="round"
+						/>
+						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask="url(#clock-tab-alarm-mask)" />
+					</svg>
+				) : (
 					<svg
 						aria-hidden="true"
 						className={className}
 						fill="none"
 						stroke="currentColor"
-						strokeWidth={isActive ? '2' : '1.5'}
+						strokeWidth="1.6"
 						strokeLinecap="round"
 						strokeLinejoin="round"
 						viewBox="0 0 24 24"
@@ -55,13 +91,35 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 					</svg>
 				);
 			case 'stopwatch':
-				return (
+				return isActive ? (
+					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
+						<defs>
+							<mask id="clock-tab-stopwatch-mask">
+								<rect width="24" height="24" fill="white" />
+								<path
+									d="M12 8.8V13l2.6 2"
+									stroke="black"
+									strokeWidth="2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+								/>
+							</mask>
+						</defs>
+						<path
+							d="M9.8 2.5h4.4M12 2.5V6M18.2 7l1.6-1.6"
+							stroke="currentColor"
+							strokeWidth="2.1"
+							strokeLinecap="round"
+						/>
+						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask="url(#clock-tab-stopwatch-mask)" />
+					</svg>
+				) : (
 					<svg
 						aria-hidden="true"
 						className={className}
 						fill="none"
 						stroke="currentColor"
-						strokeWidth={isActive ? '2' : '1.5'}
+						strokeWidth="1.6"
 						strokeLinecap="round"
 						strokeLinejoin="round"
 						viewBox="0 0 24 24"
@@ -73,13 +131,34 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 					</svg>
 				);
 			case 'timer':
-				return (
+				return isActive ? (
+					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
+						<defs>
+							<mask id="clock-tab-timer-mask">
+								<rect width="24" height="24" fill="white" />
+								<path
+									d="M12 8.2V13"
+									stroke="black"
+									strokeWidth="2.1"
+									strokeLinecap="round"
+								/>
+							</mask>
+						</defs>
+						<path
+							d="M9.8 2.5h4.4M12 2.5V6"
+							stroke="currentColor"
+							strokeWidth="2.1"
+							strokeLinecap="round"
+						/>
+						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask="url(#clock-tab-timer-mask)" />
+					</svg>
+				) : (
 					<svg
 						aria-hidden="true"
 						className={className}
 						fill="none"
 						stroke="currentColor"
-						strokeWidth={isActive ? '2' : '1.5'}
+						strokeWidth="1.6"
 						strokeLinecap="round"
 						strokeLinejoin="round"
 						viewBox="0 0 24 24"
@@ -95,12 +174,12 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 	};
 
 	return (
-		<div className="absolute bottom-[max(env(safe-area-inset-bottom),1rem)] left-4 right-4 z-20 flex items-center justify-center select-none pointer-events-none">
-			<div
-				className="w-full max-w-[360px] px-3 py-2 rounded-full backdrop-blur-2xl flex items-center justify-around border shadow-[0_8px_20px_-4px_rgba(0,0,0,0.08)] bg-white/80 dark:bg-[#1c1c1e]/80 border-black/5 dark:border-white/15 pointer-events-auto"
-				role="tablist"
-				aria-label="Clock sections"
-			>
+		<div
+			role="tablist"
+			aria-label="Clock sections"
+			className="@xl:hidden ios-floating-dock-inset pb-safe shrink-0 px-3.5 pt-1.5 select-none bg-black"
+		>
+			<div className="ios-glass-pill-dark h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
 				{tabs.map(tab => {
 					const isActive = activeTab === tab.id;
 					return (
@@ -111,17 +190,17 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 								triggerHaptic('light');
 								onTabChange(tab.id);
 							}}
-							className={`relative flex flex-col items-center justify-center py-2 px-3 rounded-2xl transition-all duration-200 active:scale-90 after:absolute after:-inset-y-0.5 after:content-[''] ${
-								isActive
-									? 'text-[#ff9f0a]'
-									: 'text-ios-gray hover:text-gray-900 dark:hover:text-white'
+							className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+								isActive ? 'ios-glass-tab-active-dark text-[#ff9f0a]' : 'text-[#8e8e93]'
 							}`}
 							role="tab"
 							aria-selected={isActive}
 							aria-label={tab.label}
 						>
 							{renderIcon(tab.icon, isActive)}
-							<span className="text-[11px] font-medium tracking-tight">{tab.label}</span>
+							<span className="text-[10px] font-medium leading-[12px] tracking-tight">
+								{tab.label}
+							</span>
 						</button>
 					);
 				})}

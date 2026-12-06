@@ -62,11 +62,11 @@ export function SafariToolbar({
 	const isSecure = Boolean(url && url.startsWith('https://'));
 
 	return (
-		<div className="shrink-0 order-last md:order-first flex flex-col bg-white/85 dark:bg-[#1c1c1e]/85 backdrop-blur-2xl border-t border-black/10 dark:border-white/10 md:border-t-0 md:border-b md:bg-[#f5f5f7]/90 md:dark:bg-[#1c1c1e]/90">
-			<div className="flex flex-col md:flex-row md:items-center md:gap-2 md:px-3 md:py-2">
-				{/* Address pill: top on mobile chrome, centered in desktop Safari bar */}
-				<div className="shrink-0 px-3 pt-2 md:p-0 md:order-2 md:flex-1 md:max-w-xl md:mx-auto flex items-center gap-2">
-					<div className="flex-1 flex items-center rounded-full md:rounded-lg px-4 md:px-3 h-11 md:h-8 border backdrop-blur-2xl bg-white/90 dark:bg-[#2c2c2e]/90 border-black/10 dark:border-white/15 shadow-sm md:shadow-none min-w-0">
+		<div className="shrink-0 order-last md:order-first flex flex-col bg-transparent md:border-b md:bg-[#f5f5f7]/90 md:dark:bg-[#1c1c1e]/90 md:border-black/10 md:dark:border-white/10">
+			<div className="ios-floating-dock-inset px-3 pt-1.5 md:p-0 flex flex-col gap-2 md:flex-row md:items-center md:gap-2 md:px-3 md:py-2">
+				{/* Address pill: iOS 26/27 Liquid Glass floating pill on mobile, centered in desktop Safari bar */}
+				<div className="shrink-0 md:p-0 md:order-2 md:flex-1 md:max-w-xl md:mx-auto flex items-center gap-2">
+					<div className="ios-glass-pill md:backdrop-blur-none md:shadow-none flex-1 flex items-center rounded-full md:rounded-lg px-4 md:px-3 h-[46px] md:h-8 md:bg-white/95 md:dark:bg-[#2c2c2e]/95 md:border-black/10 md:dark:border-white/15 min-w-0">
 						{editing ? (
 							<>
 								<input
@@ -160,14 +160,14 @@ export function SafariToolbar({
 					)}
 				</div>
 
-				{/* Action controls: bottom 5-icon bar on iOS, split left/right around address bar on macOS */}
-				<div className="shrink-0 flex items-center justify-around px-6 pt-1.5 pb-[max(env(safe-area-inset-bottom),1.75rem)] md:contents">
+				{/* Action controls: iOS 26/27 floating Liquid Glass pill on mobile, split left/right on macOS */}
+				<div className="ios-glass-pill shrink-0 h-[48px] rounded-full flex items-center justify-around px-3 md:contents">
 					<div className="contents md:flex md:items-center md:gap-0.5 md:order-1">
 						<button
 							onClick={onGoBack}
 							disabled={!active || active.hi < 0}
 							aria-label="Go back"
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
 						>
 							<ChevronLeft aria-hidden="true" size={22} className="md:w-4 md:h-4" />
 						</button>
@@ -175,7 +175,7 @@ export function SafariToolbar({
 							onClick={onGoForward}
 							disabled={!active || active.hi >= active.history.length - 1}
 							aria-label="Go forward"
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
 						>
 							<ChevronRight aria-hidden="true" size={22} className="md:w-4 md:h-4" />
 						</button>
@@ -186,7 +186,7 @@ export function SafariToolbar({
 							onClick={onOpenExternal}
 							disabled={!url}
 							aria-label="Open in browser"
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
 						>
 							<Share aria-hidden="true" size={20} className="md:w-4 md:h-4" />
 						</button>
@@ -195,7 +195,7 @@ export function SafariToolbar({
 							disabled={!url}
 							aria-label={saved ? 'Remove bookmark' : 'Add bookmark'}
 							aria-pressed={saved}
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
 						>
 							<Bookmark
 								aria-hidden="true"
@@ -207,7 +207,7 @@ export function SafariToolbar({
 						<button
 							onClick={onShowOverview}
 							aria-label={`Show ${tabCount} tabs`}
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 flex items-center justify-center active:opacity-50 transition-opacity after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
 						>
 							<Copy aria-hidden="true" size={20} className="md:w-4 md:h-4" />
 						</button>

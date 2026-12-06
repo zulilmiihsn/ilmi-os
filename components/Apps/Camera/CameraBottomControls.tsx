@@ -24,59 +24,62 @@ export const CameraBottomControls: React.FC<CameraBottomControlsProps> = ({
 	const isVideoMode = mode === 'VIDEO' || mode === 'SLO-MO';
 
 	return (
-		<div className="absolute bottom-0 left-0 right-0 z-20 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-4">
-			<div className="flex items-center justify-center gap-14">
+		<div className="@xl:hidden shrink-0 bg-black z-20 pt-3 px-8 pb-[max(env(safe-area-inset-bottom),30px)]">
+			<div className="flex items-center justify-between max-w-[320px] mx-auto">
 				{/* Gallery Thumbnail */}
 				<button
+					type="button"
 					onClick={() => {
 						window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: 'photos' }));
 					}}
-					className="w-12 h-12 rounded-xl border border-white/30 overflow-hidden flex items-center justify-center bg-white/10 backdrop-blur-md active:scale-90 transition-transform shadow-md"
+					className="w-11 h-11 rounded-lg overflow-hidden flex items-center justify-center bg-white/[0.12] active:scale-90 transition-transform"
 					aria-label="View recent photos"
 				>
 					{lastPhoto ? (
 						<Image
 							src={lastPhoto}
 							alt="Last photo"
-							width={48}
-							height={48}
+							width={44}
+							height={44}
 							className="w-full h-full object-cover"
 							unoptimized={true}
 						/>
 					) : (
-						<ImageIcon aria-hidden="true" size={16} className="text-white/60" />
+						<ImageIcon aria-hidden="true" size={18} className="text-white/65" />
 					)}
 				</button>
 
-				{/* Shutter Button with Liquid Glass Ring */}
+				{/* Shutter Button - Authentic Apple Double-Ring */}
 				<button
+					type="button"
 					onClick={onShutterClick}
-					className="w-[72px] h-[72px] rounded-full flex items-center justify-center active:scale-90 transition-transform duration-100 border-[3px] border-white/80 p-1 shadow-[0_0_20px_rgba(255,255,255,0.2)] bg-black/20 backdrop-blur-md"
+					className="w-[72px] h-[72px] rounded-full flex items-center justify-center active:scale-95 transition-transform duration-100 border-[3.5px] border-white p-[3px]"
 					aria-label={
 						isVideoMode ? (isRecording ? 'Stop recording' : 'Start recording') : 'Take photo'
 					}
 				>
 					{isVideoMode ? (
 						isRecording ? (
-							<div className="w-[28px] h-[28px] bg-ios-red rounded-md transition-all"></div>
+							<div className="w-[28px] h-[28px] bg-ios-red rounded-md transition-all" />
 						) : (
-							<div className="w-[56px] h-[56px] rounded-full bg-ios-red transition-all"></div>
+							<div className="w-full h-full rounded-full bg-ios-red transition-all" />
 						)
 					) : (
-						<div className="w-[56px] h-[56px] rounded-full bg-white transition-all shadow-inner"></div>
+						<div className="w-full h-full rounded-full bg-white transition-all" />
 					)}
 				</button>
 
 				{/* Flip Camera */}
 				<button
+					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						flipCamera();
 					}}
-					className="w-12 h-12 rounded-full bg-white/10 backdrop-blur-md border border-white/15 flex items-center justify-center active:scale-90 transition-transform shadow-md"
+					className="w-11 h-11 rounded-full bg-white/[0.14] text-white flex items-center justify-center active:scale-90 transition-transform"
 					aria-label="Switch camera"
 				>
-					<RefreshCw aria-hidden="true" size={16} className="text-white" />
+					<RefreshCw aria-hidden="true" size={18} />
 				</button>
 			</div>
 		</div>

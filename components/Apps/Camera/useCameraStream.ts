@@ -14,6 +14,26 @@ export function useCameraStream({ mode }: UseCameraStreamProps) {
 	const [error, setError] = useState<string>('');
 	const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
 	const [retryToken, setRetryToken] = useState(0);
+	const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
+
+	useEffect(() => {
+		let active = true;
+		const detectVideoInputs = async () => {
+			if (!navigator.mediaDevices?.enumerateDevices) return;
+			try {
+				const devices = await navigator.mediaDevices.enumerateDevices();
+				if (!active) return;
+				const videoInputs = devices.filter(device => device.kind === 'videoinput');
+				setHasMultipleCameras(videoInputs.length > 1);
+			} catch {
+				// Ignore device enumeration errors when permissions are unavailable
+			}
+		};
+		detectVideoInputs();
+		return () => {
+			active = false;
+		};
+	}, [stream]);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -100,6 +120,7 @@ export function useCameraStream({ mode }: UseCameraStreamProps) {
 		error,
 		setError,
 		facingMode,
+		hasMultipleCameras,
 		flipCamera,
 		retryCamera,
 	};

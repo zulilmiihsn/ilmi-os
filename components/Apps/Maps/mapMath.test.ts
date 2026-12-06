@@ -26,13 +26,14 @@ describe('Maps Web Mercator math & Nominatim parsing', () => {
 		expect(pt.y).toBeCloseTo(300, 4);
 	});
 
-	it('computes Carto Voyager (light), Dark Matter (dark), and Esri Satellite tiles', () => {
+	it('computes OpenStreetMap explore tiles (light/dark) and Esri Satellite tiles without CARTO', () => {
 		const light = computeVisibleTiles(-6.1754, 106.8272, 13, 800, 600, false);
 		const dark = computeVisibleTiles(-6.1754, 106.8272, 13, 800, 600, true);
 		const sat = computeVisibleTiles(-6.1754, 106.8272, 13, 800, 600, false, 'satellite');
 		expect(light.length).toBeGreaterThan(6);
-		expect(light[0]?.url).toContain('rastertiles/voyager/13/');
-		expect(dark[0]?.url).toContain('dark_all/13/');
+		expect(light[0]?.url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/13\/\d+\/\d+\.png$/);
+		expect(dark[0]?.url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/13\/\d+\/\d+\.png$/);
+		expect(light.every(t => !t.url.includes('cartocdn'))).toBe(true);
 		expect(sat[0]?.url).toContain('World_Imagery/MapServer/tile/13/');
 	});
 

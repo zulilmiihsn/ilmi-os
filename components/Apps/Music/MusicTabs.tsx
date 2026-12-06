@@ -1,13 +1,23 @@
 'use client';
 
 import { useRef } from 'react';
-import { AudioLines, Heart, LoaderCircle, Plus, Search as SearchIcon, X } from 'lucide-react';
+import { AudioLines, LoaderCircle, Plus, Search as SearchIcon, Star, X } from 'lucide-react';
 import { formatPlayerTime, type DemoTrack } from './library';
 import { TrackArt } from './TrackArt';
 
-const FEATURED_ARTISTS = ['Tulus', 'Hindia', 'Coldplay', 'Billie Eilish', 'Daft Punk'];
+const FEATURED_ARTISTS = [
+	'Tulus',
+	'Hindia',
+	'Coldplay',
+	'Taylor Swift',
+	'The Weeknd',
+	'Billie Eilish',
+	'Daft Punk',
+];
 
 interface LibraryTabProps {
+	title?: string;
+	emptyLabel?: string;
 	tracks: DemoTrack[];
 	rowCard: string;
 	liked: string[];
@@ -19,6 +29,8 @@ interface LibraryTabProps {
 }
 
 export function LibraryTab({
+	title = 'Library',
+	emptyLabel,
 	tracks,
 	rowCard,
 	liked,
@@ -32,16 +44,18 @@ export function LibraryTab({
 
 	return (
 		<>
-			<div className="pt-4 px-4 pb-2 shrink-0 flex items-end justify-between gap-3">
-				<h1 className="text-ios-large-title">Library</h1>
+			<div className="pt-4 @xl:pt-5 px-4 @xl:px-6 pb-2 @xl:pb-3 shrink-0 flex items-end justify-between gap-3">
+				<h1 className="text-ios-large-title @xl:text-[22px] @xl:leading-tight @xl:font-bold @xl:tracking-[-0.015em]">
+					{title}
+				</h1>
 				<button
 					type="button"
 					onClick={() => fileInputRef.current?.click()}
 					aria-label="Import local audio files"
-					className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#fa2d48]/10 text-[#fa2d48] hover:bg-[#fa2d48]/20 active:scale-95 transition-all"
+					className="@xl:hidden inline-flex items-center gap-1 py-1 text-[15px] font-medium text-[#fa2d48] active:opacity-60 transition-opacity shrink-0"
 				>
-					<Plus aria-hidden="true" size={14} />
-					Import Audio
+					<Plus aria-hidden="true" size={16} strokeWidth={2.2} />
+					<span>Import Audio</span>
 				</button>
 				<input
 					ref={fileInputRef}
@@ -58,60 +72,68 @@ export function LibraryTab({
 				/>
 			</div>
 			<div className="flex-1 overflow-y-auto pb-4">
-				<div className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${rowCard}`}>
-					{tracks.map((t, i) => {
-						const isCurrent = t.id === currentTrackId;
-						const isFav = liked.includes(t.id);
-						return (
-							<div
-								key={t.id}
-								className={`flex items-center gap-3 pl-3 pr-2 py-2 ${
-									i < tracks.length - 1 ? 'border-b border-black/5 dark:border-white/10' : ''
-								}`}
-							>
-								<button
-									onClick={() => onPlayTrack(t.id, tracks)}
-									aria-label={`Play ${t.title} by ${t.artist}`}
-									className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-1"
+				{tracks.length === 0 ? (
+					<div className="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
+						{emptyLabel ?? 'No songs in your library.'}
+					</div>
+				) : (
+					<div
+						className={`border-y border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] @xl:mx-6 @xl:rounded-xl @xl:overflow-hidden @xl:shadow-xs @xl:border ${rowCard}`}
+					>
+						{tracks.map(t => {
+							const isCurrent = t.id === currentTrackId;
+							const isFav = liked.includes(t.id);
+							return (
+								<div
+									key={t.id}
+									className="flex items-center gap-3 pl-4 pr-2 @xl:pl-3 py-2 @xl:py-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors"
 								>
-									<TrackArt track={t} />
-									<span className="min-w-0 flex-1">
-										<span
-											className={`flex items-center gap-1.5 text-base truncate ${
-												isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
-											}`}
-										>
-											<span className="truncate">{t.title}</span>
-											{isCurrent && (
-												<AudioLines
-													aria-hidden="true"
-													size={14}
-													className={`shrink-0 text-[#fa2d48] ${isPlaying ? 'animate-pulse' : 'opacity-60'}`}
-												/>
-											)}
+									<button
+										type="button"
+										onClick={() => onPlayTrack(t.id, tracks)}
+										aria-label={`Play ${t.title} by ${t.artist}`}
+										className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-1"
+									>
+										<TrackArt track={t} className="w-11 h-11 @xl:w-10 @xl:h-10" />
+										<span className="min-w-0 flex-1">
+											<span
+												className={`flex items-center gap-1.5 text-base @xl:text-[14px] truncate ${
+													isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
+												}`}
+											>
+												<span className="truncate">{t.title}</span>
+												{isCurrent && (
+													<AudioLines
+														aria-hidden="true"
+														size={14}
+														className={`shrink-0 text-[#fa2d48] ${isPlaying ? 'animate-pulse' : 'opacity-60'}`}
+													/>
+												)}
+											</span>
+											<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+												{t.artist} · {formatPlayerTime(t.durationSec)}
+											</span>
 										</span>
-										<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-											{t.artist} · {formatPlayerTime(t.durationSec)}
-										</span>
-									</span>
-								</button>
-								<button
-									onClick={() => onToggleLike(t.id)}
-									aria-label={isFav ? `Unlike ${t.title}` : `Like ${t.title}`}
-									aria-pressed={isFav}
-									className="w-11 h-11 flex items-center justify-center active:scale-90 transition-transform shrink-0"
-								>
-									<Heart
-										aria-hidden="true"
-										size={18}
-										className={isFav ? 'text-[#fa2d48]' : 'text-gray-400'}
-										fill={isFav ? 'currentColor' : 'none'}
-									/>
-								</button>
-							</div>
-						);
-					})}
-				</div>
+									</button>
+									<button
+										type="button"
+										onClick={() => onToggleLike(t.id)}
+										aria-label={isFav ? `Unlike ${t.title}` : `Like ${t.title}`}
+										aria-pressed={isFav}
+										className="w-10 h-10 flex items-center justify-center active:scale-90 transition-transform shrink-0"
+									>
+										<Star
+											aria-hidden="true"
+											size={16}
+											className={isFav ? 'text-[#fa2d48]' : 'text-gray-400'}
+											fill={isFav ? 'currentColor' : 'none'}
+										/>
+									</button>
+								</div>
+							);
+						})}
+					</div>
+				)}
 			</div>
 		</>
 	);
@@ -148,10 +170,12 @@ export function SearchTab({
 
 	return (
 		<>
-			<div className="pt-4 px-4 pb-2 shrink-0">
-				<h1 className="text-ios-large-title">Search</h1>
+			<div className="pt-4 @xl:pt-5 px-4 @xl:px-6 pb-2 shrink-0">
+				<h1 className="text-ios-large-title @xl:text-[22px] @xl:leading-tight @xl:font-bold @xl:tracking-[-0.015em]">
+					Search
+				</h1>
 			</div>
-			<div className="px-4 pb-2 shrink-0 space-y-2">
+			<div className="px-4 @xl:px-6 pb-2.5 shrink-0 space-y-2.5">
 				<form
 					onSubmit={e => {
 						e.preventDefault();
@@ -159,7 +183,7 @@ export function SearchTab({
 					}}
 					className="flex items-center gap-2"
 				>
-					<div className="flex-1 flex items-center rounded-xl px-3 py-2 border bg-black/5 dark:bg-white/10 border-black/5 dark:border-white/10">
+					<div className="flex-1 flex items-center rounded-xl @xl:rounded-lg px-3 py-2 @xl:py-1.5 border bg-black/5 dark:bg-white/[0.08] border-black/8 dark:border-white/10 focus-within:border-[#fa2d48]/50 transition-colors">
 						<SearchIcon
 							aria-hidden="true"
 							size={14}
@@ -167,40 +191,37 @@ export function SearchTab({
 						/>
 						<input
 							id="music-search-input"
-							name="music-search-input"
-							type="text"
+							name="music-search-query"
+							type="search"
+							autoComplete="off"
+							autoCorrect="off"
+							spellCheck={false}
 							value={searchQuery}
 							onChange={e => onSearchChange(e.target.value)}
 							placeholder="Artists, Songs, Lyrics, and More"
 							aria-label="Search songs"
-							className="flex-1 bg-transparent border-none outline-none text-sm placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
+							className="flex-1 bg-transparent text-gray-900 dark:text-white border-none outline-none text-sm @xl:text-[13px] placeholder-gray-500 dark:placeholder-gray-400 min-w-0 appearance-none [&::-webkit-search-cancel-button]:hidden"
 						/>
+						{catalogLoading && (
+							<LoaderCircle
+								aria-hidden="true"
+								size={14}
+								className="animate-spin text-[#fa2d48] ml-2 shrink-0"
+							/>
+						)}
 						{searchQuery && (
 							<button
 								type="button"
 								onClick={() => onSearchChange('')}
 								aria-label="Clear search"
-								className="text-gray-500 dark:text-gray-400 ml-2"
+								className="text-gray-500 dark:text-gray-400 hover:text-current ml-2 shrink-0"
 							>
 								<X aria-hidden="true" size={14} />
 							</button>
 						)}
 					</div>
-					{trimmed && (
-						<button
-							type="submit"
-							disabled={catalogLoading}
-							className="px-3 py-2 rounded-xl bg-[#fa2d48] text-white text-xs font-semibold shrink-0 active:scale-95 transition-transform disabled:opacity-50"
-						>
-							{catalogLoading ? (
-								<LoaderCircle aria-hidden="true" size={14} className="animate-spin" />
-							) : (
-								'Apple Music'
-							)}
-						</button>
-					)}
 				</form>
-				<div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+				<div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
 					{FEATURED_ARTISTS.map(artist => (
 						<button
 							key={artist}
@@ -209,7 +230,7 @@ export function SearchTab({
 								onSearchChange(artist);
 								onSearchAppleMusic(artist);
 							}}
-							className="px-2.5 py-1 rounded-full text-xs font-medium bg-black/5 dark:bg-white/10 hover:bg-[#fa2d48]/15 hover:text-[#fa2d48] transition-colors shrink-0"
+							className="px-2.5 py-1 rounded-full text-[12px] font-medium bg-black/5 dark:bg-white/[0.08] hover:bg-[#fa2d48]/15 hover:text-[#fa2d48] transition-colors shrink-0"
 						>
 							{artist}
 						</button>
@@ -219,27 +240,31 @@ export function SearchTab({
 			<div className="flex-1 overflow-y-auto pb-4 space-y-4">
 				{catalogTracks.length > 0 && (
 					<div>
-						<div className="px-4 pb-1.5 text-xs font-semibold uppercase tracking-wider text-[#fa2d48]">
-							Apple Music Catalog (30s Preview)
+						<div className="px-4 @xl:px-6 pb-1.5 flex items-center justify-between">
+							<span className="text-[13px] font-semibold tracking-tight text-gray-900 dark:text-white">
+								Songs
+							</span>
+							<span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+								Apple Music
+							</span>
 						</div>
-						<div className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${rowCard}`}>
-							{catalogTracks.map((t, i) => {
+						<div
+							className={`border-y border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] @xl:mx-6 @xl:rounded-xl @xl:overflow-hidden @xl:shadow-xs @xl:border ${rowCard}`}
+						>
+							{catalogTracks.map(t => {
 								const isCurrent = t.id === currentTrackId;
 								return (
 									<button
 										key={t.id}
+										type="button"
 										onClick={() => onPlayTrack(t.id, catalogTracks)}
 										aria-label={`Play ${t.title} by ${t.artist}`}
-										className={`w-full flex items-center gap-3 px-3 py-2 text-left active:bg-black/5 dark:active:bg-white/10 transition-colors ${
-											i < catalogTracks.length - 1
-												? 'border-b border-black/5 dark:border-white/10'
-												: ''
-										}`}
+										className="w-full flex items-center gap-3 px-4 @xl:px-3 py-2 @xl:py-1.5 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/5 dark:active:bg-white/10 transition-colors"
 									>
-										<TrackArt track={t} />
+										<TrackArt track={t} className="w-11 h-11 @xl:w-10 @xl:h-10" />
 										<span className="min-w-0 flex-1">
 											<span
-												className={`flex items-center gap-1.5 text-base truncate ${
+												className={`flex items-center gap-1.5 text-base @xl:text-[14px] truncate ${
 													isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
 												}`}
 											>
@@ -263,37 +288,41 @@ export function SearchTab({
 					</div>
 				)}
 				{catalogError && (
-					<p className="px-4 text-xs text-gray-500 dark:text-gray-400">{catalogError}</p>
+					<p className="px-4 @xl:px-6 text-xs text-gray-500 dark:text-gray-400">{catalogError}</p>
 				)}
-				{results.length === 0 && catalogTracks.length === 0 && !catalogLoading ? (
+				{results.length === 0 &&
+				catalogTracks.length === 0 &&
+				!catalogLoading &&
+				trimmed.length >= 2 ? (
 					<div className="flex flex-col items-center justify-center py-12 text-gray-500 dark:text-gray-400 px-8 text-center">
-						<p className="text-lg font-semibold mb-1">No Results</p>
-						<p className="text-sm">Nothing matches “{trimmed}”.</p>
+						<p className="text-base font-semibold mb-1">No Results</p>
+						<p className="text-xs">Nothing matches “{trimmed}”.</p>
 					</div>
 				) : (
 					results.length > 0 && (
 						<div>
 							{catalogTracks.length > 0 && (
-								<div className="px-4 pb-1.5 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+								<div className="px-4 @xl:px-6 pb-1.5 text-[13px] font-semibold tracking-tight text-gray-900 dark:text-white">
 									In Your Library
 								</div>
 							)}
-							<div className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${rowCard}`}>
-								{results.map((t, i) => {
+							<div
+								className={`border-y border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] @xl:mx-6 @xl:rounded-xl @xl:overflow-hidden @xl:shadow-xs @xl:border ${rowCard}`}
+							>
+								{results.map(t => {
 									const isCurrent = t.id === currentTrackId;
 									return (
 										<button
 											key={t.id}
+											type="button"
 											onClick={() => onPlayTrack(t.id, results)}
 											aria-label={`Play ${t.title} by ${t.artist}`}
-											className={`w-full flex items-center gap-3 px-3 py-2 text-left active:bg-black/5 dark:active:bg-white/10 transition-colors ${
-												i < results.length - 1 ? 'border-b border-black/5 dark:border-white/10' : ''
-											}`}
+											className="w-full flex items-center gap-3 px-4 @xl:px-3 py-2 @xl:py-1.5 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/5 dark:active:bg-white/10 transition-colors"
 										>
-											<TrackArt track={t} />
+											<TrackArt track={t} className="w-11 h-11 @xl:w-10 @xl:h-10" />
 											<span className="min-w-0 flex-1">
 												<span
-													className={`flex items-center gap-1.5 text-base truncate ${
+													className={`flex items-center gap-1.5 text-base @xl:text-[14px] truncate ${
 														isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
 													}`}
 												>

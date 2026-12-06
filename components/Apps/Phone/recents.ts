@@ -30,22 +30,38 @@ export function isValidFavorites(data: unknown): data is FavoriteEntry[] {
 	);
 }
 
-/** Invalid payloads render as empty without touching storage. */
-export function loadFavorites(): FavoriteEntry[] {
-	if (typeof window === 'undefined') return [];
+export interface LoadStorageResult<T> {
+	data: T;
+	corrupted: boolean;
+}
+
+/** Invalid payloads render as empty without touching storage and flag corruption. */
+export function loadFavoritesResult(): LoadStorageResult<FavoriteEntry[]> {
+	if (typeof window === 'undefined') return { data: [], corrupted: false };
+	let raw: string | null;
 	try {
-		const raw = window.localStorage.getItem(FAVORITES_KEY);
-		if (!raw) return [];
+		raw = window.localStorage.getItem(FAVORITES_KEY);
+	} catch (error) {
+		console.warn('[Phone] failed to access storage for favorites', error);
+		return { data: [], corrupted: false };
+	}
+	if (raw === null) return { data: [], corrupted: false };
+	try {
 		const parsed: unknown = JSON.parse(raw);
 		if (!isValidFavorites(parsed)) {
 			console.warn('[Phone] stored favorites failed validation, showing empty list');
-			return [];
+			return { data: [], corrupted: true };
 		}
-		return parsed;
+		return { data: parsed, corrupted: false };
 	} catch (error) {
 		console.warn('[Phone] failed to load favorites, showing empty list', error);
-		return [];
+		return { data: [], corrupted: true };
 	}
+}
+
+/** Invalid payloads render as empty without touching storage. */
+export function loadFavorites(): FavoriteEntry[] {
+	return loadFavoritesResult().data;
 }
 
 /** Returns true when the favorites were actually persisted. */
@@ -91,22 +107,33 @@ export function isValidCallLog(data: unknown): data is CallLogEntry[] {
 	);
 }
 
-/** Invalid payloads render as empty without touching storage. */
-export function loadRecents(): CallLogEntry[] {
-	if (typeof window === 'undefined') return [];
+/** Invalid payloads render as empty without touching storage and flag corruption. */
+export function loadRecentsResult(): LoadStorageResult<CallLogEntry[]> {
+	if (typeof window === 'undefined') return { data: [], corrupted: false };
+	let raw: string | null;
 	try {
-		const raw = window.localStorage.getItem(RECENTS_KEY);
-		if (!raw) return [];
+		raw = window.localStorage.getItem(RECENTS_KEY);
+	} catch (error) {
+		console.warn('[Phone] failed to access storage for recents', error);
+		return { data: [], corrupted: false };
+	}
+	if (raw === null) return { data: [], corrupted: false };
+	try {
 		const parsed: unknown = JSON.parse(raw);
 		if (!isValidCallLog(parsed)) {
 			console.warn('[Phone] stored recents failed validation, showing empty log');
-			return [];
+			return { data: [], corrupted: true };
 		}
-		return parsed;
+		return { data: parsed, corrupted: false };
 	} catch (error) {
 		console.warn('[Phone] failed to load recents, showing empty log', error);
-		return [];
+		return { data: [], corrupted: true };
 	}
+}
+
+/** Invalid payloads render as empty without touching storage. */
+export function loadRecents(): CallLogEntry[] {
+	return loadRecentsResult().data;
 }
 
 /** Returns true when the log was actually persisted. */

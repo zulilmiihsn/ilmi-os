@@ -175,22 +175,61 @@ export function isValidLiked(data: unknown): data is string[] {
 	return Array.isArray(data) && data.every(x => typeof x === 'string');
 }
 
+export type LikedLoadStatus = 'ok' | 'absent' | 'invalid' | 'unavailable';
+
+export interface LikedLoadResult {
+	liked: string[];
+	status: LikedLoadStatus;
+}
+
 /** Invalid payloads render as unliked without touching storage. */
-export function loadLiked(): string[] {
-	if (typeof window === 'undefined') return [];
+export function loadLikedResult(): LikedLoadResult {
+	if (typeof window === 'undefined') return { liked: [], status: 'unavailable' };
+	let raw: string | null;
 	try {
-		const raw = window.localStorage.getItem(LIKED_KEY);
-		if (!raw) return [];
+		raw = window.localStorage.getItem(LIKED_KEY);
+	} catch (error) {
+		console.warn('[Music] storage unavailable when loading likes', error);
+		return { liked: [], status: 'unavailable' };
+	}
+	if (raw === null) return { liked: [], status: 'absent' };
+	try {
 		const parsed: unknown = JSON.parse(raw);
 		if (!isValidLiked(parsed)) {
 			console.warn('[Music] stored likes failed validation, showing none');
-			return [];
+			return { liked: [], status: 'invalid' };
 		}
-		return parsed;
+		return { liked: parsed, status: 'ok' };
 	} catch (error) {
 		console.warn('[Music] failed to load likes, showing none', error);
-		return [];
+		return { liked: [], status: 'invalid' };
 	}
+}
+
+/** Invalid payloads render as unliked without touching storage. */
+export function loadLiked(): string[] {
+	return loadLikedResult().liked;
+}
+
+/** Partition tracked local blob URLs into those safe to revoke vs still referenced. */
+export function partitionLocalBlobUrls(
+	trackedUrls: Iterable<string>,
+	activeUrls: Iterable<string | undefined>
+): { toRevoke: string[]; retained: string[] } {
+	const activeSet = new Set<string>();
+	for (const url of activeUrls) {
+		if (url) activeSet.add(url);
+	}
+	const toRevoke: string[] = [];
+	const retained: string[] = [];
+	for (const url of trackedUrls) {
+		if (activeSet.has(url)) {
+			retained.push(url);
+		} else {
+			toRevoke.push(url);
+		}
+	}
+	return { toRevoke, retained };
 }
 
 /** Returns true when the likes were actually persisted. */

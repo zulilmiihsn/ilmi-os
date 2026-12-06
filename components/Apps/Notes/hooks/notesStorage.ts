@@ -8,6 +8,29 @@ function toValidDate(value: unknown): Date | null {
 	return isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * Format a note timestamp for list rows:
+ * - Today: HH:MM (24-hour time)
+ * - Earlier this year: MMM d (e.g. Nov 24)
+ * - Previous years: dd/MM/yy
+ */
+export function formatNoteTimestamp(date: Date | string, now: Date = new Date()): string {
+	const d = date instanceof Date ? date : new Date(date);
+	if (Number.isNaN(d.getTime())) return '';
+	const isSameYear = d.getFullYear() === now.getFullYear();
+	const isToday =
+		isSameYear && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+	if (isToday) {
+		const hours = String(d.getHours()).padStart(2, '0');
+		const minutes = String(d.getMinutes()).padStart(2, '0');
+		return `${hours}:${minutes}`;
+	}
+	if (isSameYear) {
+		return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+	}
+	return d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' });
+}
+
 function normalizeNote(record: unknown): Note | null {
 	if (typeof record !== 'object' || record === null) return null;
 	const item = record as Record<string, unknown>;
@@ -92,6 +115,8 @@ export interface NotesLoadResult {
 	skipInitialSave: boolean;
 	/** The legacy source migrated cleanly and may be removed. */
 	removeLegacy: boolean;
+	/** True when the destination key existed on load but held invalid/corrupted data. */
+	storageCorrupted: boolean;
 }
 
 /**
@@ -103,14 +128,24 @@ export interface NotesLoadResult {
 export function resolveInitialNotes(input: NotesLoadInput): NotesLoadResult {
 	const decoded = input.stored === null ? null : decodeNotes(input.stored);
 	if (decoded) {
-		return { notes: decoded, skipInitialSave: false, removeLegacy: false };
+		return { notes: decoded, skipInitialSave: false, removeLegacy: false, storageCorrupted: false };
 	}
 	if (input.destinationPresent) {
-		return { notes: DEFAULT_NOTES, skipInitialSave: true, removeLegacy: false };
+		return {
+			notes: DEFAULT_NOTES,
+			skipInitialSave: true,
+			removeLegacy: false,
+			storageCorrupted: true,
+		};
 	}
 	const legacy = input.readLegacy();
 	if (!legacy) {
-		return { notes: DEFAULT_NOTES, skipInitialSave: false, removeLegacy: false };
+		return {
+			notes: DEFAULT_NOTES,
+			skipInitialSave: false,
+			removeLegacy: false,
+			storageCorrupted: false,
+		};
 	}
 	input.save(legacy);
 	let verified = false;
@@ -120,7 +155,7 @@ export function resolveInitialNotes(input: NotesLoadInput): NotesLoadResult {
 		verified = false;
 	}
 	if (verified) {
-		return { notes: legacy, skipInitialSave: false, removeLegacy: true };
+		return { notes: legacy, skipInitialSave: false, removeLegacy: true, storageCorrupted: false };
 	}
-	return { notes: legacy, skipInitialSave: true, removeLegacy: false };
+	return { notes: legacy, skipInitialSave: true, removeLegacy: false, storageCorrupted: false };
 }

@@ -4,6 +4,7 @@ import {
 	buildPhotoAlbums,
 	filterPhotosByAlbum,
 	filterPhotosBySearch,
+	isSafePhotoDownloadUrl,
 	resolveDisplayedPhotos,
 } from './photoHelpers';
 
@@ -63,5 +64,18 @@ describe('photoHelpers', () => {
 		expect(resolveDisplayedPhotos(SAMPLE_PHOTOS, 'search', null, 'import').map(p => p.id)).toEqual([
 			'p-2',
 		]);
+	});
+
+	it('allows only safe download URLs and rejects script or remote URLs', () => {
+		expect(isSafePhotoDownloadUrl('data:image/png;base64,AAA')).toBe(true);
+		expect(isSafePhotoDownloadUrl('data:video/webm;base64,AAA')).toBe(true);
+		expect(isSafePhotoDownloadUrl('blob:https://ilmi.local/1234')).toBe(true);
+		expect(isSafePhotoDownloadUrl('/media/photo.webp')).toBe(true);
+
+		expect(isSafePhotoDownloadUrl('')).toBe(false);
+		expect(isSafePhotoDownloadUrl('javascript:alert(1)')).toBe(false);
+		expect(isSafePhotoDownloadUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
+		expect(isSafePhotoDownloadUrl('//evil.example/photo.jpg')).toBe(false);
+		expect(isSafePhotoDownloadUrl('https://evil.example/photo.jpg')).toBe(false);
 	});
 });

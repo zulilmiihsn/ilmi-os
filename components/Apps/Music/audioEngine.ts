@@ -91,18 +91,47 @@ function playHtmlAudio(
 	seq: number,
 	onEnded: () => void
 ): Promise<number> {
-	return new Promise(resolve => {
+	return new Promise((resolve, reject) => {
 		const el = new Audio(url);
 		el.volume = volumeLevel;
 		htmlAudio = el;
 		currentDuration = fallbackDuration;
 		startOffsetSec = offsetSec;
 
+		let settled = false;
+		let playStarted = false;
+		let metadataTimeout: ReturnType<typeof setTimeout> | null = null;
+
+		const clearMetadataTimeout = () => {
+			if (metadataTimeout !== null) {
+				clearTimeout(metadataTimeout);
+				metadataTimeout = null;
+			}
+		};
+
 		const finishResolve = (dur: number) => {
+			if (settled) return;
+			settled = true;
+			clearMetadataTimeout();
 			if (Number.isFinite(dur) && dur > 0) {
 				currentDuration = dur;
 			}
 			resolve(currentDuration);
+		};
+
+		const finishReject = (reason: unknown) => {
+			if (settled) return;
+			settled = true;
+			clearMetadataTimeout();
+			if (htmlAudio === el) {
+				el.onended = null;
+				el.onloadedmetadata = null;
+				el.onerror = null;
+				el.pause();
+				el.src = '';
+				htmlAudio = null;
+			}
+			reject(reason instanceof Error ? reason : new Error('Audio playback failed'));
 		};
 
 		el.onloadedmetadata = () => {
@@ -112,7 +141,9 @@ function playHtmlAudio(
 			if (offsetSec > 0 && offsetSec < dur) {
 				el.currentTime = offsetSec;
 			}
-			finishResolve(dur);
+			if (playStarted) {
+				finishResolve(dur);
+			}
 		};
 
 		el.onended = () => {
@@ -123,16 +154,29 @@ function playHtmlAudio(
 		};
 
 		el.onerror = () => {
-			if (htmlAudio === el) htmlAudio = null;
-			finishResolve(fallbackDuration);
+			finishReject(new Error('Audio failed to load or decode'));
 		};
 
-		void el.play().catch(() => {
-			finishResolve(fallbackDuration);
-		});
-
-		// Resolve promptly even if metadata takes a moment on slow networks.
-		setTimeout(() => finishResolve(currentDuration), 400);
+		void el
+			.play()
+			.then(() => {
+				if (htmlAudio !== el || seq !== playSeq) {
+					finishResolve(currentDuration);
+					return;
+				}
+				playStarted = true;
+				if (el.readyState >= 1) {
+					const dur =
+						Number.isFinite(el.duration) && el.duration > 0 ? el.duration : fallbackDuration;
+					finishResolve(dur);
+					return;
+				}
+				// Resolve promptly once play() succeeds even if metadata takes a moment on slow networks.
+				metadataTimeout = setTimeout(() => finishResolve(currentDuration), 400);
+			})
+			.catch(err => {
+				finishReject(err);
+			});
 	});
 }
 

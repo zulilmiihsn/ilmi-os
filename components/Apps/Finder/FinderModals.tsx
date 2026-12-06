@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { formatFileSize } from '../../../utils/fileSystem';
 import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
 import { DialogState } from './types';
 
 interface FinderModalsProps {
+	isTrashView: boolean;
 	dialog: DialogState;
 	dialogInput: string;
 	setDialogInput: (value: string) => void;
@@ -16,9 +17,11 @@ interface FinderModalsProps {
 	handleCreateFile: () => void;
 	handleRename: () => void;
 	handleDelete: () => void;
+	handleEmptyTrash: () => void;
 }
 
 export const FinderModals: React.FC<FinderModalsProps> = ({
+	isTrashView,
 	dialog,
 	dialogInput,
 	setDialogInput,
@@ -28,16 +31,26 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 	handleCreateFile,
 	handleRename,
 	handleDelete,
+	handleEmptyTrash,
 }) => {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const dialogOpen = dialog.type !== null;
 	useRestoreFocus(dialogOpen, rootRef);
 	useFocusTrap(dialogOpen, rootRef);
-	if (!dialog.type) return null;
 
-	const closeOnEscape = (e: React.KeyboardEvent) => {
-		if (e.key === 'Escape') setDialog({ type: null });
-	};
+	useEffect(() => {
+		if (!dialogOpen) return;
+		const handleKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.stopPropagation();
+				setDialog({ type: null });
+			}
+		};
+		document.addEventListener('keydown', handleKeyDown);
+		return () => document.removeEventListener('keydown', handleKeyDown);
+	}, [dialogOpen, setDialog]);
+
+	if (!dialog.type) return null;
 
 	const dialogLabel =
 		dialog.type === 'createFolder'
@@ -47,17 +60,20 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 				: dialog.type === 'rename'
 					? 'Rename Item'
 					: dialog.type === 'delete'
-						? 'Delete Item'
-						: dialog.targetItem?.name || 'File Preview';
+						? isTrashView
+							? 'Delete Permanently'
+							: 'Move to Trash'
+						: dialog.type === 'emptyTrash'
+							? 'Empty Trash'
+							: dialog.targetItem?.name || 'File Preview';
 
 	return (
 		<div
 			ref={rootRef}
-			onKeyDown={closeOnEscape}
 			className="absolute inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs"
 		>
 			<div
-				role={dialog.type === 'delete' ? 'alertdialog' : 'dialog'}
+				role={dialog.type === 'delete' || dialog.type === 'emptyTrash' ? 'alertdialog' : 'dialog'}
 				aria-modal="true"
 				aria-label={dialogLabel}
 				className="bg-white dark:bg-[#2A2A2A] rounded-xl shadow-2xl border border-black/10 dark:border-white/10 w-80 p-5 text-gray-800 dark:text-gray-200"
@@ -165,13 +181,18 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 
 				{dialog.type === 'delete' && (
 					<>
-						<h3 className="font-semibold text-sm mb-2 text-ios-red">Delete Item?</h3>
+						<h3 className="font-semibold text-sm mb-2 text-ios-red">
+							{isTrashView ? 'Delete Permanently?' : 'Move to Trash?'}
+						</h3>
 						<p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-							Are you sure you want to delete &quot;{dialog.targetItem?.name}&quot;?
+							{isTrashView
+								? `Are you sure you want to permanently delete "${dialog.targetItem?.name}"? You can't undo this action.`
+								: `Move "${dialog.targetItem?.name}" to the Trash? You can put it back later from Trash.`}
 						</p>
 						<div className="flex justify-end gap-2">
 							<button
 								type="button"
+								autoFocus
 								onClick={() => setDialog({ type: null })}
 								className="px-3 py-1 text-xs rounded-md bg-gray-200 dark:bg-white/10 hover:bg-gray-300 dark:hover:bg-white/20 transition-colors"
 							>
@@ -182,7 +203,34 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 								onClick={handleDelete}
 								className="px-3 py-1 text-xs rounded-md bg-ios-red text-white hover:brightness-110 font-medium"
 							>
-								Delete
+								{isTrashView ? 'Delete Permanently' : 'Move to Trash'}
+							</button>
+						</div>
+					</>
+				)}
+
+				{dialog.type === 'emptyTrash' && (
+					<>
+						<h3 className="font-semibold text-sm mb-2 text-ios-red">Empty Trash?</h3>
+						<p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+							Are you sure you want to permanently erase the items in the Trash? You can&apos;t undo
+							this action.
+						</p>
+						<div className="flex justify-end gap-2">
+							<button
+								type="button"
+								autoFocus
+								onClick={() => setDialog({ type: null })}
+								className="px-3 py-1 text-xs rounded-md bg-gray-200 dark:bg-white/10 hover:bg-gray-300 dark:hover:bg-white/20 transition-colors"
+							>
+								Cancel
+							</button>
+							<button
+								type="button"
+								onClick={handleEmptyTrash}
+								className="px-3 py-1 text-xs rounded-md bg-ios-red text-white hover:brightness-110 font-medium"
+							>
+								Empty Trash
 							</button>
 						</div>
 					</>
@@ -194,6 +242,7 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 							<h3 className="font-semibold text-sm truncate">{dialog.targetItem.name}</h3>
 							<button
 								type="button"
+								autoFocus
 								onClick={() => setDialog({ type: null })}
 								className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
 								aria-label="Close preview"
