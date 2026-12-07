@@ -37,10 +37,11 @@ function SortableAppIcon({
 	className,
 	isEditing,
 }: SortableAppIconProps) {
-	const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-		id,
-		disabled,
-	});
+	const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } =
+		useSortable({
+			id,
+			disabled,
+		});
 
 	const handleClick = useCallback(() => {
 		if (!isDragging) onClick(app.id);
@@ -49,8 +50,8 @@ function SortableAppIcon({
 	const jiggling = isEditing && !isEmpty && !isDragging;
 	const style: React.CSSProperties = {
 		transform: CSS.Transform.toString(transform),
-		// Springy settle when icons swap places around the dragged item.
-		transition: transition || 'transform 260ms cubic-bezier(0.34, 1.35, 0.64, 1)',
+		// Fluid Apple ease-out while neighbours glide during drag; 'none' on drop commit so zero rebound jump.
+		transition: transition ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
 		opacity: isDragging ? 0 : 1,
 		zIndex: isDragging ? 0 : 'auto',
 		touchAction: 'none',
@@ -61,11 +62,23 @@ function SortableAppIcon({
 		<div
 			ref={setNodeRef}
 			style={style}
+			data-empty-slot={isEmpty ? id : undefined}
 			{...(isEmpty ? {} : attributes)}
 			aria-label={isEmpty ? undefined : app.name}
 			{...(isEmpty ? {} : listeners)}
 			className={`relative ${isEmpty ? '' : 'cursor-grab'} ${className || 'w-full h-full'}`}
 		>
+			{/* Subtle Apple glass drop-slot guide when hovering an empty cell */}
+			{isEmpty && (
+				<div
+					aria-hidden="true"
+					className={`pointer-events-none mx-auto w-[60px] h-[60px] rounded-[16px] transition-[opacity,transform] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+						isOver
+							? 'opacity-100 scale-100 bg-white/15 ring-1 ring-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
+							: 'opacity-0 scale-90'
+					}`}
+				/>
+			)}
 			{/* Jiggle must not override the sortable node's translation: CSS
 			    keyframe transforms take precedence over its inline transform. */}
 			{!isEmpty && (

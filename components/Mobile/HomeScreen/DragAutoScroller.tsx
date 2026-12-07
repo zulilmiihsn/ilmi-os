@@ -48,12 +48,11 @@ export function DragAutoScroller({
 				clearTimer();
 
 				if (currentZone !== 'none') {
-					// Entered edge zone - start timer
-					// Increased to 800ms to prevent accidental triggers
+					// Entered edge zone - flip page cleanly like iOS (~500ms hold)
 					timerRef.current = setTimeout(() => {
 						onChangePage(currentZone === 'left' ? 'prev' : 'next');
 						lastZoneRef.current = 'none'; // Allow repeated trigger if user holds
-					}, 800);
+					}, 500);
 				}
 			}
 		},

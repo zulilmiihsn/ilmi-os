@@ -76,6 +76,7 @@ function HomeScreen() {
 		dockItemIds,
 		currentPage,
 		isEditing,
+		sliderRef: pagesSliderRef,
 		reorderIosApps,
 		setIsEditing,
 	});

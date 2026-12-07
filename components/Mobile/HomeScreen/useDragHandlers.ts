@@ -196,7 +196,6 @@ export function useDragHandlers({
 
 			const originalPos = originalPosRef.current;
 			const originalContainer = originalContainerRef.current;
-			const finalContainer = currentContainerRef.current;
 
 			currentContainerRef.current = null;
 			originalContainerRef.current = null;
@@ -214,29 +213,31 @@ export function useDragHandlers({
 				return;
 			}
 
-			// Resolve the drop target from the live collision. Local arrays
-			// stay pristine during drag (see above), so committed coordinates
-			// apply: empty slots decode to base+index, real items
-			// use their store position.
+			// Resolve destination container & slot directly from live `overId`
+			// (never depend on throttled `currentContainerRef`, which can lag on quick drops).
+			let targetContainer: 'page0' | 'page1' | 'dock' | null = null;
 			let overStorePos: number = -1;
+			const emptySlot = /^empty-(\d+)-(\d+)$/.exec(overId);
 			if (overId === activeId) {
 				overStorePos = originalPos;
-			} else if (
-				finalContainer === 'page0' ||
-				finalContainer === 'page1' ||
-				finalContainer === 'dock'
-			) {
-				const emptySlot = /^empty-(\d+)-(\d+)$/.exec(overId);
-				if (emptySlot?.[1] !== undefined && emptySlot?.[2] !== undefined) {
-					const slotPage = Number(emptySlot[1]);
-					const slotIndex = Number(emptySlot[2]);
-					overStorePos = slotPage === 0 ? slotIndex : IOS_LAYOUT.PAGE1_BASE + slotIndex;
-				} else {
-					overStorePos = iosAppPositions[overId] ?? -1;
-				}
+				targetContainer = originalContainer;
+			} else if (emptySlot?.[1] !== undefined && emptySlot?.[2] !== undefined) {
+				const slotPage = Number(emptySlot[1]);
+				const slotIndex = Number(emptySlot[2]);
+				targetContainer = slotPage === 0 ? 'page0' : 'page1';
+				overStorePos = slotPage === 0 ? slotIndex : IOS_LAYOUT.PAGE1_BASE + slotIndex;
+			} else if (page0Items.includes(overId)) {
+				targetContainer = 'page0';
+				overStorePos = iosAppPositions[overId] ?? -1;
+			} else if (page1Items.includes(overId)) {
+				targetContainer = 'page1';
+				overStorePos = iosAppPositions[overId] ?? -1;
+			} else if (dockItemIds.includes(overId)) {
+				targetContainer = 'dock';
+				overStorePos = iosAppPositions[overId] ?? -1;
 			}
 
-			if (overStorePos === -1) {
+			if (overStorePos === -1 || !targetContainer) {
 				setActiveId(null);
 				return;
 			}
@@ -245,7 +246,7 @@ export function useDragHandlers({
 			// (never live-mutated), so the incoming/outgoing item is folded in:
 			// a dock move-in is refused past 5, a move-out below 4. Reverting
 			// is just clearing the drag: arrays already match the store.
-			const movingToDock = overStorePos >= IOS_LAYOUT.DOCK_BASE || finalContainer === 'dock';
+			const movingToDock = overStorePos >= IOS_LAYOUT.DOCK_BASE || targetContainer === 'dock';
 			const movingFromDock = originalContainer === 'dock';
 			const currentDockCount = dockItemIds.length;
 

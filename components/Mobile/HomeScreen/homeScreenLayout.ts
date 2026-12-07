@@ -1,5 +1,7 @@
 import { closestCenter, pointerWithin, type CollisionDetection } from '@dnd-kit/core';
+import type { SortingStrategy } from '@dnd-kit/sortable';
 import { IOS_LAYOUT } from '../../../constants';
+import { computeOccupiedShift } from './gridShift';
 
 // Helper to generate empty slot IDs
 export const getEmptySlotId = (page: number, index: number) => `empty-${page}-${index}`;
@@ -73,27 +75,100 @@ export const getStatusBarColors = (appId: string | null, darkMode: boolean) => {
 	};
 };
 
+/**
+ * iOS 18 free-placement grid sorting strategy (same-page AND cross-page):
+ * - Hovering over an empty slot (`empty-*`) moves ZERO other icons.
+ * - Hovering over an occupied app shifts ONLY the minimal contiguous run toward
+ *   the nearest empty slot (both directions), matching `reorderIosApps` 1:1.
+ */
+export function createFreePlacementStrategy(items: readonly string[]): SortingStrategy {
+	const occupiedIndices = new Set<number>();
+	for (let i = 0; i < items.length; i += 1) {
+		const id = items[i];
+		if (id && !id.startsWith('empty-')) {
+			occupiedIndices.add(i);
+		}
+	}
+
+	return ({ rects, activeIndex, overIndex, index }) => {
+		if (overIndex === -1 || activeIndex === overIndex) {
+			return null;
+		}
+		const overId = items[overIndex];
+		if (!overId || overId.startsWith('empty-')) {
+			return null;
+		}
+
+		const shift = computeOccupiedShift(
+			occupiedIndices,
+			overIndex,
+			0,
+			items.length,
+			activeIndex === -1 ? null : activeIndex
+		);
+		if (!shift) return null;
+
+		const targetIndex = shift.moves.get(index);
+		if (targetIndex === undefined) return null;
+
+		const currentRect = rects[index];
+		const targetRect = rects[targetIndex];
+		if (!currentRect || !targetRect) return null;
+
+		return {
+			x: targetRect.left - currentRect.left,
+			y: targetRect.top - currentRect.top,
+			scaleX: 1,
+			scaleY: 1,
+		};
+	};
+}
+
 export const createPageAwareCollisionDetection = (
 	validPageIds: string[],
-	dockItemIds: string[]
+	dockItemIds: string[],
+	getActivePageOffsetX?: () => number
 ): CollisionDetection => {
-	const allValidIds = [...validPageIds, ...dockItemIds];
+	const validPageSet = new Set(validPageIds);
+	const allValidSet = new Set([...validPageIds, ...dockItemIds]);
 	return args => {
-		const { droppableContainers, ...rest } = args;
+		const { droppableContainers, droppableRects, ...rest } = args;
 		const filteredContainers = droppableContainers.filter(container =>
-			allValidIds.includes(container.id as string)
+			allValidSet.has(container.id as string)
 		);
-		// Edit mode moves the grid down while the drag is active. Prefer
-		// the pointer's slot, not the dragged rect with that layout offset.
+
+		// Read live untransformed slot rects (parent grid cell) for the active page so
+		// edit-mode padding shifts and Page 2 slides resolve immediately without sortable
+		// transform feedback loops; Dock items keep dnd-kit's untransformed droppableRects.
+		const pageOffsetX = getActivePageOffsetX ? getActivePageOffsetX() : 0;
+		const liveRects = new Map(droppableRects);
+		for (const container of filteredContainers) {
+			if (!validPageSet.has(container.id as string)) continue;
+			const node = container.node.current;
+			if (!node) continue;
+			const slotEl = node.parentElement ?? node;
+			const rect = slotEl.getBoundingClientRect();
+			liveRects.set(container.id, {
+				width: rect.width,
+				height: rect.height,
+				top: rect.top,
+				bottom: rect.bottom,
+				left: rect.left - pageOffsetX,
+				right: rect.right - pageOffsetX,
+			});
+		}
+
 		const pointerCollisions = pointerWithin({
 			...rest,
 			droppableContainers: filteredContainers,
+			droppableRects: liveRects,
 		});
 		if (pointerCollisions.length) return pointerCollisions;
 
 		return closestCenter({
 			...rest,
 			droppableContainers: filteredContainers,
+			droppableRects: liveRects,
 		});
 	};
 };

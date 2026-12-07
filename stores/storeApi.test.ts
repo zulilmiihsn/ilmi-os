@@ -26,11 +26,18 @@ describe('store APIs (Tahap 7)', () => {
 		expect(useAppsStore.getState().isAppRunning('mail')).toBe(false);
 	});
 
-	it('shifts (not swaps) icon positions on reorder', () => {
+	it('shifts (not swaps) icon positions when reordering within a filled row', () => {
+		useAppsStore.setState({ iosAppPositions: { a: 0, b: 1, c: 2, d: 3, e: 4 } });
+		useAppsStore.getState().reorderIosApps(0, 2);
+		// Nearest empty slot is the vacated 0 (dist 2 vs dist 3 right): b and c shift left, a lands at 2.
+		expect(useAppsStore.getState().iosAppPositions).toEqual({ a: 2, b: 0, c: 1, d: 3, e: 4 });
+	});
+
+	it('nudges only the target icon into an adjacent empty slot without disturbing neighbours', () => {
 		useAppsStore.setState({ iosAppPositions: { a: 0, b: 1, c: 2 } });
 		useAppsStore.getState().reorderIosApps(0, 2);
-		// arrayMove semantics: b and c shift down, a lands at 2.
-		expect(useAppsStore.getState().iosAppPositions).toEqual({ a: 2, b: 0, c: 1 });
+		// Slot 3 is immediately empty (dist 1): only c nudges to 3, b stays untouched at 1.
+		expect(useAppsStore.getState().iosAppPositions).toEqual({ a: 2, b: 1, c: 3 });
 	});
 
 	it('shifts upward moves symmetrically', () => {
@@ -39,16 +46,60 @@ describe('store APIs (Tahap 7)', () => {
 		expect(useAppsStore.getState().iosAppPositions).toEqual({ a: 1, b: 2, c: 0 });
 	});
 
-	it('relocates across regions and closes the vacated gap', () => {
-		useAppsStore.setState({ iosAppPositions: { a: 0, b: 1, c: 2, d: 100 } });
+	it('drops onto an empty page cell without shifting other icons on the page', () => {
+		useAppsStore.setState({ iosAppPositions: { a: 0, b: 1, c: 2 } });
+		useAppsStore.getState().reorderIosApps(0, 5);
+		expect(useAppsStore.getState().iosAppPositions).toEqual({ a: 5, b: 1, c: 2 });
+	});
+
+	it('places an app into any specific column on Page 2 without shifting Page 1 or snapping to Col 1', () => {
+		useAppsStore.setState({ iosAppPositions: { a: 0, b: 1, c: 2 } });
+		// Page 2 starts at 24: 24=Col1, 25=Col2, 26=Col3, 27=Col4.
+		useAppsStore.getState().reorderIosApps(0, 26);
+		expect(useAppsStore.getState().iosAppPositions).toEqual({ a: 26, b: 1, c: 2 });
+	});
+
+	it('nudges only the contiguous occupied run toward the nearest empty gap (minimal local shift)', () => {
+		// Row 3 has empty slot at 4; dragging weather(10) onto calc(6) shifts ONLY 5->4 and 6->5
+		// instead of rippling 6->7->8->9->10 across rows!
+		useAppsStore.setState({
+			iosAppPositions: {
+				settings: 5,
+				calc: 6,
+				clock: 7,
+				camera: 8,
+				files: 9,
+				weather: 10,
+			},
+		});
+		useAppsStore.getState().reorderIosApps(10, 6);
+		expect(useAppsStore.getState().iosAppPositions).toEqual({
+			settings: 4,
+			calc: 5,
+			weather: 6,
+			clock: 7,
+			camera: 8,
+			files: 9,
+		});
+	});
+
+	it('relocates page -> dock without shifting remaining page icons, and compacts dock on dock -> page', () => {
+		useAppsStore.setState({ iosAppPositions: { a: 0, b: 1, c: 2, d: 100, e: 101 } });
 		useAppsStore.getState().reorderIosApps(0, 100);
-		const positions = useAppsStore.getState().iosAppPositions;
+		let positions = useAppsStore.getState().iosAppPositions;
 		expect(positions.a).toBe(100);
-		expect(positions.b).toBe(0);
-		expect(positions.c).toBe(1);
-		// Uniqueness is preserved: no two apps share a position.
-		const values = Object.values(positions);
-		expect(new Set(values).size).toBe(values.length);
+		expect(positions.d).toBe(101);
+		expect(positions.e).toBe(102);
+		expect(positions.b).toBe(1);
+		expect(positions.c).toBe(2);
+		expect(new Set(Object.values(positions)).size).toBe(Object.values(positions).length);
+
+		// Moving back out of dock to Page 2 Col 4 (27) compacts dock slots cleanly.
+		useAppsStore.getState().reorderIosApps(100, 27);
+		positions = useAppsStore.getState().iosAppPositions;
+		expect(positions.a).toBe(27);
+		expect(positions.d).toBe(100);
+		expect(positions.e).toBe(101);
 	});
 
 	it('refuses moves into a full page instead of overflowing regions', () => {

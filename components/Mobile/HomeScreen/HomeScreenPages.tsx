@@ -1,13 +1,14 @@
 'use client';
 
-import { memo, type HTMLAttributes } from 'react';
+import { memo, useMemo, type HTMLAttributes } from 'react';
 import { useDndContext } from '@dnd-kit/core';
-import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext } from '@dnd-kit/sortable';
 import type { AppMetadata } from '../../../types';
 import { DRAG } from '../../../constants';
 import AppIcon from '../AppIcon';
 import Widget from '../Widget';
 import SortableAppIcon from './SortableAppIcon';
+import { createFreePlacementStrategy } from './homeScreenLayout';
 
 function HomeScreenGrid({
 	isEditing,
@@ -60,6 +61,9 @@ function HomeScreenPages({
 	onEmptyPressMove,
 	onEmptyPressEnd,
 }: HomeScreenPagesProps) {
+	const page0Strategy = useMemo(() => createFreePlacementStrategy(page0Items), [page0Items]);
+	const page1Strategy = useMemo(() => createFreePlacementStrategy(page1Items), [page1Items]);
+
 	const renderGridItem = (id: string) => {
 		const isApp = !id.startsWith('empty-');
 		if (isApp) {
@@ -100,7 +104,7 @@ function HomeScreenPages({
 			>
 				{/* Page 0 */}
 				<div style={{ contain: 'layout style' }} className="ios-app-grid-page w-screen h-full px-4">
-					<SortableContext items={page0Items} strategy={rectSortingStrategy}>
+					<SortableContext items={page0Items} strategy={page0Strategy}>
 						<div className="grid grid-cols-4 gap-5">
 							<div className="col-span-2 row-span-2 pointer-events-none">
 								<Widget type="battery" />
@@ -116,7 +120,7 @@ function HomeScreenPages({
 
 				{/* Page 1 */}
 				<div style={{ contain: 'layout style' }} className="ios-app-grid-page w-screen h-full px-4">
-					<SortableContext items={page1Items} strategy={rectSortingStrategy}>
+					<SortableContext items={page1Items} strategy={page1Strategy}>
 						<div className="grid grid-cols-4 gap-5">
 							{page1Items.map(id => (
 								<div key={id} className="w-full aspect-square">

@@ -20,6 +20,7 @@ interface UseHomeScreenDndProps {
 	dockItemIds: string[];
 	currentPage: number;
 	isEditing: boolean;
+	sliderRef?: React.RefObject<HTMLDivElement>;
 	reorderIosApps: (fromIndex: number, toIndex: number) => void;
 	setIsEditing: (editing: boolean) => void;
 }
@@ -31,6 +32,7 @@ export function useHomeScreenDnd({
 	dockItemIds,
 	currentPage,
 	isEditing,
+	sliderRef,
 	reorderIosApps,
 	setIsEditing,
 }: UseHomeScreenDndProps) {
@@ -92,8 +94,15 @@ export function useHomeScreenDnd({
 
 	const pageAwareCollisionDetection = useMemo(
 		() =>
-			createPageAwareCollisionDetection(currentPage === 0 ? page0Items : page1Items, dockItemIds),
-		[page0Items, page1Items, dockItemIds, currentPage]
+			createPageAwareCollisionDetection(
+				currentPage === 0 ? page0Items : page1Items,
+				dockItemIds,
+				() => {
+					const pageEl = sliderRef?.current?.children[currentPage] as HTMLElement | undefined;
+					return pageEl ? pageEl.getBoundingClientRect().left : 0;
+				}
+			),
+		[page0Items, page1Items, dockItemIds, currentPage, sliderRef]
 	);
 
 	return {

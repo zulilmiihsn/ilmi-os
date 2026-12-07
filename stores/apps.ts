@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AppMetadata } from '../types';
 import { isIosApp, isMacosApp } from '../types';
 import { IOS_LAYOUT } from '../constants';
+import { computeOccupiedShift } from '../components/Mobile/HomeScreen/gridShift';
 
 export const IOS_LAYOUT_STORAGE_KEY = 'ilmi:ios-layout:v1';
 export const DOCK_PINNED_STORAGE_KEY = 'ilmi:dock-pinned:v1';
@@ -482,46 +483,74 @@ export const useAppsStore = create<AppsStore>((set, get) => ({
 			const fromRegion = regionOf(fromIndex);
 			const toRegion = regionOf(toIndex);
 
-			// Mirror the UI's arrayMove semantics: shift the affected range
-			// instead of swapping endpoints, so committed positions match the
-			// layout the user already saw during the drag.
 			const newPositions: Record<string, number> = { ...state.iosAppPositions };
-			if (fromRegion === toRegion) {
-				for (const [id, pos] of entries) {
-					if (id === movingAppId) continue;
-					if (regionOf(pos) !== fromRegion) continue;
-					if (fromIndex < toIndex && pos > fromIndex && pos <= toIndex) {
-						newPositions[id] = pos - 1;
-					} else if (fromIndex > toIndex && pos < fromIndex && pos >= toIndex) {
-						newPositions[id] = pos + 1;
-					}
-				}
-				newPositions[movingAppId] = toIndex;
-			} else {
-				// Cross-region relocate: close the gap left behind and open
-				// one at the destination within each affected region.
-				// Page regions have fixed slot counts; refuse the move when
-				// the destination is full instead of overflowing positions
-				// into the next region. The dock is unbounded.
-				const regionSize =
-					toRegion === 'dock'
-						? Number.POSITIVE_INFINITY
-						: toRegion === 'page1'
-							? IOS_LAYOUT.PAGE1_SIZE
-							: IOS_LAYOUT.PAGE0_SIZE;
-				const toOccupants = entries.filter(([, pos]) => regionOf(pos) === toRegion).length;
-				if (toOccupants >= regionSize) return state;
-				const fromBase = regionBase(fromRegion);
-				for (const [id, pos] of entries) {
-					if (id === movingAppId) continue;
-					if (regionOf(pos) === fromRegion && pos > fromIndex) {
-						newPositions[id] = Math.max(fromBase, pos - 1);
-					} else if (regionOf(pos) === toRegion && pos >= toIndex) {
-						newPositions[id] = pos + 1;
-					}
-				}
-				newPositions[movingAppId] = toIndex;
+			const occupiedByOther = new Map<number, string>();
+			for (const [id, pos] of entries) {
+				if (id !== movingAppId) occupiedByOther.set(pos, id);
 			}
+
+			const compactDockAfterRemoval = () => {
+				if (fromRegion !== 'dock') return;
+				for (const [id, pos] of entries) {
+					if (id === movingAppId) continue;
+					if (regionOf(pos) === 'dock' && pos > fromIndex) {
+						newPositions[id] = Math.max(IOS_LAYOUT.DOCK_BASE, pos - 1);
+					}
+				}
+			};
+
+			if (toRegion === 'dock') {
+				if (fromRegion === 'dock') {
+					// Compact Dock reorder (arrayMove within dock).
+					for (const [id, pos] of entries) {
+						if (id === movingAppId || regionOf(pos) !== 'dock') continue;
+						if (fromIndex < toIndex && pos > fromIndex && pos <= toIndex) {
+							newPositions[id] = pos - 1;
+						} else if (fromIndex > toIndex && pos < fromIndex && pos >= toIndex) {
+							newPositions[id] = pos + 1;
+						}
+					}
+					newPositions[movingAppId] = toIndex;
+				} else {
+					// Page -> Dock: insert into dock; leave vacated page slot empty.
+					for (const [id, pos] of entries) {
+						if (id === movingAppId) continue;
+						if (regionOf(pos) === 'dock' && pos >= toIndex) {
+							newPositions[id] = pos + 1;
+						}
+					}
+					newPositions[movingAppId] = toIndex;
+				}
+				changed = true;
+				return { iosAppPositions: newPositions };
+			}
+
+			// Destination is a home screen page (page0 or page1): iOS 18 free placement
+			// using shared nearest-gap minimal displacement (matches live drag preview 1:1).
+			const toBase = regionBase(toRegion);
+			const toSize = toRegion === 'page1' ? IOS_LAYOUT.PAGE1_SIZE : IOS_LAYOUT.PAGE0_SIZE;
+			const toLimit = toBase + toSize;
+			if (toIndex < toBase || toIndex >= toLimit) return state;
+
+			const occupiedSet = new Set<number>(occupiedByOther.keys());
+			const shift = computeOccupiedShift(
+				occupiedSet,
+				toIndex,
+				toBase,
+				toLimit,
+				fromRegion === toRegion ? fromIndex : null
+			);
+			if (!shift) return state;
+
+			for (const [oldPos, nextPos] of shift.moves) {
+				const occupant = occupiedByOther.get(oldPos);
+				if (occupant) {
+					newPositions[occupant] = nextPos;
+				}
+			}
+			compactDockAfterRemoval();
+			newPositions[movingAppId] = toIndex;
+
 			changed = true;
 			return { iosAppPositions: newPositions };
 		});
