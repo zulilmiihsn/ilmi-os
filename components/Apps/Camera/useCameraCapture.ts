@@ -13,8 +13,8 @@ import {
 } from '../../../utils/photoStorage';
 import { TIMING } from '../../../constants';
 import { useNotificationsStore } from '../../../stores/notifications';
-import type { CameraMode, FilterType, ZoomLevel } from './types';
-import { applyCanvasFilter } from './cameraFilters';
+import type { CameraMode, CameraOverlayType, FilterType, StripTheme, ZoomLevel } from './types';
+import { applyCameraOverlay, applyCanvasFilter } from './cameraFilters';
 import { STRIP_SHOT_COUNT, stitchPhotoStrip } from './photoStrip';
 
 interface UseCameraCaptureOptions {
@@ -27,6 +27,8 @@ interface UseCameraCaptureOptions {
 	timerSeconds: 0 | 3 | 10;
 	rotation: number;
 	currentFilter: FilterType;
+	overlay: CameraOverlayType;
+	stripTheme: StripTheme;
 	zoom: ZoomLevel;
 }
 
@@ -56,6 +58,8 @@ export function useCameraCapture({
 	timerSeconds,
 	rotation,
 	currentFilter,
+	overlay,
+	stripTheme,
 	zoom,
 }: UseCameraCaptureOptions) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -152,9 +156,10 @@ export function useCameraCapture({
 		if (currentFilter !== 'none' || hdrEnabled) {
 			applyCanvasFilter(ctx, scaled.width, scaled.height, currentFilter, hdrEnabled);
 		}
+		applyCameraOverlay(ctx, scaled.width, scaled.height, overlay, currentFilter);
 		ctx.restore();
 		return frame;
-	}, [hdrEnabled, mode, rotation, currentFilter, zoom, videoRef]);
+	}, [hdrEnabled, mode, rotation, currentFilter, overlay, zoom, videoRef]);
 
 	const triggerFlash = useCallback(() => {
 		setIsFlashing(true);
@@ -197,7 +202,7 @@ export function useCameraCapture({
 			}
 
 			if (stripCancelledRef.current || unmountedRef.current || frames.length === 0) return;
-			const stripData = stitchPhotoStrip(frames);
+			const stripData = stitchPhotoStrip(frames, { theme: stripTheme });
 			if (stripData && savePhotoToStorage(stripData, setError)) {
 				setLastPhoto(stripData);
 				useNotificationsStore.getState().addNotification({
@@ -216,7 +221,7 @@ export function useCameraCapture({
 				setStripShotIndex(null);
 			}
 		}
-	}, [stripShotIndex, triggerFlash, captureFrameCanvas, setError]);
+	}, [stripShotIndex, stripTheme, triggerFlash, captureFrameCanvas, setError]);
 
 	const capturePhoto = useCallback(() => {
 		if (flashEnabled) {
@@ -272,6 +277,7 @@ export function useCameraCapture({
 				if (currentFilter !== 'none' || hdrEnabled) {
 					applyCanvasFilter(ctx, scaled.width, scaled.height, currentFilter, hdrEnabled);
 				}
+				applyCameraOverlay(ctx, scaled.width, scaled.height, overlay, currentFilter);
 
 				ctx.restore();
 
@@ -290,7 +296,7 @@ export function useCameraCapture({
 				}
 			}
 		}
-	}, [flashEnabled, hdrEnabled, mode, rotation, currentFilter, zoom, videoRef, setError]);
+	}, [flashEnabled, hdrEnabled, mode, rotation, currentFilter, overlay, zoom, videoRef, setError]);
 
 	// Cancel a pending countdown when the capture mode changes or on unmount:
 	// a delayed capture must never fire with stale mode/filter settings.

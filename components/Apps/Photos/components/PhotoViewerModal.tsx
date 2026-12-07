@@ -11,6 +11,7 @@ import {
 	Heart,
 	Monitor,
 	RotateCw,
+	Share,
 	SlidersHorizontal,
 	Trash2,
 	X,
@@ -33,6 +34,7 @@ import {
 	type PhotoEditState,
 } from '../photoEditorUtils';
 import { formatPhotoDateTime, isSafePhotoDownloadUrl } from '../photoHelpers';
+import { PhotoShareStudio } from './PhotoShareStudio';
 import type { LocalPhoto } from '../types';
 
 interface PhotoViewerModalProps {
@@ -62,6 +64,8 @@ export default function PhotoViewerModal({
 	const isOpen = Boolean(photo);
 
 	const [panel, setPanel] = useState<'none' | 'edit' | 'share'>('none');
+	const [studioOpen, setStudioOpen] = useState(false);
+	const [studioSourceUrl, setStudioSourceUrl] = useState<string | null>(null);
 	const [edit, setEdit] = useState<PhotoEditState>(DEFAULT_PHOTO_EDIT);
 	const [caption, setCaption] = useState('');
 	const [busy, setBusy] = useState(false);
@@ -69,6 +73,8 @@ export default function PhotoViewerModal({
 
 	useEffect(() => {
 		setPanel('none');
+		setStudioOpen(false);
+		setStudioSourceUrl(null);
 		setEdit(DEFAULT_PHOTO_EDIT);
 		setCaption('');
 		setStatusMsg(null);
@@ -89,20 +95,44 @@ export default function PhotoViewerModal({
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
 				e.stopPropagation();
+				if (studioOpen) {
+					setStudioOpen(false);
+					return;
+				}
 				onClose();
-			} else if (e.key === 'ArrowLeft' && hasPrev) {
+			} else if (!studioOpen && e.key === 'ArrowLeft' && hasPrev) {
 				e.preventDefault();
 				onPrev();
-			} else if (e.key === 'ArrowRight' && hasNext) {
+			} else if (!studioOpen && e.key === 'ArrowRight' && hasNext) {
 				e.preventDefault();
 				onNext();
 			}
 		};
 		document.addEventListener('keydown', handleKeyDown);
 		return () => document.removeEventListener('keydown', handleKeyDown);
-	}, [isOpen, onClose, onPrev, onNext, hasPrev, hasNext]);
+	}, [isOpen, studioOpen, onClose, onPrev, onNext, hasPrev, hasNext]);
 
 	if (!photo) return null;
+
+	const handleOpenStudio = async () => {
+		if (busy) return;
+		triggerHaptic('light');
+		setPanel('none');
+		if (hasPhotoEdits(edit)) {
+			setBusy(true);
+			try {
+				const rendered = await renderEditedPhotoDataUrl(photo.url, edit, 1280);
+				setStudioSourceUrl(rendered);
+			} catch {
+				setStudioSourceUrl(photo.url);
+			} finally {
+				setBusy(false);
+			}
+		} else {
+			setStudioSourceUrl(photo.url);
+		}
+		setStudioOpen(true);
+	};
 
 	const handleDownload = () => {
 		if (!isSafePhotoDownloadUrl(photo.url)) return;
@@ -514,6 +544,17 @@ export default function PhotoViewerModal({
 
 					<button
 						type="button"
+						onClick={() => void handleOpenStudio()}
+						disabled={busy}
+						aria-label="Open iOS Share Studio"
+						title="Share Card, Lock Screen & Sticker"
+						className="p-1.5 rounded-full hover:bg-white/10 text-white/90 active:scale-90 transition-all disabled:opacity-45"
+					>
+						<Share aria-hidden="true" className="w-5 h-5" />
+					</button>
+
+					<button
+						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							setPanel(prev => (prev === 'share' ? 'none' : 'share'));
@@ -576,6 +617,15 @@ export default function PhotoViewerModal({
 					)}
 				</div>
 			</div>
+
+			{studioOpen && studioSourceUrl && (
+				<PhotoShareStudio
+					sourceUrl={studioSourceUrl}
+					photoTitle={photo.title}
+					onClose={() => setStudioOpen(false)}
+					onSavedToLibrary={msg => setStatusMsg({ type: 'ok', text: msg })}
+				/>
+			)}
 		</div>
 	);
 }

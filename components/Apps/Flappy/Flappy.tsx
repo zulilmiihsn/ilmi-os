@@ -7,6 +7,7 @@ import {
 	Play,
 	RotateCcw,
 	Share2,
+	Smartphone,
 	Trophy,
 	Volume2,
 	VolumeX,
@@ -14,6 +15,10 @@ import {
 } from 'lucide-react';
 import { useCloudStore } from '../../../stores/cloud';
 import { useSettingsStore } from '../../../stores/settings';
+import {
+	renderFlappyScoreStoryCard,
+	shareOrDownloadDataUrl,
+} from '../Photos/socialStudioUtils';
 import {
 	BIRD_X,
 	GAME_HEIGHT,
@@ -94,6 +99,7 @@ export const Flappy: React.FC = () => {
 	const sendLoungeMessage = useCloudStore(s => s.sendLoungeMessage);
 	const connectCloud = useCloudStore(s => s.connect);
 	const myAvatar = useSettingsStore(s => s.userAvatar);
+	const myUserName = useSettingsStore(s => s.userName);
 
 	const onlineHandles = useMemo(() => {
 		const set = new Set<string>();
@@ -241,6 +247,31 @@ export const Flappy: React.FC = () => {
 			setSyncNote('Shared to iLmi Lounge!');
 		}
 	}, [configured, score, sharedToLounge, sendLoungeMessage]);
+
+	const handleExportStoryCard = useCallback(async () => {
+		const rankIdx = leaderboard.findIndex(
+			e => e.ownerHandle.toLowerCase() === handle.toLowerCase()
+		);
+		const bestNow = Math.max(
+			score,
+			localBest,
+			rankIdx >= 0 ? (leaderboard[rankIdx]?.bestScore ?? 0) : 0
+		);
+		const cardUrl = renderFlappyScoreStoryCard({
+			score,
+			bestScore: bestNow,
+			medal: getMedalForScore(score),
+			rank: rankIdx >= 0 ? rankIdx + 1 : null,
+			playerName: myUserName || handle || 'Player',
+			handle: handle || 'guest',
+		});
+		const outcome = await shareOrDownloadDataUrl(
+			cardUrl,
+			`flappy-ilmi-score-${score}.png`,
+			`Scored ${score} in Flappy iLmi!`
+		);
+		setSyncNote(outcome === 'shared' ? 'Opened Share Sheet.' : 'Saved 9:16 Story Card PNG.');
+	}, [leaderboard, handle, score, localBest, myUserName]);
 
 	// Main 60fps canvas animation loop
 	useEffect(() => {
@@ -501,6 +532,15 @@ export const Flappy: React.FC = () => {
 										>
 											<RotateCcw className="w-4 h-4" aria-hidden="true" />
 											Play Again
+										</button>
+
+										<button
+											type="button"
+											onClick={() => void handleExportStoryCard()}
+											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-[12px] font-medium text-zinc-100 transition active:scale-[0.98]"
+										>
+											<Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+											Export 9:16 Story Card
 										</button>
 
 										{configured && score > 0 && (
