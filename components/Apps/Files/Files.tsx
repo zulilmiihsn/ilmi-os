@@ -1,6 +1,8 @@
 'use client';
 
+import { useCallback, useRef, useState } from 'react';
 import { useSettingsStore } from '../../../stores/settings';
+import { nextTabBarCollapsed } from '../../../utils/scrollCollapse';
 import {
 	CreateFolderDialog,
 	RenameDialog,
@@ -17,6 +19,22 @@ import { SORT_LABELS, useFilesState } from './useFilesState';
 export default function Files() {
 	const { darkMode } = useSettingsStore();
 	const state = useFilesState();
+	const [tabBarCollapsed, setTabBarCollapsed] = useState(false);
+	const lastScrollTopRef = useRef(0);
+
+	const handleContentScroll = useCallback((scrollTop: number) => {
+		setTabBarCollapsed(prev => nextTabBarCollapsed(prev, scrollTop, lastScrollTopRef.current));
+		lastScrollTopRef.current = scrollTop;
+	}, []);
+
+	const handleTabSelect = useCallback(
+		(tab: 'recents' | 'shared' | 'browse') => {
+			setTabBarCollapsed(false);
+			lastScrollTopRef.current = 0;
+			state.handleTabChange(tab);
+		},
+		[state]
+	);
 
 	const currentPathName = state.folderPath[state.folderPath.length - 1]?.name ?? '';
 	const parentPathName = state.folderPath[state.folderPath.length - 2]?.name ?? 'Browse';
@@ -74,10 +92,16 @@ export default function Files() {
 				onItemClick={state.handleItemClick}
 				onLongPress={state.handleLongPress}
 				onCreateFolderClick={() => state.setShowCreateDialog(true)}
+				onContentScroll={handleContentScroll}
 				theme={theme}
 			/>
 
-			<TabBar activeTab={state.activeTab} onTabChange={state.handleTabChange} darkMode={darkMode} />
+			<TabBar
+				activeTab={state.activeTab}
+				onTabChange={handleTabSelect}
+				darkMode={darkMode}
+				collapsed={tabBarCollapsed}
+			/>
 
 			<FilePreviewModal
 				item={state.previewItem}

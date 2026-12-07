@@ -26,6 +26,7 @@ interface LibraryTabProps {
 	onPlayTrack: (id: string, pool?: DemoTrack[]) => void;
 	onToggleLike: (id: string) => void;
 	onImportFiles: (files: FileList | null) => void;
+	onContentScroll?: (scrollTop: number) => void;
 }
 
 export function LibraryTab({
@@ -39,6 +40,7 @@ export function LibraryTab({
 	onPlayTrack,
 	onToggleLike,
 	onImportFiles,
+	onContentScroll,
 }: LibraryTabProps) {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -71,7 +73,10 @@ export function LibraryTab({
 					className="hidden"
 				/>
 			</div>
-			<div className="flex-1 overflow-y-auto pb-4">
+			<div
+				onScroll={onContentScroll ? e => onContentScroll(e.currentTarget.scrollTop) : undefined}
+				className="flex-1 overflow-y-auto pb-4"
+			>
 				{tracks.length === 0 ? (
 					<div className="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
 						{emptyLabel ?? 'No songs in your library.'}
@@ -151,6 +156,7 @@ interface SearchTabProps {
 	onSearchChange: (value: string) => void;
 	onSearchAppleMusic: (term: string) => void;
 	onPlayTrack: (id: string, pool?: DemoTrack[]) => void;
+	onContentScroll?: (scrollTop: number) => void;
 }
 
 export function SearchTab({
@@ -165,6 +171,7 @@ export function SearchTab({
 	onSearchChange,
 	onSearchAppleMusic,
 	onPlayTrack,
+	onContentScroll,
 }: SearchTabProps) {
 	const trimmed = searchQuery.trim();
 
@@ -237,7 +244,10 @@ export function SearchTab({
 					))}
 				</div>
 			</div>
-			<div className="flex-1 overflow-y-auto pb-4 space-y-4">
+			<div
+				onScroll={onContentScroll ? e => onContentScroll(e.currentTarget.scrollTop) : undefined}
+				className="flex-1 overflow-y-auto pb-4 space-y-4"
+			>
 				{catalogTracks.length > 0 && (
 					<div>
 						<div className="px-4 @xl:px-6 pb-1.5 flex items-center justify-between">

@@ -113,6 +113,8 @@ export default function Settings() {
 		darkMode,
 		setDarkMode,
 		toggleDarkMode,
+		glassTint,
+		setGlassTint,
 		wallpaper,
 		setWallpaper,
 		notificationsEnabled,
@@ -204,10 +206,13 @@ export default function Settings() {
 	const generalSectionMatch = Boolean(q) && 'general'.includes(q);
 
 	const showDarkMode = appearanceSectionMatch || matches('Dark Mode');
+	const showLiquidGlass =
+		appearanceSectionMatch || matches('Liquid Glass') || matches('Glass Tint');
 	const showNotifications = appearanceSectionMatch || matches('Notifications');
 	const showFocus = appearanceSectionMatch || matches('Focus');
 	const appearanceVisibleKeys = [
 		showDarkMode ? 'dark' : null,
+		showLiquidGlass ? 'glass' : null,
 		showNotifications ? 'notifications' : null,
 		showFocus ? 'focus' : null,
 	].filter((k): k is string => k !== null);
@@ -767,6 +772,41 @@ export default function Settings() {
 											</ListItem>
 										)}
 										<div className="@xl:hidden">
+											{showLiquidGlass && (
+												<div
+													className={`px-4 py-3 ${
+														appearanceVisibleKeys[appearanceVisibleKeys.length - 1] !== 'glass'
+															? `border-b ${darkMode ? 'border-[#38383a]' : 'border-[#c6c6c8]/60'}`
+															: ''
+													}`}
+												>
+													<div className="flex items-center justify-between mb-1.5">
+														<label
+															htmlFor="settings-glass-tint-mobile"
+															className={`text-[15px] font-normal ${darkMode ? 'text-white' : 'text-black'}`}
+														>
+															Liquid Glass
+														</label>
+														<span className="text-[13px] tabular-nums text-[#8e8e93]">
+															{glassTint === 0 ? 'Clear' : glassTint === 100 ? 'Tinted' : `${glassTint}%`}
+														</span>
+													</div>
+													<div className="flex items-center gap-2.5">
+														<span className="text-[11px] text-[#8e8e93] shrink-0">Clear</span>
+														<input
+															id="settings-glass-tint-mobile"
+															type="range"
+															min={0}
+															max={100}
+															value={glassTint}
+															aria-label="Liquid Glass tint"
+															onChange={e => setGlassTint(Number(e.target.value))}
+															className="flex-1 accent-ios-blue cursor-pointer"
+														/>
+														<span className="text-[11px] text-[#8e8e93] shrink-0">Tinted</span>
+													</div>
+												</div>
+											)}
 											{showNotifications && (
 												<ListItem
 													label="Notifications"
@@ -795,10 +835,12 @@ export default function Settings() {
 									</Section>
 								)}
 
-								{/* Desktop-only Appearance cards (Light/Dark preview, Brightness, Desktop Wallpaper) */}
+								{/* Desktop-only Appearance cards (Light/Dark preview, Liquid Glass, Brightness, Desktop Wallpaper) */}
 								<AppearanceDesktopExtras
 									darkMode={darkMode}
 									setDarkMode={setDarkMode}
+									glassTint={glassTint}
+									setGlassTint={setGlassTint}
 									wallpaper={wallpaper}
 									wallpaperLabel={currentWallpaperLabel}
 									onOpenWallpaper={() => setActivePane('wallpaper')}

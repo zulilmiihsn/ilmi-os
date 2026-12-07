@@ -14,6 +14,7 @@ interface FilesContentProps {
 	onItemClick: (item: FileItem) => void;
 	onLongPress: (item: FileItem) => void;
 	onCreateFolderClick: () => void;
+	onContentScroll?: (scrollTop: number) => void;
 	theme: {
 		text: string;
 		textSecondary: string;
@@ -34,12 +35,14 @@ export default function FilesContent({
 	onItemClick,
 	onLongPress,
 	onCreateFolderClick,
+	onContentScroll,
 	theme,
 }: FilesContentProps) {
 	return (
 		<div className="flex-1 relative overflow-hidden">
 			{/* Scrollable Content Container */}
 			<div
+				onScroll={onContentScroll ? e => onContentScroll(e.currentTarget.scrollTop) : undefined}
 				className={`absolute inset-0 w-full h-full overflow-y-auto overflow-x-hidden pb-24 transition-opacity duration-150 ${
 					isAnimating
 						? navigationDirection === 'forward'

@@ -8,6 +8,7 @@ interface TabBarProps {
 	activeTab: FilesTabId;
 	onTabChange: (tab: FilesTabId) => void;
 	darkMode: boolean;
+	collapsed?: boolean;
 }
 
 const TABS: { id: FilesTabId; label: string }[] = [
@@ -97,14 +98,19 @@ function renderTabIcon(id: FilesTabId, isActive: boolean) {
 	}
 }
 
-export default function TabBar({ activeTab, onTabChange }: TabBarProps) {
+export default function TabBar({ activeTab, onTabChange, collapsed = false }: TabBarProps) {
 	return (
 		<div
 			role="tablist"
 			aria-label="Files navigation"
+			data-collapsed={collapsed ? 'true' : 'false'}
 			className="ios-floating-dock-inset pb-safe shrink-0 px-4 pt-1.5 select-none"
 		>
-			<div className="ios-glass-pill h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
+			<div
+				className={`ios-glass-pill mx-auto rounded-full p-[4px] flex items-center gap-0.5 transition-[height,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+					collapsed ? 'h-[44px] max-w-[230px]' : 'h-[58px] max-w-full'
+				}`}
+			>
 				{TABS.map(tab => {
 					const isActive = activeTab === tab.id;
 					return (
@@ -113,6 +119,7 @@ export default function TabBar({ activeTab, onTabChange }: TabBarProps) {
 							type="button"
 							role="tab"
 							aria-selected={isActive}
+							aria-label={tab.label}
 							onClick={() => {
 								triggerHaptic('light');
 								onTabChange(tab.id);
@@ -122,7 +129,11 @@ export default function TabBar({ activeTab, onTabChange }: TabBarProps) {
 							}`}
 						>
 							{renderTabIcon(tab.id, isActive)}
-							<span className="text-[10px] font-medium leading-[12px] tracking-tight">
+							<span
+								className={`text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
+									collapsed ? 'max-h-0 opacity-0' : 'max-h-[14px] opacity-100'
+								}`}
+							>
 								{tab.label}
 							</span>
 						</button>

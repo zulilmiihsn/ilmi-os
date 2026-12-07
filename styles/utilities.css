@@ -25,11 +25,11 @@
 .ios-glass-pill {
 	background: linear-gradient(
 		180deg,
-		rgba(255, 255, 255, 0.78) 0%,
-		rgba(248, 248, 252, 0.66) 100%
+		var(--lg-pill-light-top, rgba(255, 255, 255, 0.78)) 0%,
+		var(--lg-pill-light-bot, rgba(248, 248, 252, 0.66)) 100%
 	);
-	backdrop-filter: blur(26px) saturate(190%);
-	-webkit-backdrop-filter: blur(26px) saturate(190%);
+	backdrop-filter: blur(var(--lg-blur, 26px)) saturate(190%);
+	-webkit-backdrop-filter: blur(var(--lg-blur, 26px)) saturate(190%);
 	border: 1px solid rgba(255, 255, 255, 0.68);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.92),
@@ -42,8 +42,8 @@
 .dark .ios-glass-pill {
 	background: linear-gradient(
 		180deg,
-		rgba(46, 46, 52, 0.72) 0%,
-		rgba(28, 28, 32, 0.64) 100%
+		var(--lg-pill-dark-top, rgba(46, 46, 52, 0.72)) 0%,
+		var(--lg-pill-dark-bot, rgba(28, 28, 32, 0.64)) 100%
 	);
 	border-color: rgba(255, 255, 255, 0.18);
 	box-shadow:
@@ -56,11 +56,11 @@
 .ios-glass-pill-dark {
 	background: linear-gradient(
 		180deg,
-		rgba(48, 48, 54, 0.68) 0%,
-		rgba(26, 26, 30, 0.6) 100%
+		var(--lg-pill-always-dark-top, rgba(48, 48, 54, 0.68)) 0%,
+		var(--lg-pill-always-dark-bot, rgba(26, 26, 30, 0.6)) 100%
 	);
-	backdrop-filter: blur(26px) saturate(190%);
-	-webkit-backdrop-filter: blur(26px) saturate(190%);
+	backdrop-filter: blur(var(--lg-blur, 26px)) saturate(190%);
+	-webkit-backdrop-filter: blur(var(--lg-blur, 26px)) saturate(190%);
 	border: 1px solid rgba(255, 255, 255, 0.2);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.28),
@@ -73,11 +73,11 @@
 .ios-glass-circle {
 	background: linear-gradient(
 		180deg,
-		rgba(255, 255, 255, 0.82) 0%,
-		rgba(246, 246, 250, 0.68) 100%
+		var(--lg-pill-light-top, rgba(255, 255, 255, 0.82)) 0%,
+		var(--lg-pill-light-bot, rgba(246, 246, 250, 0.68)) 100%
 	);
-	backdrop-filter: blur(24px) saturate(185%);
-	-webkit-backdrop-filter: blur(24px) saturate(185%);
+	backdrop-filter: blur(var(--lg-blur, 24px)) saturate(185%);
+	-webkit-backdrop-filter: blur(var(--lg-blur, 24px)) saturate(185%);
 	border: 1px solid rgba(255, 255, 255, 0.72);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.94),
@@ -89,8 +89,8 @@
 .dark .ios-glass-circle {
 	background: linear-gradient(
 		180deg,
-		rgba(52, 52, 58, 0.72) 0%,
-		rgba(30, 30, 34, 0.64) 100%
+		var(--lg-pill-dark-top, rgba(52, 52, 58, 0.72)) 0%,
+		var(--lg-pill-dark-bot, rgba(30, 30, 34, 0.64)) 100%
 	);
 	border-color: rgba(255, 255, 255, 0.19);
 	box-shadow:
@@ -150,11 +150,11 @@
 .ios-glass-dock {
 	background: linear-gradient(
 		180deg,
-		rgba(255, 255, 255, 0.28) 0%,
-		rgba(255, 255, 255, 0.16) 100%
+		var(--lg-ios-dock-light-top, rgba(255, 255, 255, 0.28)) 0%,
+		var(--lg-ios-dock-light-bot, rgba(255, 255, 255, 0.16)) 100%
 	);
-	backdrop-filter: blur(28px) saturate(195%);
-	-webkit-backdrop-filter: blur(28px) saturate(195%);
+	backdrop-filter: blur(var(--lg-blur-dock, 28px)) saturate(195%);
+	-webkit-backdrop-filter: blur(var(--lg-blur-dock, 28px)) saturate(195%);
 	border: 1px solid rgba(255, 255, 255, 0.36);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.5),
@@ -165,8 +165,8 @@
 .dark .ios-glass-dock {
 	background: linear-gradient(
 		180deg,
-		rgba(44, 44, 50, 0.5) 0%,
-		rgba(24, 24, 28, 0.42) 100%
+		var(--lg-ios-dock-dark-top, rgba(44, 44, 50, 0.5)) 0%,
+		var(--lg-ios-dock-dark-bot, rgba(24, 24, 28, 0.42)) 100%
 	);
 	border-color: rgba(255, 255, 255, 0.22);
 	box-shadow:
@@ -178,11 +178,11 @@
 .macos-glass-dock {
 	background: linear-gradient(
 		180deg,
-		rgba(255, 255, 255, 0.34) 0%,
-		rgba(255, 255, 255, 0.2) 100%
+		var(--lg-mac-dock-light-top, rgba(255, 255, 255, 0.34)) 0%,
+		var(--lg-mac-dock-light-bot, rgba(255, 255, 255, 0.2)) 100%
 	);
-	backdrop-filter: blur(28px) saturate(195%);
-	-webkit-backdrop-filter: blur(28px) saturate(195%);
+	backdrop-filter: blur(var(--lg-blur-dock, 28px)) saturate(195%);
+	-webkit-backdrop-filter: blur(var(--lg-blur-dock, 28px)) saturate(195%);
 	border: 1px solid rgba(255, 255, 255, 0.42);
 	box-shadow:
 		inset 0 1px 0 rgba(255, 255, 255, 0.58),
@@ -193,8 +193,8 @@
 .dark .macos-glass-dock {
 	background: linear-gradient(
 		180deg,
-		rgba(36, 36, 42, 0.52) 0%,
-		rgba(18, 18, 22, 0.42) 100%
+		var(--lg-mac-dock-dark-top, rgba(36, 36, 42, 0.52)) 0%,
+		var(--lg-mac-dock-dark-bot, rgba(18, 18, 22, 0.42)) 100%
 	);
 	border-color: rgba(255, 255, 255, 0.22);
 	box-shadow:

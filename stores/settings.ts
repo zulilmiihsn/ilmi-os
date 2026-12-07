@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware';
 export interface SettingsState {
 	wallpaper: string;
 	darkMode: boolean;
+	glassTint: number;
 	notificationsEnabled: boolean;
 	userName: string;
 	userAvatar: string;
@@ -12,6 +13,7 @@ export interface SettingsState {
 	setWallpaper: (wallpaper: string) => void;
 	toggleDarkMode: () => void;
 	setDarkMode: (isDark: boolean) => void;
+	setGlassTint: (tint: number) => void;
 	setNotificationsEnabled: (enabled: boolean) => void;
 	setUserName: (name: string) => void;
 	setUserAvatar: (avatar: string) => void;
@@ -22,6 +24,7 @@ export interface SettingsState {
 
 export const DEFAULT_WALLPAPER = '/media/Wallpaper-desktop-1.webp';
 export const DEFAULT_USER_NAME = 'User';
+export const DEFAULT_GLASS_TINT = 50;
 
 const PASSCODE_SALT = 'ilmi:passcode:v1:';
 const MAX_USER_NAME_LENGTH = 32;
@@ -208,10 +211,52 @@ export function migrateWallpaper(value: unknown): string {
 	return isSafeWallpaper(mapped) ? mapped : DEFAULT_WALLPAPER;
 }
 
+/** Clamp and round a Liquid Glass tint level (0 = Clear, 50 = Balanced, 100 = Tinted). */
+export function sanitizeGlassTint(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_GLASS_TINT;
+	return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+/**
+ * Derive CSS custom properties for the iOS 27 / macOS 27 Liquid Glass token layer.
+ * At the default tint (50), every property matches the resting CSS fallback values.
+ */
+export function computeLiquidGlassCssVars(tint: number): Record<string, string> {
+	const safe = sanitizeGlassTint(tint);
+	const t = safe / 100;
+	const a = (base: number, span: number, max = 0.96) =>
+		Math.min(max, Math.max(0.04, base + t * span)).toFixed(2);
+
+	return {
+		'--lg-blur': `${Math.round(14 + t * 24)}px`,
+		'--lg-blur-menubar': `${Math.round(12 + t * 24)}px`,
+		'--lg-blur-dock': `${Math.round(16 + t * 24)}px`,
+		'--lg-pill-light-top': `rgba(255, 255, 255, ${a(0.58, 0.4, 0.96)})`,
+		'--lg-pill-light-bot': `rgba(248, 248, 252, ${a(0.46, 0.4, 0.92)})`,
+		'--lg-pill-dark-top': `rgba(46, 46, 52, ${a(0.48, 0.48, 0.94)})`,
+		'--lg-pill-dark-bot': `rgba(28, 28, 32, ${a(0.4, 0.48, 0.9)})`,
+		'--lg-pill-always-dark-top': `rgba(48, 48, 54, ${a(0.44, 0.48, 0.92)})`,
+		'--lg-pill-always-dark-bot': `rgba(26, 26, 30, ${a(0.36, 0.48, 0.88)})`,
+		'--lg-ios-dock-light-top': `rgba(255, 255, 255, ${a(0.14, 0.28, 0.56)})`,
+		'--lg-ios-dock-light-bot': `rgba(255, 255, 255, ${a(0.06, 0.2, 0.44)})`,
+		'--lg-ios-dock-dark-top': `rgba(44, 44, 50, ${a(0.28, 0.44, 0.82)})`,
+		'--lg-ios-dock-dark-bot': `rgba(24, 24, 28, ${a(0.22, 0.4, 0.76)})`,
+		'--lg-mac-dock-light-top': `rgba(255, 255, 255, ${a(0.16, 0.36, 0.62)})`,
+		'--lg-mac-dock-light-bot': `rgba(255, 255, 255, ${a(0.08, 0.24, 0.48)})`,
+		'--lg-mac-dock-dark-top': `rgba(36, 36, 42, ${a(0.3, 0.44, 0.84)})`,
+		'--lg-mac-dock-dark-bot': `rgba(18, 18, 22, ${a(0.22, 0.4, 0.76)})`,
+		'--lg-menubar-light-top': `rgba(255, 255, 255, ${a(0.14, 0.44, 0.72)})`,
+		'--lg-menubar-light-bot': `rgba(255, 255, 255, ${a(0.06, 0.32, 0.58)})`,
+		'--lg-menubar-dark-top': `rgba(24, 24, 28, ${a(0.2, 0.48, 0.82)})`,
+		'--lg-menubar-dark-bot': `rgba(16, 16, 20, ${a(0.1, 0.4, 0.7)})`,
+	};
+}
+
 type PersistedSettingsData = Pick<
 	SettingsState,
 	| 'wallpaper'
 	| 'darkMode'
+	| 'glassTint'
 	| 'notificationsEnabled'
 	| 'userName'
 	| 'userAvatar'
@@ -222,6 +267,7 @@ type PersistedSettingsData = Pick<
 const DEFAULT_SETTINGS_DATA: PersistedSettingsData = {
 	wallpaper: DEFAULT_WALLPAPER,
 	darkMode: false,
+	glassTint: DEFAULT_GLASS_TINT,
 	notificationsEnabled: true,
 	userName: DEFAULT_USER_NAME,
 	userAvatar: '',
@@ -238,6 +284,7 @@ export function migrateSettingsState(persisted: unknown): SettingsState {
 	return {
 		wallpaper: migrateWallpaper(state.wallpaper),
 		darkMode: typeof state.darkMode === 'boolean' ? state.darkMode : false,
+		glassTint: sanitizeGlassTint(state.glassTint),
 		notificationsEnabled:
 			typeof state.notificationsEnabled === 'boolean' ? state.notificationsEnabled : true,
 		userName: sanitizeUserName(state.userName),
@@ -255,6 +302,7 @@ export const useSettingsStore = create<SettingsState>()(
 				set({ wallpaper: isSafeWallpaper(wallpaper) ? wallpaper : DEFAULT_WALLPAPER }),
 			toggleDarkMode: () => set(state => ({ darkMode: !state.darkMode })),
 			setDarkMode: isDark => set({ darkMode: isDark }),
+			setGlassTint: tint => set({ glassTint: sanitizeGlassTint(tint) }),
 			setNotificationsEnabled: notificationsEnabled => set({ notificationsEnabled }),
 			setUserName: name => set({ userName: sanitizeUserName(name) }),
 			setUserAvatar: avatar => set({ userAvatar: isSafeAvatar(avatar) ? avatar : '' }),
@@ -279,6 +327,7 @@ export const useSettingsStore = create<SettingsState>()(
 			partialize: state => ({
 				wallpaper: state.wallpaper,
 				darkMode: state.darkMode,
+				glassTint: state.glassTint,
 				notificationsEnabled: state.notificationsEnabled,
 				userName: state.userName,
 				userAvatar: state.userAvatar,

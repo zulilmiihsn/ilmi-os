@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { isImageWallpaper } from '../../../stores/settings';
 import { useControlCenterStore } from '../../../stores/controlCenter';
+import { useCloudStore } from '../../../stores/cloud';
+import { formatIlmiAddress } from '../../../utils/ilmiCloud/protocol';
 import { triggerHaptic } from '../../../utils/haptic';
 import { ListItem, Section, SETTINGS_THEME, Toggle, WallpaperOption } from './SettingsPrimitives';
 import { TimeMachineResetSection } from './SettingsSubViews';
@@ -38,12 +40,16 @@ function WallpaperPreviewThumb({ src, label, className }: { src: string; label: 
 export function AppearanceDesktopExtras({
 	darkMode,
 	setDarkMode,
+	glassTint,
+	setGlassTint,
 	wallpaper,
 	wallpaperLabel,
 	onOpenWallpaper,
 }: {
 	darkMode: boolean;
 	setDarkMode: (dark: boolean) => void;
+	glassTint: number;
+	setGlassTint: (tint: number) => void;
 	wallpaper: string;
 	wallpaperLabel: string;
 	onOpenWallpaper: () => void;
@@ -109,6 +115,34 @@ export function AppearanceDesktopExtras({
 								Dark
 							</span>
 						</button>
+					</div>
+				</div>
+				<div
+					className={`px-4 py-3.5 border-t ${
+						darkMode ? 'border-white/10' : 'border-black/[0.06]'
+					} flex items-center justify-between gap-4`}
+				>
+					<div className="min-w-0">
+						<label htmlFor="settings-glass-tint-desktop" className={`text-[13px] font-medium ${theme.text}`}>
+							Liquid Glass
+						</label>
+						<p className={`text-[11px] ${theme.textSecondary} mt-0.5`}>
+							Adjust menu bar, dock, and pill translucency from Clear to Tinted.
+						</p>
+					</div>
+					<div className="flex items-center gap-2.5 w-[210px] shrink-0">
+						<span className={`text-[11px] ${theme.textSecondary} shrink-0`}>Clear</span>
+						<input
+							id="settings-glass-tint-desktop"
+							type="range"
+							min={0}
+							max={100}
+							value={glassTint}
+							aria-label="Liquid Glass tint"
+							onChange={e => setGlassTint(Number(e.target.value))}
+							className="flex-1 accent-[#0a84ff] cursor-pointer"
+						/>
+						<span className={`text-[11px] ${theme.textSecondary} shrink-0`}>Tinted</span>
 					</div>
 				</div>
 			</Section>
@@ -548,6 +582,17 @@ export function AccountPaneView({
 
 	const [nameDraft, setNameDraft] = useState(userName);
 	const [nameSaved, setNameSaved] = useState(false);
+	const cloudHandle = useCloudStore(s => s.handle);
+	const cloudStatus = useCloudStore(s => s.status);
+	const cloudConfigured = useCloudStore(s => s.configured);
+	const onlinePeers = useCloudStore(s => s.onlinePeers);
+	const changeHandle = useCloudStore(s => s.changeHandle);
+	const [handleDraft, setHandleDraft] = useState(cloudHandle);
+	const [savingHandle, setSavingHandle] = useState(false);
+	const [handleFeedback, setHandleFeedback] = useState<{
+		type: 'success' | 'error';
+		text: string;
+	} | null>(null);
 	const [passcodeDraft, setPasscodeDraft] = useState('');
 	const [passcodeConfirm, setPasscodeConfirm] = useState('');
 	const [passcodeFeedback, setPasscodeFeedback] = useState<{
@@ -559,6 +604,33 @@ export function AccountPaneView({
 	useEffect(() => {
 		setNameDraft(userName);
 	}, [userName]);
+
+	useEffect(() => {
+		setHandleDraft(cloudHandle);
+	}, [cloudHandle]);
+
+	const handleSaveCloudHandle = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (savingHandle) return;
+		setHandleFeedback(null);
+		setSavingHandle(true);
+		try {
+			const res = await changeHandle(handleDraft);
+			if (!res.ok) {
+				setHandleFeedback({ type: 'error', text: res.error ?? 'Could not update handle.' });
+				return;
+			}
+			triggerHaptic('light');
+			const updated = useCloudStore.getState().handle;
+			setHandleDraft(updated);
+			setHandleFeedback({
+				type: 'success',
+				text: `Address set to ${formatIlmiAddress(updated)}.`,
+			});
+		} finally {
+			setSavingHandle(false);
+		}
+	};
 
 	const displayName = userName.trim() || 'User';
 	const initial = displayName.charAt(0).toUpperCase() || 'U';
@@ -728,6 +800,103 @@ export function AccountPaneView({
 								)}
 							</button>
 						</div>
+					</form>
+				</div>
+			</Section>
+
+			<Section title="iLmi Cloud" darkMode={darkMode}>
+				<div className="p-4 space-y-3">
+					<div className="flex items-center justify-between gap-2">
+						<div className="min-w-0">
+							<p className={`text-[13px] font-semibold truncate ${theme.text}`}>
+								{cloudHandle ? formatIlmiAddress(cloudHandle) : 'Generating handle…'}
+							</p>
+							<p className={`text-[11px] ${theme.textSecondary}`}>
+								{cloudConfigured
+									? cloudStatus === 'connected'
+										? `Live relay active · ${onlinePeers.length} peer${onlinePeers.length === 1 ? '' : 's'} online`
+										: cloudStatus === 'connecting'
+											? 'Connecting to live relay…'
+											: 'Live relay configured'
+									: 'Local mode · Add Supabase env keys to message & mail other users live'}
+							</p>
+						</div>
+						<span
+							className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 ${
+								cloudStatus === 'connected'
+									? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+									: 'bg-black/5 dark:bg-white/10 text-[#8e8e93]'
+							}`}
+						>
+							<span
+								aria-hidden="true"
+								className={`w-1.5 h-1.5 rounded-full ${
+									cloudStatus === 'connected'
+										? 'bg-ios-green'
+										: cloudStatus === 'connecting'
+											? 'bg-ios-orange'
+											: 'bg-[#8e8e93]'
+								}`}
+							/>
+							<span>
+								{cloudStatus === 'connected'
+									? 'Live'
+									: cloudStatus === 'connecting'
+										? 'Connecting'
+										: 'Local'}
+							</span>
+						</span>
+					</div>
+
+					<form
+						onSubmit={e => void handleSaveCloudHandle(e)}
+						className="space-y-2 pt-2 border-t border-black/5 dark:border-white/10"
+					>
+						<label htmlFor="settings-cloud-handle" className={`block text-xs font-medium ${theme.text}`}>
+							Your @ilmi.os Handle
+						</label>
+						<div className="flex items-center gap-2">
+							<div className="flex-1 flex items-center min-w-0">
+								<input
+									id="settings-cloud-handle"
+									type="text"
+									maxLength={24}
+									value={handleDraft}
+									onChange={e => setHandleDraft(e.target.value)}
+									placeholder="yourname"
+									aria-label="iLmi Cloud handle"
+									className={`${inputClass} rounded-r-none border-r-0 font-mono`}
+								/>
+								<span
+									className={`px-2.5 py-2 rounded-r-lg border text-[12px] font-mono shrink-0 ${
+										darkMode
+											? 'bg-white/[0.04] border-white/10 text-white/60'
+											: 'bg-black/[0.04] border-black/10 text-black/60'
+									}`}
+								>
+									@ilmi.os
+								</span>
+							</div>
+							<button
+								type="submit"
+								disabled={savingHandle}
+								className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#0a84ff] text-white text-xs font-medium hover:bg-[#0070e0] active:scale-[0.98] transition-all shrink-0 disabled:opacity-50"
+							>
+								<span>{savingHandle ? 'Saving…' : 'Save'}</span>
+							</button>
+						</div>
+						{handleFeedback && (
+							<p
+								role={handleFeedback.type === 'error' ? 'alert' : 'status'}
+								className={`text-xs ${
+									handleFeedback.type === 'error'
+										? 'text-ios-red'
+										: 'text-emerald-600 dark:text-emerald-400'
+								}`}
+							>
+								{handleFeedback.text}
+							</p>
+						)}
 					</form>
 				</div>
 			</Section>

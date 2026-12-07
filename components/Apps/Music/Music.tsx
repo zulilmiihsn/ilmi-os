@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
 	Music as MusicIcon,
 	Pause,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settings';
 import { triggerHaptic } from '../../../utils/haptic';
+import { nextTabBarCollapsed } from '../../../utils/scrollCollapse';
 import {
 	BackwardFillIcon,
 	ForwardFillIcon,
@@ -99,8 +100,21 @@ function renderMusicTabIcon(id: Tab, isActive: boolean) {
 export default function Music() {
 	const { darkMode } = useSettingsStore();
 	const [tab, setTab] = useState<Tab>('library');
+	const [tabBarCollapsed, setTabBarCollapsed] = useState(false);
+	const lastScrollTopRef = useRef(0);
 	const sidebarUploadRef = useRef<HTMLInputElement>(null);
 	const player = useMusicPlayer();
+
+	const handleContentScroll = useCallback((scrollTop: number) => {
+		setTabBarCollapsed(prev => nextTabBarCollapsed(prev, scrollTop, lastScrollTopRef.current));
+		lastScrollTopRef.current = scrollTop;
+	}, []);
+
+	const selectTab = useCallback((next: Tab) => {
+		setTabBarCollapsed(false);
+		lastScrollTopRef.current = 0;
+		setTab(next);
+	}, []);
 
 	const rowCard = darkMode
 		? 'bg-transparent @xl:bg-white/[0.04] @xl:border-white/8'
@@ -405,6 +419,7 @@ export default function Music() {
 						onPlayTrack={player.playTrackId}
 						onToggleLike={player.toggleLike}
 						onImportFiles={player.importLocalFiles}
+						onContentScroll={handleContentScroll}
 					/>
 				)}
 
@@ -419,6 +434,7 @@ export default function Music() {
 						onPlayTrack={player.playTrackId}
 						onToggleLike={player.toggleLike}
 						onImportFiles={player.importLocalFiles}
+						onContentScroll={handleContentScroll}
 						emptyLabel="No favorite songs yet. Tap the star icon on any track."
 					/>
 				)}
@@ -436,6 +452,7 @@ export default function Music() {
 						onSearchChange={player.setSearchQuery}
 						onSearchAppleMusic={player.searchAppleMusic}
 						onPlayTrack={player.playTrackId}
+						onContentScroll={handleContentScroll}
 					/>
 				)}
 
@@ -520,9 +537,14 @@ export default function Music() {
 				<div
 					role="tablist"
 					aria-label="Music sections"
-					className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none flex items-center gap-2.5"
+					data-collapsed={tabBarCollapsed ? 'true' : 'false'}
+					className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none flex items-center justify-center gap-2.5"
 				>
-					<div className="ios-glass-pill flex-1 h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
+					<div
+						className={`ios-glass-pill rounded-full p-[4px] flex items-center gap-0.5 transition-[height,flex-basis,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+							tabBarCollapsed ? 'h-[44px] w-[176px]' : 'flex-1 h-[58px]'
+						}`}
+					>
 						{(
 							[
 								{ id: 'library', label: 'Library' },
@@ -539,14 +561,18 @@ export default function Music() {
 									aria-label={label}
 									onClick={() => {
 										triggerHaptic('light');
-										setTab(id);
+										selectTab(id);
 									}}
 									className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
 										isActive ? 'ios-glass-tab-active text-[#fa2d48]' : 'text-ios-gray'
 									}`}
 								>
 									{renderMusicTabIcon(id, isActive)}
-									<span className="text-[10px] font-medium leading-[12px] tracking-tight">
+									<span
+										className={`text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
+											tabBarCollapsed ? 'max-h-0 opacity-0' : 'max-h-[14px] opacity-100'
+										}`}
+									>
 										{label}
 									</span>
 								</button>
@@ -560,11 +586,11 @@ export default function Music() {
 						aria-label="Search"
 						onClick={() => {
 							triggerHaptic('light');
-							setTab('search');
+							selectTab('search');
 						}}
-						className={`ios-glass-circle w-[58px] h-[58px] rounded-full shrink-0 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
-							tab === 'search' ? 'text-[#fa2d48]' : 'text-ios-gray'
-						}`}
+						className={`ios-glass-circle rounded-full shrink-0 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+							tabBarCollapsed ? 'w-[44px] h-[44px]' : 'w-[58px] h-[58px]'
+						} ${tab === 'search' ? 'text-[#fa2d48]' : 'text-ios-gray'}`}
 					>
 						{renderMusicTabIcon('search', tab === 'search')}
 					</button>

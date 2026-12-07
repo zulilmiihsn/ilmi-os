@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
 	AlertCircle,
@@ -18,6 +18,7 @@ import PhotosSidebar from './components/PhotosSidebar';
 import PhotoGrid from './components/PhotoGrid';
 import PhotoViewerModal from './components/PhotoViewerModal';
 import { triggerHaptic } from '../../../utils/haptic';
+import { nextTabBarCollapsed } from '../../../utils/scrollCollapse';
 import type { Album, ViewMode } from './types';
 
 const VIEW_MODES: { id: ViewMode; label: string }[] = [
@@ -75,6 +76,12 @@ function AlbumCardsGrid({
 export default function Photos() {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+	const [pillCollapsed, setPillCollapsed] = useState(false);
+	const lastScrollTopRef = useRef(0);
+	const handleLibraryScroll = useCallback((scrollTop: number) => {
+		setPillCollapsed(prev => nextTabBarCollapsed(prev, scrollTop, lastScrollTopRef.current));
+		lastScrollTopRef.current = scrollTop;
+	}, []);
 	const {
 		activeTab,
 		setActiveTab,
@@ -359,8 +366,9 @@ export default function Photos() {
 					)}
 				</div>
 
-				{/* Single-Page Unified Scroll Area (iOS 18 Library Grid + Collections below on mobile) */}
+				{/* Single-Page Unified Scroll Area (iOS 26/27 Library Grid + Collections below on mobile) */}
 				<div
+					onScroll={e => handleLibraryScroll(e.currentTarget.scrollTop)}
 					className={`flex-1 overflow-y-auto px-0 md:px-1 md:pb-6 ${
 						currentDisplayPhotos.length > 0 ? 'pb-28' : 'pb-12'
 					}`}
@@ -464,7 +472,10 @@ export default function Photos() {
 							<div
 								role="tablist"
 								aria-label="Library grouping"
-								className="ios-glass-pill pointer-events-auto inline-flex items-center gap-0.5 p-[4px] rounded-full"
+								data-collapsed={pillCollapsed ? 'true' : 'false'}
+								className={`ios-glass-pill pointer-events-auto inline-flex items-center gap-0.5 p-[4px] rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+									pillCollapsed ? 'scale-[0.9] opacity-80' : 'scale-100 opacity-100'
+								}`}
 							>
 								{MOBILE_VIEW_MODES.map(m => {
 									const isActive = viewMode === m.id;

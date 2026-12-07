@@ -1,14 +1,17 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createJSONStorage } from 'zustand/middleware';
 import {
+	DEFAULT_GLASS_TINT,
 	DEFAULT_USER_NAME,
 	DEFAULT_WALLPAPER,
+	computeLiquidGlassCssVars,
 	hashPasscode,
 	isImageWallpaper,
 	isSafeAvatar,
 	isSafeWallpaper,
 	migrateSettingsState,
 	migrateWallpaper,
+	sanitizeGlassTint,
 	sanitizeUserName,
 	useSettingsStore,
 } from './settings';
@@ -113,6 +116,7 @@ describe('settings store actions', () => {
 			expect(migrateSettingsState(malformed)).toEqual({
 				wallpaper: DEFAULT_WALLPAPER,
 				darkMode: false,
+				glassTint: DEFAULT_GLASS_TINT,
 				notificationsEnabled: true,
 				userName: DEFAULT_USER_NAME,
 				userAvatar: '',
@@ -211,5 +215,27 @@ describe('settings store actions', () => {
 		expect(useSettingsStore.getState().reopenWindows).toBe(false);
 		expect(migrateSettingsState({ reopenWindows: 'invalid' }).reopenWindows).toBe(true);
 		expect(migrateSettingsState({ reopenWindows: false }).reopenWindows).toBe(false);
+	});
+
+	it('sanitizes, migrates, and derives CSS custom properties for Liquid Glass tint', () => {
+		expect(sanitizeGlassTint(undefined)).toBe(DEFAULT_GLASS_TINT);
+		expect(sanitizeGlassTint(Number.NaN)).toBe(DEFAULT_GLASS_TINT);
+		expect(sanitizeGlassTint(-20)).toBe(0);
+		expect(sanitizeGlassTint(140)).toBe(100);
+		expect(sanitizeGlassTint(37.6)).toBe(38);
+
+		useSettingsStore.getState().setGlassTint(85);
+		expect(useSettingsStore.getState().glassTint).toBe(85);
+		expect(migrateSettingsState({ glassTint: 'bad' }).glassTint).toBe(DEFAULT_GLASS_TINT);
+		expect(migrateSettingsState({ glassTint: 15 }).glassTint).toBe(15);
+
+		const clearVars = computeLiquidGlassCssVars(0);
+		const balancedVars = computeLiquidGlassCssVars(50);
+		const tintedVars = computeLiquidGlassCssVars(100);
+		expect(clearVars['--lg-blur']).toBe('14px');
+		expect(balancedVars['--lg-blur']).toBe('26px');
+		expect(tintedVars['--lg-blur']).toBe('38px');
+		expect(balancedVars['--lg-pill-light-top']).toBe('rgba(255, 255, 255, 0.78)');
+		expect(balancedVars['--lg-menubar-light-top']).toBe('rgba(255, 255, 255, 0.36)');
 	});
 });
