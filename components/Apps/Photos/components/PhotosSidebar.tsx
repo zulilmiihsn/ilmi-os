@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { Camera, Folder, Heart, Image as ImageIcon, Search, Upload } from 'lucide-react';
+import { Camera, Folder, Globe, Heart, Image as ImageIcon, Search, Upload } from 'lucide-react';
 import type { Album, AlbumId, PhotosTab } from '../types';
 
 interface PhotosSidebarProps {
@@ -10,6 +10,7 @@ interface PhotosSidebarProps {
 	selectedAlbum: AlbumId | null;
 	setSelectedAlbum: (album: AlbumId | null) => void;
 	albums: Album[];
+	sharedCount?: number;
 }
 
 function renderAlbumFallbackIcon(id: AlbumId) {
@@ -32,12 +33,19 @@ export default function PhotosSidebar({
 	selectedAlbum,
 	setSelectedAlbum,
 	albums,
+	sharedCount = 0,
 }: PhotosSidebarProps) {
-	const navItems: { id: PhotosTab; label: string; icon: React.ReactNode }[] = [
+	const navItems: { id: PhotosTab; label: string; icon: React.ReactNode; badge?: number }[] = [
 		{
 			id: 'library',
 			label: 'Library',
 			icon: <ImageIcon aria-hidden="true" className="w-4 h-4 shrink-0 text-ios-blue" />,
+		},
+		{
+			id: 'shared',
+			label: 'Shared Wall',
+			icon: <Globe aria-hidden="true" className="w-4 h-4 shrink-0 text-ios-blue" />,
+			badge: sharedCount > 0 ? sharedCount : undefined,
 		},
 		{
 			id: 'foryou',
@@ -80,7 +88,12 @@ export default function PhotosSidebar({
 									}`}
 								>
 									{item.icon}
-									<span>{item.label}</span>
+									<span className="flex-1 truncate">{item.label}</span>
+									{item.badge !== undefined && (
+										<span className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+											{item.badge}
+										</span>
+									)}
 								</button>
 							</li>
 						);

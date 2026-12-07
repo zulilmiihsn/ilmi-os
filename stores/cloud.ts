@@ -22,12 +22,14 @@ import {
 	type SharePlaySession,
 	type SharePlayTrack,
 	type SharedNoteRecord,
+	type SharedPhotoRecord,
 	type TapbackKind,
 } from '../utils/ilmiCloud/protocol';
 import {
 	claimCloudHandle,
 	createCloudSharedNoteRpc,
 	deleteCloudSharedNoteRpc,
+	deleteCloudSharedPhotoRpc,
 	fetchCloudContacts,
 	fetchCloudDirectory,
 	fetchCloudLoungeMessages,
@@ -36,6 +38,8 @@ import {
 	fetchCloudProfile,
 	fetchCloudReactions,
 	fetchCloudSharedNotes,
+	fetchCloudSharedPhotos,
+	publishCloudSharedPhotoRpc,
 	saveCloudContactsRpc,
 	sendCloudLoungeMessageRpc,
 	sendCloudMailRpc,
@@ -43,6 +47,7 @@ import {
 	sendDmTypingPing,
 	subscribeCloudRealtime,
 	toggleCloudReactionRpc,
+	toggleCloudSharedPhotoLikeRpc,
 	updateCloudProfileRpc,
 	updateCloudSharedNoteRpc,
 	verifyCloudAccount,
@@ -81,6 +86,7 @@ interface CloudState {
 	loungeUnread: number;
 	sharedNotes: SharedNoteRecord[];
 	noteEditorsById: Record<string, string[]>;
+	sharedPhotos: SharedPhotoRecord[];
 	sharePlayJoined: boolean;
 	sharePlaySession: SharePlaySession | null;
 	reactionsByMessage: Record<string, MessageReaction[]>;
@@ -98,9 +104,16 @@ interface CloudState {
 	syncNow: () => Promise<void>;
 	refreshLounge: () => Promise<void>;
 	refreshSharedNotes: () => Promise<void>;
+	refreshSharedPhotos: () => Promise<void>;
 	refreshDirectory: () => Promise<void>;
 	refreshReactions: (messageIds?: readonly string[]) => Promise<void>;
 	markLoungeRead: () => void;
+	publishSharedPhoto: (
+		imageData: string,
+		caption: string
+	) => Promise<{ ok: boolean; record?: SharedPhotoRecord; error?: string }>;
+	toggleSharedPhotoLike: (photoId: string) => Promise<{ ok: boolean; error?: string }>;
+	deleteSharedPhoto: (photoId: string) => Promise<{ ok: boolean; error?: string }>;
 	createSharedNote: (
 		title: string,
 		content: string
@@ -270,6 +283,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 	loungeUnread: 0,
 	sharedNotes: [],
 	noteEditorsById: {},
+	sharedPhotos: [],
 	sharePlayJoined: false,
 	sharePlaySession: null,
 	reactionsByMessage: {},
@@ -315,6 +329,12 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 		if (!get().configured) return;
 		const records = await fetchCloudSharedNotes(40);
 		set({ sharedNotes: sortSharedNotes(records) });
+	},
+
+	refreshSharedPhotos: async () => {
+		if (!get().configured) return;
+		const photos = await fetchCloudSharedPhotos(30);
+		set({ sharedPhotos: photos });
 	},
 
 	refreshDirectory: async () => {
@@ -484,6 +504,9 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 			},
 			onSharedNotesPing: () => {
 				void get().refreshSharedNotes();
+			},
+			onSharedPhotosPing: () => {
+				void get().refreshSharedPhotos();
 			},
 			onSharedNoteEditing: (noteId, fromHandle) => {
 				const timerKey = `note:${noteId}:${fromHandle}`;
@@ -998,6 +1021,100 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 			noteId,
 			fromHandle: state.handle,
 		});
+	},
+
+	publishSharedPhoto: async (imageData: string, caption: string) => {
+		const state = get();
+		if (!state.configured) {
+			return {
+				ok: false,
+				error: 'Shared Photo Wall requires NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in .env.local.',
+			};
+		}
+		if (state.status !== 'connected') {
+			await get().connect();
+		}
+		const fresh = get();
+		if (!fresh.handle || !fresh.tokenHash) {
+			return { ok: false, error: 'Cloud identity not initialized.' };
+		}
+		const res = await publishCloudSharedPhotoRpc(
+			{ handle: fresh.handle, tokenHash: fresh.tokenHash },
+			getCurrentDisplayName(fresh.handle),
+			imageData,
+			caption
+		);
+		if (!res.ok || !res.record) {
+			return { ok: false, error: res.error ?? 'Could not share photo.' };
+		}
+		const created = res.record;
+		set(prev => ({
+			sharedPhotos: [created, ...prev.sharedPhotos.filter(p => p.id !== created.id)],
+		}));
+		activeSub?.broadcastLobby('shared_photos_ping', { id: created.id });
+		return { ok: true, record: created };
+	},
+
+	toggleSharedPhotoLike: async (photoId: string) => {
+		const state = get();
+		if (!state.configured) {
+			return { ok: false, error: 'Cloud relay is not configured.' };
+		}
+		if (state.status !== 'connected') {
+			await get().connect();
+		}
+		const fresh = get();
+		if (!fresh.handle || !fresh.tokenHash) {
+			return { ok: false, error: 'Cloud identity not initialized.' };
+		}
+		const me = fresh.handle.toLowerCase();
+		const prevPhotos = fresh.sharedPhotos;
+		set(prev => ({
+			sharedPhotos: prev.sharedPhotos.map(p => {
+				if (p.id !== photoId) return p;
+				const hasLiked = p.likes.some(h => h.toLowerCase() === me);
+				return {
+					...p,
+					likes: hasLiked
+						? p.likes.filter(h => h.toLowerCase() !== me)
+						: [...p.likes, fresh.handle],
+				};
+			}),
+		}));
+		const res = await toggleCloudSharedPhotoLikeRpc(
+			{ handle: fresh.handle, tokenHash: fresh.tokenHash },
+			photoId
+		);
+		if (!res.ok) {
+			set({ sharedPhotos: prevPhotos });
+			return { ok: false, error: res.error };
+		}
+		activeSub?.broadcastLobby('shared_photos_ping', { id: photoId });
+		return { ok: true };
+	},
+
+	deleteSharedPhoto: async (photoId: string) => {
+		const state = get();
+		if (!state.configured) {
+			return { ok: false, error: 'Cloud relay is not configured.' };
+		}
+		if (state.status !== 'connected') {
+			await get().connect();
+		}
+		const fresh = get();
+		if (!fresh.handle || !fresh.tokenHash) {
+			return { ok: false, error: 'Cloud identity not initialized.' };
+		}
+		const res = await deleteCloudSharedPhotoRpc(
+			{ handle: fresh.handle, tokenHash: fresh.tokenHash },
+			photoId
+		);
+		if (!res.ok) return res;
+		set(prev => ({
+			sharedPhotos: prev.sharedPhotos.filter(p => p.id !== photoId),
+		}));
+		activeSub?.broadcastLobby('shared_photos_ping', { id: photoId });
+		return { ok: true };
 	},
 
 	joinSharePlay: () => {

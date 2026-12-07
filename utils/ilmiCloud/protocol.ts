@@ -10,6 +10,8 @@ export const MAX_MAIL_SUBJECT = 140;
 export const MAX_MAIL_BODY = 8000;
 export const MAX_SHARED_NOTE_TITLE = 120;
 export const MAX_SHARED_NOTE_CONTENT = 20000;
+export const MAX_SHARED_PHOTO_CAPTION = 140;
+export const MAX_SHARED_PHOTO_DATA_CHARS = 180_000;
 
 export interface CloudIdentity {
 	handle: string;
@@ -68,6 +70,29 @@ export interface SharedNoteRecord {
 	isPinned: boolean;
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface SharedPhotoRecord {
+	id: string;
+	ownerHandle: string;
+	ownerName: string;
+	imageData: string;
+	caption: string;
+	createdAt: string;
+	likes: string[];
+}
+
+export function isSafeSharedPhotoDataUrl(value: unknown): value is string {
+	return (
+		typeof value === 'string' &&
+		value.length >= 30 &&
+		value.length <= MAX_SHARED_PHOTO_DATA_CHARS &&
+		SAFE_AVATAR_DATA_URL_RE.test(value)
+	);
+}
+
+export function sanitizePhotoCaption(raw: string): string {
+	return raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim().slice(0, MAX_SHARED_PHOTO_CAPTION);
 }
 
 export interface SharePlayTrack {

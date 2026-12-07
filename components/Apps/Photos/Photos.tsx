@@ -1,22 +1,25 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
 	AlertCircle,
 	Camera,
 	ChevronLeft,
 	ChevronRight,
+	Globe,
 	Image as ImageIcon,
 	Plus,
 	Search,
 	Upload,
 	X,
 } from 'lucide-react';
+import { useCloudStore } from '../../../stores/cloud';
 import { usePhotos } from './hooks/usePhotos';
 import PhotosSidebar from './components/PhotosSidebar';
 import PhotoGrid from './components/PhotoGrid';
 import PhotoViewerModal from './components/PhotoViewerModal';
+import SharedPhotosWall from './components/SharedPhotosWall';
 import { triggerHaptic } from '../../../utils/haptic';
 import { nextTabBarCollapsed } from '../../../utils/scrollCollapse';
 import type { Album, ViewMode } from './types';
@@ -107,15 +110,27 @@ export default function Photos() {
 		hasNextPhoto,
 	} = usePhotos();
 
+	const sharedPhotos = useCloudStore(s => s.sharedPhotos);
+	const cloudConfigured = useCloudStore(s => s.configured);
+	const refreshSharedPhotos = useCloudStore(s => s.refreshSharedPhotos);
+
+	useEffect(() => {
+		if (cloudConfigured) {
+			void refreshSharedPhotos();
+		}
+	}, [cloudConfigured, refreshSharedPhotos]);
+
 	const title =
 		selectedAlbum ??
 		(activeTab === 'library'
 			? 'Library'
-			: activeTab === 'foryou'
-				? 'For You'
-				: activeTab === 'albums'
-					? 'Albums'
-					: 'Search');
+			: activeTab === 'shared'
+				? 'Shared Wall'
+				: activeTab === 'foryou'
+					? 'For You'
+					: activeTab === 'albums'
+						? 'Albums'
+						: 'Search');
 
 	const openMobileSearch = () => {
 		triggerHaptic('light');
@@ -141,9 +156,12 @@ export default function Photos() {
 	};
 
 	const showAlbumsOverview = activeTab === 'albums' && selectedAlbum === null;
-	const itemCountLabel = showAlbumsOverview
-		? `${albums.length} Albums`
-		: `${currentDisplayPhotos.length} ${currentDisplayPhotos.length === 1 ? 'Photo' : 'Photos'}`;
+	const showSharedWall = activeTab === 'shared' && selectedAlbum === null;
+	const itemCountLabel = showSharedWall
+		? `${sharedPhotos.length} Shared ${sharedPhotos.length === 1 ? 'Photo' : 'Photos'}`
+		: showAlbumsOverview
+			? `${albums.length} Albums`
+			: `${currentDisplayPhotos.length} ${currentDisplayPhotos.length === 1 ? 'Photo' : 'Photos'}`;
 
 	const emptyCopy = (() => {
 		if (activeTab === 'search' && searchQuery.trim()) {
@@ -202,16 +220,20 @@ export default function Photos() {
 				selectedAlbum={selectedAlbum}
 				setSelectedAlbum={setSelectedAlbum}
 				albums={albums}
+				sharedCount={sharedPhotos.length}
 			/>
 
 			{/* Main Content Area */}
 			<div className="flex-1 flex flex-col overflow-hidden relative">
 				{/* Top Bar Header */}
 				<div className="pt-3 md:pt-5 px-4 pb-2.5 bg-white dark:bg-black md:bg-white md:dark:bg-[#1e1e20] shrink-0">
-					{selectedAlbum && (
+					{(selectedAlbum || showSharedWall) && (
 						<button
 							type="button"
-							onClick={() => setSelectedAlbum(null)}
+							onClick={() => {
+								setSelectedAlbum(null);
+								if (showSharedWall) setActiveTab('library');
+							}}
 							className="md:hidden inline-flex items-center gap-0.5 text-ios-blue text-[15px] font-medium mb-1 -ml-1 active:opacity-60"
 						>
 							<ChevronLeft aria-hidden="true" className="w-5 h-5" />
@@ -221,7 +243,9 @@ export default function Photos() {
 					<div className="flex items-center justify-between gap-3">
 						<div className="min-w-0">
 							<h1 className="text-ios-large-title md:text-[22px] md:leading-tight font-bold tracking-tight md:tracking-[-0.015em] truncate">
-								<span className="md:hidden">{selectedAlbum ?? (mobileSearchOpen ? 'Search' : 'Photos')}</span>
+								<span className="md:hidden">
+									{selectedAlbum ?? (showSharedWall ? 'Shared Wall' : mobileSearchOpen ? 'Search' : 'Photos')}
+								</span>
 								<span className="hidden md:inline">{title}</span>
 							</h1>
 							{itemCountLabel && (
@@ -373,7 +397,9 @@ export default function Photos() {
 						currentDisplayPhotos.length > 0 ? 'pb-28' : 'pb-12'
 					}`}
 				>
-					{showAlbumsOverview ? (
+					{showSharedWall ? (
+						<SharedPhotosWall />
+					) : showAlbumsOverview ? (
 						<AlbumCardsGrid
 							albums={albums}
 							onSelectAlbum={album => {
@@ -412,6 +438,38 @@ export default function Photos() {
 										</span>
 									</div>
 									<div className="grid grid-cols-2 gap-3.5">
+										<button
+											type="button"
+											onClick={() => {
+												triggerHaptic('light');
+												setSelectedAlbum(null);
+												setActiveTab('shared');
+											}}
+											className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue rounded-2xl active:scale-[0.97] transition-transform"
+										>
+											<div className="aspect-[4/3] relative rounded-2xl overflow-hidden bg-ios-blue/12 mb-1.5 flex items-center justify-center border border-ios-blue/20">
+												{sharedPhotos[0] ? (
+													<Image
+														src={sharedPhotos[0].imageData}
+														alt="Shared Wall"
+														fill
+														className="object-cover"
+														unoptimized
+													/>
+												) : (
+													<Globe aria-hidden="true" strokeWidth={1.6} className="w-7 h-7 text-ios-blue" />
+												)}
+											</div>
+											<div className="flex items-center justify-between gap-1 px-0.5">
+												<p className="text-[14px] font-semibold text-gray-900 dark:text-white truncate">
+													Shared Wall
+												</p>
+												<ChevronRight aria-hidden="true" className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+											</div>
+											<p className="text-[12px] text-gray-500 dark:text-gray-400 px-0.5 tabular-nums">
+												{sharedPhotos.length}
+											</p>
+										</button>
 										{albums.map(album => (
 											<button
 												key={album.id}

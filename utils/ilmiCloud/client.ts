@@ -3,11 +3,13 @@ import {
 	ClientRateLimiter,
 	getCloudConfig,
 	isSafeAvatarDataUrl,
+	isSafeSharedPhotoDataUrl,
 	isTapbackKind,
 	parseSharePlaySession,
 	sanitizeMailBody,
 	sanitizeMailSubject,
 	sanitizeMessageBody,
+	sanitizePhotoCaption,
 	sanitizeSharedNoteContent,
 	sanitizeSharedNoteTitle,
 	type CloudDirectoryProfile,
@@ -19,6 +21,7 @@ import {
 	type OnlinePeer,
 	type SharePlaySession,
 	type SharedNoteRecord,
+	type SharedPhotoRecord,
 	type TapbackKind,
 } from './protocol';
 
@@ -29,6 +32,7 @@ const mailRateLimiter = new ClientRateLimiter(10, 60_000);
 const reactionRateLimiter = new ClientRateLimiter(30, 60_000);
 const sharedNoteCreateRateLimiter = new ClientRateLimiter(10, 60_000);
 const sharedNoteUpdateRateLimiter = new ClientRateLimiter(40, 60_000);
+const sharedPhotoRateLimiter = new ClientRateLimiter(5, 60_000);
 
 async function getSupabaseClient(): Promise<SupabaseClient | null> {
 	const config = getCloudConfig();
@@ -600,6 +604,134 @@ export async function deleteCloudSharedNoteRpc(
 	return { ok: true };
 }
 
+function mapSharedPhotoRow(
+	row: Record<string, unknown>,
+	likesByPhoto: Map<string, string[]>
+): SharedPhotoRecord | null {
+	if (
+		typeof row.id !== 'string' ||
+		typeof row.owner_handle !== 'string' ||
+		typeof row.owner_name !== 'string' ||
+		!isSafeSharedPhotoDataUrl(row.image_data) ||
+		typeof row.caption !== 'string' ||
+		typeof row.created_at !== 'string'
+	) {
+		return null;
+	}
+	return {
+		id: row.id,
+		ownerHandle: row.owner_handle,
+		ownerName: row.owner_name,
+		imageData: row.image_data,
+		caption: row.caption,
+		createdAt: row.created_at,
+		likes: likesByPhoto.get(row.id) ?? [],
+	};
+}
+
+export async function fetchCloudSharedPhotos(limit = 30): Promise<SharedPhotoRecord[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client
+		.from('ilmi_shared_photos')
+		.select('id, owner_handle, owner_name, image_data, caption, created_at')
+		.order('created_at', { ascending: false })
+		.limit(limit);
+	if (error || !Array.isArray(data) || data.length === 0) return [];
+
+	const photoIds = data
+		.map(r => (r && typeof r === 'object' ? (r as Record<string, unknown>).id : null))
+		.filter((id): id is string => typeof id === 'string');
+
+	const likesByPhoto = new Map<string, string[]>();
+	if (photoIds.length > 0) {
+		const { data: likeRows } = await client
+			.from('ilmi_shared_photo_likes')
+			.select('photo_id, from_handle')
+			.in('photo_id', photoIds);
+		if (Array.isArray(likeRows)) {
+			for (const lr of likeRows) {
+				if (!lr || typeof lr !== 'object') continue;
+				const rec = lr as Record<string, unknown>;
+				if (typeof rec.photo_id === 'string' && typeof rec.from_handle === 'string') {
+					const arr = likesByPhoto.get(rec.photo_id) ?? [];
+					arr.push(rec.from_handle);
+					likesByPhoto.set(rec.photo_id, arr);
+				}
+			}
+		}
+	}
+
+	return data
+		.map(item =>
+			item && typeof item === 'object'
+				? mapSharedPhotoRow(item as Record<string, unknown>, likesByPhoto)
+				: null
+		)
+		.filter((item): item is SharedPhotoRecord => item !== null);
+}
+
+export async function publishCloudSharedPhotoRpc(
+	identity: CloudIdentity,
+	displayName: string,
+	imageData: string,
+	rawCaption: string
+): Promise<{ ok: boolean; record?: SharedPhotoRecord; error?: string }> {
+	if (!isSafeSharedPhotoDataUrl(imageData)) {
+		return { ok: false, error: 'Photo is too large or unsupported format.' };
+	}
+	if (!sharedPhotoRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Posting too fast — wait a few seconds.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_publish_shared_photo', {
+		p_handle: identity.handle,
+		p_name: displayName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_image_data: imageData,
+		p_caption: sanitizePhotoCaption(rawCaption),
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not share photo.' };
+	}
+	const record = mapSharedPhotoRow(data as Record<string, unknown>, new Map());
+	if (!record) return { ok: false, error: 'Invalid server response.' };
+	return { ok: true, record };
+}
+
+export async function toggleCloudSharedPhotoLikeRpc(
+	identity: CloudIdentity,
+	photoId: string
+): Promise<{ ok: boolean; liked?: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const { data, error } = await client.rpc('ilmi_toggle_shared_photo_like', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_photo_id: photoId,
+	});
+	if (error) return { ok: false, error: error.message };
+	return { ok: true, liked: data === true };
+}
+
+export async function deleteCloudSharedPhotoRpc(
+	identity: CloudIdentity,
+	photoId: string
+): Promise<{ ok: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const { data, error } = await client.rpc('ilmi_delete_shared_photo', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_photo_id: photoId,
+	});
+	if (error) return { ok: false, error: error.message };
+	if (data !== true) return { ok: false, error: 'Only the photo owner can delete it.' };
+	return { ok: true };
+}
+
 export async function sendDmTypingPing(toHandle: string, fromHandle: string): Promise<void> {
 	const client = await getSupabaseClient();
 	if (!client) return;
@@ -616,6 +748,7 @@ export async function subscribeCloudRealtime(options: {
 	onReactionPing: (messageId?: string) => void;
 	onSharedNotesPing: () => void;
 	onSharedNoteEditing: (noteId: string, fromHandle: string) => void;
+	onSharedPhotosPing: () => void;
 	onSharePlaySync: (session: SharePlaySession) => void;
 	onSharePlayRequest: () => void;
 	onTyping: (threadKey: string, fromHandle: string) => void;
@@ -664,6 +797,9 @@ export async function subscribeCloudRealtime(options: {
 		})
 		.on('broadcast', { event: 'shared_notes_ping' }, () => {
 			options.onSharedNotesPing();
+		})
+		.on('broadcast', { event: 'shared_photos_ping' }, () => {
+			options.onSharedPhotosPing();
 		})
 		.on('broadcast', { event: 'shared_note_editing' }, msg => {
 			const payload = msg.payload as Record<string, unknown> | undefined;

@@ -760,5 +760,177 @@ $$;
 
 grant execute on function public.ilmi_update_profile(text, text, text, text) to anon, authenticated;
 
+-- 16. Shared Album / Community Photo Wall (compressed WebP/JPEG <= 180k chars + live likes)
+create table if not exists public.ilmi_shared_photos (
+  id uuid primary key default gen_random_uuid(),
+  owner_handle text not null references public.ilmi_profiles(handle) on delete cascade,
+  owner_name text not null
+    check (char_length(owner_name) between 1 and 40),
+  image_data text not null
+    check (
+      char_length(image_data) between 30 and 180000
+      and image_data ~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$'
+    ),
+  caption text not null default ''
+    check (char_length(caption) <= 140),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_ilmi_shared_photos_created
+  on public.ilmi_shared_photos (created_at desc);
+
+create table if not exists public.ilmi_shared_photo_likes (
+  photo_id uuid not null references public.ilmi_shared_photos(id) on delete cascade,
+  from_handle text not null references public.ilmi_profiles(handle) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (photo_id, from_handle)
+);
+
+create index if not exists idx_ilmi_shared_photo_likes_photo
+  on public.ilmi_shared_photo_likes (photo_id);
+
+alter table public.ilmi_shared_photos enable row level security;
+alter table public.ilmi_shared_photo_likes enable row level security;
+
+drop policy if exists "Public can read ilmi shared photos" on public.ilmi_shared_photos;
+create policy "Public can read ilmi shared photos"
+  on public.ilmi_shared_photos for select
+  using (true);
+
+drop policy if exists "Public can read ilmi shared photo likes" on public.ilmi_shared_photo_likes;
+create policy "Public can read ilmi shared photo likes"
+  on public.ilmi_shared_photo_likes for select
+  using (true);
+
+create or replace function public.ilmi_publish_shared_photo(
+  p_handle text,
+  p_name text,
+  p_token_hash text,
+  p_image_data text,
+  p_caption text default ''
+)
+returns public.ilmi_shared_photos
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_recent_count integer;
+  v_row public.ilmi_shared_photos;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  select count(*) into v_recent_count
+  from public.ilmi_shared_photos
+  where owner_handle = p_handle
+    and created_at > now() - interval '60 seconds';
+
+  if v_recent_count >= 6 then
+    raise exception 'Rate limit exceeded';
+  end if;
+
+  if p_image_data is null
+    or char_length(p_image_data) > 180000
+    or p_image_data !~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$'
+  then
+    raise exception 'Invalid or oversized photo payload';
+  end if;
+
+  insert into public.ilmi_shared_photos (owner_handle, owner_name, image_data, caption)
+  values (
+    p_handle,
+    left(coalesce(nullif(trim(p_name), ''), p_handle), 40),
+    p_image_data,
+    left(trim(coalesce(p_caption, '')), 140)
+  )
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+create or replace function public.ilmi_toggle_shared_photo_like(
+  p_handle text,
+  p_token_hash text,
+  p_photo_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_exists boolean;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  select exists(
+    select 1 from public.ilmi_shared_photo_likes
+    where photo_id = p_photo_id and from_handle = p_handle
+  ) into v_exists;
+
+  if v_exists then
+    delete from public.ilmi_shared_photo_likes
+    where photo_id = p_photo_id and from_handle = p_handle;
+    return false;
+  else
+    insert into public.ilmi_shared_photo_likes (photo_id, from_handle)
+    values (p_photo_id, p_handle);
+    return true;
+  end if;
+end;
+$$;
+
+create or replace function public.ilmi_delete_shared_photo(
+  p_handle text,
+  p_token_hash text,
+  p_photo_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_deleted integer;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  delete from public.ilmi_shared_photos
+  where id = p_photo_id and owner_handle = p_handle;
+
+  get diagnostics v_deleted = row_count;
+  return v_deleted > 0;
+end;
+$$;
+
+grant execute on function public.ilmi_publish_shared_photo(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.ilmi_toggle_shared_photo_like(text, text, uuid) to anon, authenticated;
+grant execute on function public.ilmi_delete_shared_photo(text, text, uuid) to anon, authenticated;
+
 -- Reload PostgREST schema cache so newly created tables & RPCs are immediately callable
 notify pgrst, 'reload schema';
