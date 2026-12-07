@@ -1,6 +1,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { generateId } from '../../../utils/id';
 import { triggerHaptic } from '../../../utils/haptic';
+import {
+	CLOUD_MAILS_EVENT,
+	MAIL_COMPOSE_EVENT,
+	consumePendingMailComposeTo,
+	useCloudStore,
+} from '../../../stores/cloud';
+import { formatIlmiAddress, parseIlmiAddress } from '../../../utils/ilmiCloud/protocol';
 import { Email, MOCK_MAILBOXES_STATIC, loadEmailsResult, saveEmails } from './index';
 import { filterDisplayEmails, getMailboxCounts } from './mailSelectors';
 
@@ -56,6 +63,8 @@ export function useMailState() {
 	const [persistError, setPersistError] = useState(false);
 	const [storageCorrupted, setStorageCorrupted] = useState(false);
 	const storageCorruptedRef = useRef(false);
+	const emailsRef = useRef<Email[]>([]);
+	emailsRef.current = emails;
 
 	// Persist emails and surface storage failures instead of silently dropping them.
 	// When stored data was corrupted on load, refuse writes so the raw payload stays recoverable.
@@ -64,6 +73,7 @@ export function useMailState() {
 			setPersistError(true);
 			return false;
 		}
+		emailsRef.current = updated;
 		setEmails(updated);
 		const saved = saveEmails(updated);
 		setPersistError(!saved);
@@ -73,11 +83,44 @@ export function useMailState() {
 	useEffect(() => {
 		setMounted(true);
 		const loaded = loadEmailsResult();
+		emailsRef.current = loaded.emails;
 		setEmails(loaded.emails);
 		if (loaded.status === 'invalid') {
 			storageCorruptedRef.current = true;
 			setStorageCorrupted(true);
 		}
+
+		const onCloudMails = () => {
+			if (storageCorruptedRef.current) return;
+			const refreshed = loadEmailsResult();
+			if (refreshed.status !== 'invalid') {
+				emailsRef.current = refreshed.emails;
+				setEmails(refreshed.emails);
+			}
+		};
+		window.addEventListener(CLOUD_MAILS_EVENT, onCloudMails);
+		const onComposeTo = (e: Event) => {
+			const to = (e as CustomEvent<string>).detail;
+			if (typeof to === 'string' && to.trim()) {
+				setComposeDraft({ to: to.trim() });
+				setIsComposeOpen(true);
+			}
+		};
+		window.addEventListener(MAIL_COMPOSE_EVENT, onComposeTo);
+
+		const pendingTo = consumePendingMailComposeTo();
+		if (pendingTo) {
+			setComposeDraft({ to: pendingTo });
+			setIsComposeOpen(true);
+		}
+
+		if (useCloudStore.getState().configured) {
+			void useCloudStore.getState().syncNow();
+		}
+		return () => {
+			window.removeEventListener(CLOUD_MAILS_EVENT, onCloudMails);
+			window.removeEventListener(MAIL_COMPOSE_EVENT, onComposeTo);
+		};
 	}, []);
 
 	useEffect(() => {
@@ -149,8 +192,50 @@ export function useMailState() {
 		}
 	};
 
-	const handleSendEmail = (to: string, subject: string, body: string): boolean => {
+	const handleSendEmail = async (
+		to: string,
+		subject: string,
+		body: string
+	): Promise<{ ok: boolean; error?: string }> => {
 		triggerHaptic('medium');
+		const cloudPeer = parseIlmiAddress(to);
+		const cloud = useCloudStore.getState();
+
+		if (cloudPeer) {
+			if (!cloud.configured) {
+				return {
+					ok: false,
+					error: 'Configure NEXT_PUBLIC_SUPABASE_URL & ANON_KEY to send live @ilmi.os mail.',
+				};
+			}
+			const delivered = await cloud.sendMail(cloudPeer, subject, body);
+			if (!delivered.ok) {
+				return { ok: false, error: delivered.error ?? 'Could not deliver email.' };
+			}
+			const sentEmail: Email = {
+				id: delivered.record ? `cloud-sent:${delivered.record.id}` : generateId('email'),
+				from: formatIlmiAddress(cloud.handle) || 'Me',
+				to: formatIlmiAddress(cloudPeer) || to,
+				subject: delivered.record?.subject ?? (subject.trim() || '(No Subject)'),
+				preview: delivered.record?.body ?? body,
+				date: new Date().toLocaleDateString('en-US', {
+					month: 'numeric',
+					day: 'numeric',
+					year: '2-digit',
+				}),
+				read: true,
+				mailbox: 'sent',
+			};
+			if (!commitEmails([sentEmail, ...emailsRef.current])) {
+				return {
+					ok: false,
+					error: 'Email delivered, but could not save a copy to Sent storage.',
+				};
+			}
+			setIsComposeOpen(false);
+			return { ok: true };
+		}
+
 		const newEmail: Email = {
 			id: generateId('email'),
 			from: 'Me',
@@ -166,7 +251,7 @@ export function useMailState() {
 			mailbox: 'sent',
 		};
 
-		let updatedEmails = [newEmail, ...emails];
+		let updatedEmails = [newEmail, ...emailsRef.current];
 		if (to.toLowerCase().includes('me') || to.toLowerCase().includes('icloud')) {
 			const inboxCopy: Email = {
 				...newEmail,
@@ -178,9 +263,11 @@ export function useMailState() {
 			updatedEmails = [inboxCopy, ...updatedEmails];
 		}
 
-		if (!commitEmails(updatedEmails)) return false;
+		if (!commitEmails(updatedEmails)) {
+			return { ok: false };
+		}
 		setIsComposeOpen(false);
-		return true;
+		return { ok: true };
 	};
 
 	const handleDeleteEmail = (id: string) => {

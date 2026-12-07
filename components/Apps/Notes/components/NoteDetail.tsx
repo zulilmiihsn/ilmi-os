@@ -7,7 +7,7 @@ import FormatToolbar, {
 	type FormatAction,
 	type InlineStyle,
 } from './FormatToolbar';
-import { ChevronLeft, ListChecks, SquarePen, Trash2 } from 'lucide-react';
+import { ChevronLeft, ListChecks, Share2, SquarePen, Trash2 } from 'lucide-react';
 import { triggerHaptic } from '../../../../utils/haptic';
 
 interface NoteDetailProps {
@@ -18,6 +18,8 @@ interface NoteDetailProps {
 	updateCurrentNote: (updates: Partial<Note>) => void;
 	onCreateNote?: () => void;
 	onDeleteNote?: () => void;
+	onShareNote?: (note: Note) => void;
+	sharing?: boolean;
 }
 
 function detectBlockStyle(text: string, cursorPos: number): BlockStyle {
@@ -39,6 +41,8 @@ export default function NoteDetail({
 	updateCurrentNote,
 	onCreateNote,
 	onDeleteNote,
+	onShareNote,
+	sharing = false,
 }: NoteDetailProps) {
 	const titleRef = useRef<HTMLInputElement | null>(null);
 	const bodyRef = useRef<HTMLTextAreaElement | null>(null);
@@ -194,6 +198,22 @@ export default function NoteDetail({
 					<span>{currentNote.folder}</span>
 				</div>
 				<div className="flex items-center gap-3 @xl:gap-1.5">
+					{onShareNote && (
+						<button
+							type="button"
+							onClick={() => {
+								triggerHaptic('light');
+								onShareNote(currentNote);
+							}}
+							disabled={sharing}
+							aria-label="Share note publicly"
+							title="Publish to Shared Notes"
+							className="inline-flex items-center gap-1 px-2 h-7 rounded-md text-xs font-medium text-[#c98a00] dark:text-ios-yellow hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all disabled:opacity-40"
+						>
+							<Share2 aria-hidden="true" size={14} />
+							<span className="hidden @2xl:inline">{sharing ? 'Sharing…' : 'Share'}</span>
+						</button>
+					)}
 					<button
 						type="button"
 						onClick={() => {

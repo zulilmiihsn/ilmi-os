@@ -1,0 +1,202 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	CLOUD_IDENTITY_STORAGE_KEY,
+	ClientRateLimiter,
+	MAX_MAIL_BODY,
+	MAX_MAIL_SUBJECT,
+	MAX_MESSAGE_BODY,
+	MAX_SHARED_NOTE_CONTENT,
+	MAX_SHARED_NOTE_TITLE,
+	applyOptimisticReaction,
+	buildDirectoryUsers,
+	formatIlmiAddress,
+	generateDefaultHandle,
+	generateTokenHash,
+	getCloudConfig,
+	isIlmiAddress,
+	isTapbackKind,
+	isValidCloudIdentity,
+	isValidHandle,
+	loadCloudIdentity,
+	normalizeHandle,
+	parseIlmiAddress,
+	sanitizeMailBody,
+	sanitizeMailSubject,
+	sanitizeMessageBody,
+	sanitizeSharedNoteContent,
+	sanitizeSharedNoteTitle,
+	saveCloudIdentity,
+	sortSharedNotes,
+} from './protocol';
+
+function mockBrowserStorage() {
+	const store = new Map<string, string>();
+	vi.stubGlobal('window', {
+		localStorage: {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => store.set(key, value),
+			removeItem: (key: string) => store.delete(key),
+			clear: () => store.clear(),
+		},
+	});
+	return store;
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe('ilmiCloud protocol', () => {
+	it('normalizes, validates, and formats @ilmi.os handles cleanly', () => {
+		expect(normalizeHandle('  @Zul.Ilmi@ilmi.os ')).toBe('zul.ilmi');
+		expect(normalizeHandle('Raka!@#_01')).toBe('raka_01');
+		expect(isValidHandle('zulilmi')).toBe(true);
+		expect(isValidHandle('a')).toBe(false);
+		expect(isValidHandle('-badstart')).toBe(false);
+		expect(formatIlmiAddress('ZulIlmi')).toBe('zulilmi@ilmi.os');
+		expect(formatIlmiAddress('!')).toBe('');
+	});
+
+	it('distinguishes @ilmi.os addresses from local contacts and external emails', () => {
+		expect(parseIlmiAddress('nadia@ilmi.os')).toBe('nadia');
+		expect(parseIlmiAddress('Nadia Putri <nadia@ilmi.os>')).toBe('nadia');
+		expect(parseIlmiAddress('@nadia')).toBe('nadia');
+		expect(isIlmiAddress('NADIA@ILMI.OS')).toBe(true);
+		expect(parseIlmiAddress('nadia@gmail.com')).toBeNull();
+		expect(parseIlmiAddress('Nadia <nadia@gmail.com>')).toBeNull();
+		expect(parseIlmiAddress('Ilham')).toBeNull();
+		expect(parseIlmiAddress('+62 812 5550 1234')).toBeNull();
+		expect(parseIlmiAddress('@x')).toBeNull();
+	});
+
+	it('generates valid default handles and 64-hex SHA-256 token hashes', () => {
+		const handle = generateDefaultHandle('Zul Ilmi!');
+		expect(isValidHandle(handle)).toBe(true);
+		const hash = generateTokenHash();
+		expect(hash).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it('sanitizes control chars and bounds message & mail payloads', () => {
+		expect(sanitizeMessageBody('  hello\u0000world  ')).toBe('helloworld');
+		expect(sanitizeMessageBody('a'.repeat(3000)).length).toBe(MAX_MESSAGE_BODY);
+		expect(sanitizeMailSubject('Line 1\nLine 2')).toBe('Line 1 Line 2');
+		expect(sanitizeMailSubject('   ')).toBe('(No Subject)');
+		expect(sanitizeMailSubject('s'.repeat(300)).length).toBe(MAX_MAIL_SUBJECT);
+		expect(sanitizeMailBody('b'.repeat(9500)).length).toBe(MAX_MAIL_BODY);
+	});
+
+	it('accepts only https or localhost Supabase URLs', () => {
+		expect(getCloudConfig('https://abc.supabase.co/', 'anon-key')).toEqual({
+			url: 'https://abc.supabase.co',
+			anonKey: 'anon-key',
+		});
+		expect(getCloudConfig('http://localhost:54321', 'local-key')).toEqual({
+			url: 'http://localhost:54321',
+			anonKey: 'local-key',
+		});
+		expect(getCloudConfig('http://evil.example', 'key')).toBeNull();
+		expect(getCloudConfig('javascript:alert(1)', 'key')).toBeNull();
+		expect(getCloudConfig('', '')).toBeNull();
+	});
+
+	it('persists and validates cloud identities cleanly without crashing on corrupt payloads', () => {
+		const store = mockBrowserStorage();
+		expect(loadCloudIdentity()).toBeNull();
+
+		const identity = { handle: 'zulilmi', tokenHash: generateTokenHash() };
+		expect(saveCloudIdentity(identity)).toBe(true);
+		expect(loadCloudIdentity()).toEqual(identity);
+
+		expect(saveCloudIdentity({ handle: 'x', tokenHash: 'bad' })).toBe(false);
+		expect(isValidCloudIdentity({ handle: 'zulilmi', tokenHash: 'short' })).toBe(false);
+
+		store.set(CLOUD_IDENTITY_STORAGE_KEY, '{"broken":true}');
+		expect(loadCloudIdentity()).toBeNull();
+	});
+
+	it('enforces sliding-window client rate limits', () => {
+		const limiter = new ClientRateLimiter(2, 1000);
+		expect(limiter.tryConsume(1000)).toBe(true);
+		expect(limiter.tryConsume(1200)).toBe(true);
+		expect(limiter.tryConsume(1500)).toBe(false);
+		expect(limiter.tryConsume(2001)).toBe(true);
+	});
+
+	it('merges online peers and recent profiles with online first and self excluded', () => {
+		const list = buildDirectoryUsers(
+			[
+				{ handle: 'raka', displayName: 'Raka', onlineAt: '2026-12-07T06:00:00.000Z' },
+				{ handle: 'me', displayName: 'Me', onlineAt: '2026-12-07T06:00:00.000Z' },
+			],
+			[
+				{ handle: 'nadia', displayName: 'Nadia', lastSeenAt: '2026-12-07T05:50:00.000Z' },
+				{ handle: 'raka', displayName: 'Raka Full', lastSeenAt: '2026-12-07T05:55:00.000Z' },
+				{ handle: 'budi', displayName: 'Budi', lastSeenAt: '2026-12-07T05:59:00.000Z' },
+				{ handle: 'me', displayName: 'Me', lastSeenAt: '2026-12-07T06:00:00.000Z' },
+			],
+			'me'
+		);
+		expect(list.map(u => ({ handle: u.handle, online: u.online }))).toEqual([
+			{ handle: 'raka', online: true },
+			{ handle: 'budi', online: false },
+			{ handle: 'nadia', online: false },
+		]);
+	});
+
+	it('validates tapback kinds and toggles optimistic reactions cleanly', () => {
+		expect(isTapbackKind('heart')).toBe(true);
+		expect(isTapbackKind('rocket')).toBe(false);
+
+		const added = applyOptimisticReaction([], 'cloud:1', 'zul', 'heart');
+		expect(added).toEqual([{ messageId: 'cloud:1', fromHandle: 'zul', reaction: 'heart' }]);
+
+		const switched = applyOptimisticReaction(added, 'cloud:1', 'zul', 'haha');
+		expect(switched).toEqual([{ messageId: 'cloud:1', fromHandle: 'zul', reaction: 'haha' }]);
+
+		const removed = applyOptimisticReaction(switched, 'cloud:1', 'zul', 'haha');
+		expect(removed).toEqual([]);
+	});
+
+	it('sanitizes and sorts shared notes with pinned notes first', () => {
+		expect(sanitizeSharedNoteTitle('Line1\nLine2\u0000')).toBe('Line1 Line2');
+		expect(sanitizeSharedNoteTitle('t'.repeat(200)).length).toBe(MAX_SHARED_NOTE_TITLE);
+		expect(sanitizeSharedNoteContent('c'.repeat(25000)).length).toBe(MAX_SHARED_NOTE_CONTENT);
+
+		const sorted = sortSharedNotes([
+			{
+				id: 'note-1',
+				title: 'Older',
+				content: '',
+				ownerHandle: 'a',
+				updatedByHandle: 'a',
+				updatedByName: 'A',
+				isPinned: false,
+				createdAt: '2026-12-07T01:00:00.000Z',
+				updatedAt: '2026-12-07T01:00:00.000Z',
+			},
+			{
+				id: 'guestbook',
+				title: 'Guestbook',
+				content: '',
+				ownerHandle: 'ilmi',
+				updatedByHandle: 'ilmi',
+				updatedByName: 'iLmi',
+				isPinned: true,
+				createdAt: '2026-12-07T00:00:00.000Z',
+				updatedAt: '2026-12-07T00:00:00.000Z',
+			},
+			{
+				id: 'note-2',
+				title: 'Newer',
+				content: '',
+				ownerHandle: 'b',
+				updatedByHandle: 'b',
+				updatedByName: 'B',
+				isPinned: false,
+				createdAt: '2026-12-07T02:00:00.000Z',
+				updatedAt: '2026-12-07T02:00:00.000Z',
+			},
+		]);
+		expect(sorted.map(n => n.id)).toEqual(['guestbook', 'note-2', 'note-1']);
+	});
+});

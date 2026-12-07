@@ -1,4 +1,9 @@
 import { generateId } from '../../../utils/id';
+import {
+	formatIlmiAddress,
+	parseIlmiAddress,
+	type CloudMessageRecord,
+} from '../../../utils/ilmiCloud/protocol';
 
 export interface ChatMessage {
 	id: string;
@@ -277,4 +282,100 @@ export function avatarGradient(name: string): string {
 		hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
 	}
 	return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length] ?? AVATAR_GRADIENTS[0];
+}
+
+export interface MergeCloudMessagesResult {
+	conversations: Conversation[];
+	newIncoming: CloudMessageRecord[];
+	changed: boolean;
+}
+
+/**
+ * Merge live @ilmi.os cloud records into local conversations idempotently.
+ * Deduplicates by `cloud:<id>`, creates threads keyed by `cloud:<peer>`, and
+ * reports newly received messages from peers for OS notifications.
+ */
+export function mergeCloudMessages(
+	convos: Conversation[],
+	records: readonly CloudMessageRecord[],
+	myHandle: string
+): MergeCloudMessagesResult {
+	const me = myHandle.trim().toLowerCase();
+	if (!me || records.length === 0) {
+		return { conversations: convos, newIncoming: [], changed: false };
+	}
+
+	const byPeer = new Map<string, CloudMessageRecord[]>();
+	for (const rec of records) {
+		const from = rec.fromHandle.trim().toLowerCase();
+		const to = rec.toHandle.trim().toLowerCase();
+		const peer = from === me ? to : from;
+		if (!peer) continue;
+		const bucket = byPeer.get(peer);
+		if (bucket) bucket.push(rec);
+		else byPeer.set(peer, [rec]);
+	}
+
+	let changed = false;
+	const newIncoming: CloudMessageRecord[] = [];
+	const updated = convos.map(c => ({ ...c, messages: [...c.messages] }));
+	const touchedIds = new Set<string>();
+
+	for (const [peer, peerRecords] of byPeer.entries()) {
+		const sorted = [...peerRecords].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+		const cloudId = `cloud:${peer}`;
+		let thread = updated.find(c => c.id === cloudId || parseIlmiAddress(c.name) === peer);
+		let createdThread = false;
+		if (!thread) {
+			thread = {
+				id: cloudId,
+				name: formatIlmiAddress(peer) || `${peer}@ilmi.os`,
+				read: true,
+				messages: [],
+			};
+			createdThread = true;
+		}
+
+		const seenMsgIds = new Set(thread.messages.map(m => m.id));
+		let threadChanged = false;
+		for (const rec of sorted) {
+			const msgId = `cloud:${rec.id}`;
+			if (seenMsgIds.has(msgId)) continue;
+			seenMsgIds.add(msgId);
+			const fromMe = rec.fromHandle.trim().toLowerCase() === me;
+			thread.messages.push({
+				id: msgId,
+				fromMe,
+				text: rec.body,
+				sentAt: rec.createdAt,
+			});
+			threadChanged = true;
+			if (!fromMe) {
+				thread.read = false;
+				newIncoming.push(rec);
+			}
+		}
+
+		if (threadChanged) {
+			thread.messages.sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+			if (createdThread) {
+				updated.unshift(thread);
+			}
+			touchedIds.add(thread.id);
+			changed = true;
+		}
+	}
+
+	if (!changed) {
+		return { conversations: convos, newIncoming: [], changed: false };
+	}
+
+	// Float newly updated threads to the top while preserving order of untouched ones
+	const touched = updated.filter(c => touchedIds.has(c.id));
+	const rest = updated.filter(c => !touchedIds.has(c.id));
+	return {
+		conversations: [...touched, ...rest],
+		newIncoming,
+		changed: true,
+	};
 }

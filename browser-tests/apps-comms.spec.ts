@@ -205,4 +205,68 @@ test.describe('communications apps (Messages & Phone)', () => {
 		if (!resetSidebarBox) throw new Error('Reset sidebar missing bounding box');
 		expect(Math.abs(resetSidebarBox.width - initialSidebarBox.width)).toBeLessThan(3);
 	});
+
+	test('iLmi Cloud handle: customize in Settings, reflected in Messages & Mail, honest unconfigured guard', async ({
+		page,
+	}) => {
+		await bootDesktop(page);
+
+		// Customize @ilmi.os handle in Settings -> Apple Account.
+		await page.getByRole('button', { name: 'Launch Settings' }).click();
+		const settings = page.locator('.settings-app');
+		await expect(settings).toBeVisible({ timeout: 10000 });
+		await settings
+			.getByRole('complementary', { name: 'Settings categories' })
+			.getByRole('button', { name: /Apple Account/i })
+			.click();
+
+		const handleInput = settings.getByLabel('iLmi Cloud handle');
+		await expect(handleInput).toBeVisible();
+		await handleInput.fill('zul-dev');
+		await handleInput.press('Enter');
+		await expect(settings.getByText('Address set to zul-dev@ilmi.os.')).toBeVisible();
+
+		// Messages displays the custom handle, supports inline handle edit + iLmi Lounge, and reports honest unconfigured error.
+		const messages = await openMessages(page);
+		await expect(messages.getByText('zul-dev@ilmi.os')).toBeVisible();
+		await messages.getByRole('button', { name: /Change handle zul-dev@ilmi\.os/i }).click();
+		const inlineHandle = messages.getByLabel('Edit @ilmi.os handle');
+		await inlineHandle.fill('zul-live');
+		await inlineHandle.press('Enter');
+		await expect(messages.getByText('zul-live@ilmi.os')).toBeVisible();
+
+		await messages.getByRole('button', { name: 'iLmi Lounge' }).click();
+		await expect(messages.getByText('Welcome to iLmi Lounge')).toBeVisible();
+		await messages.getByRole('button', { name: 'Toggle iLmi directory' }).click();
+		await expect(messages.getByText(/No other @ilmi\.os visitors yet/i)).toBeVisible();
+
+		await messages.getByRole('button', { name: 'New message' }).click();
+		await messages.getByLabel('Recipient').fill('friend@ilmi.os');
+		await messages.getByLabel('Message text').fill('Ping live user');
+		await messages.getByRole('button', { name: 'Send message' }).click();
+		await expect(messages.getByRole('alert')).toContainText('NEXT_PUBLIC_SUPABASE_URL');
+
+		// Mail Compose reflects updated inline handle and preserves draft when live relay is unconfigured.
+		await page.getByRole('button', { name: 'Launch Mail' }).click();
+		const mail = page.locator('.mail-app');
+		await expect(mail).toBeVisible({ timeout: 10000 });
+		await mail.getByRole('button', { name: 'Compose Email' }).first().click();
+		const dialog = mail.getByRole('dialog', { name: 'New Message' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog.getByText('zul-live@ilmi.os')).toBeVisible();
+		await dialog.getByLabel('To').fill('friend@ilmi.os');
+		await dialog.getByLabel('Subject').fill('Live test');
+		await dialog.getByLabel('Message body').fill('Draft stays intact');
+		await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+		await expect(dialog.getByRole('alert')).toContainText('NEXT_PUBLIC_SUPABASE_URL');
+		await expect(dialog.getByLabel('Message body')).toHaveValue('Draft stays intact');
+
+		// Notes renders the Shared section and surfaces honest error when publishing without Supabase keys.
+		await page.getByRole('button', { name: 'Launch Notes' }).click();
+		const notes = page.locator('.notes-app');
+		await expect(notes).toBeVisible({ timeout: 10000 });
+		await expect(notes.getByRole('heading', { name: 'Shared' })).toBeVisible();
+		await notes.getByRole('button', { name: 'New Shared Note' }).click();
+		await expect(notes.getByRole('alert')).toContainText('NEXT_PUBLIC_SUPABASE_URL');
+	});
 });

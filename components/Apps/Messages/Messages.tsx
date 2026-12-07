@@ -3,6 +3,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSettingsStore } from '../../../stores/settings';
 import { useNotificationsStore } from '../../../stores/notifications';
+import { CLOUD_MESSAGES_EVENT, useCloudStore } from '../../../stores/cloud';
+import {
+	buildDirectoryUsers,
+	parseIlmiAddress,
+	type TapbackKind,
+} from '../../../utils/ilmiCloud/protocol';
 import { triggerHaptic } from '../../../utils/haptic';
 import {
 	addIncomingMessage,
@@ -18,17 +24,34 @@ import {
 } from './conversations';
 import { ConversationListView } from './ConversationListView';
 import { ChatView } from './ChatView';
+import { LoungeView } from './LoungeView';
 
-type View = { name: 'list' } | { name: 'chat'; id: string } | { name: 'new' };
+type View =
+	| { name: 'list' }
+	| { name: 'chat'; id: string }
+	| { name: 'new' }
+	| { name: 'lounge' };
 
 export default function Messages() {
 	const { darkMode } = useSettingsStore();
+	const cloudHandle = useCloudStore(s => s.handle);
+	const cloudConfigured = useCloudStore(s => s.configured);
+	const onlinePeers = useCloudStore(s => s.onlinePeers);
+	const directory = useCloudStore(s => s.directory);
+	const loungeUnread = useCloudStore(s => s.loungeUnread);
+	const reactionsByMessage = useCloudStore(s => s.reactionsByMessage);
+	const typingByThread = useCloudStore(s => s.typingByThread);
+	const sendTyping = useCloudStore(s => s.sendTyping);
+	const toggleReaction = useCloudStore(s => s.toggleReaction);
+	const openMailTo = useCloudStore(s => s.openMailTo);
+	const markLoungeRead = useCloudStore(s => s.markLoungeRead);
 	const [convos, setConvos] = useState<Conversation[]>([]);
 	const [view, setView] = useState<View>({ name: 'list' });
 	const [query, setQuery] = useState('');
 	const [draft, setDraft] = useState('');
 	const [draftTo, setDraftTo] = useState('');
 	const [recipientError, setRecipientError] = useState<string | null>(null);
+	const [sendingCloud, setSendingCloud] = useState(false);
 	const [persistError, setPersistError] = useState(false);
 	const chatScrollRef = useRef<HTMLDivElement>(null);
 	const replyTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -41,8 +64,23 @@ export default function Messages() {
 		convosRef.current = conversations;
 		setConvos(conversations);
 		if (corrupted) setPersistError(true);
+
+		const onCloudUpdate = () => {
+			if (storageCorruptedRef.current) return;
+			const refreshed = loadConversationsResult();
+			if (!refreshed.corrupted) {
+				convosRef.current = refreshed.conversations;
+				setConvos(refreshed.conversations);
+			}
+		};
+		window.addEventListener(CLOUD_MESSAGES_EVENT, onCloudUpdate);
+		if (useCloudStore.getState().configured) {
+			void useCloudStore.getState().syncNow();
+		}
+
 		const timers = replyTimersRef.current;
 		return () => {
+			window.removeEventListener(CLOUD_MESSAGES_EVENT, onCloudUpdate);
 			timers.forEach(t => clearTimeout(t));
 			timers.length = 0;
 		};
@@ -90,15 +128,51 @@ export default function Messages() {
 		setView({ name: 'list' });
 	};
 
-	const send = () => {
+	const send = async () => {
 		const body = draft.trim();
-		if (!body) return;
+		if (!body || sendingCloud) return;
 		if (view.name === 'new' && !draftTo.trim()) {
-			setRecipientError('Enter a recipient name or number.');
+			setRecipientError('Enter a recipient name, number, or @ilmi.os handle.');
 			return;
 		}
 		triggerHaptic('medium');
 		setRecipientError(null);
+
+		const targetName =
+			view.name === 'new'
+				? draftTo.trim()
+				: (convos.find(c => c.id === (view.name === 'chat' ? view.id : (convos[0]?.id ?? '')))
+						?.name ?? '');
+		const cloudPeer = parseIlmiAddress(targetName);
+
+		if (cloudPeer) {
+			if (!cloudConfigured) {
+				setRecipientError(
+					'Configure NEXT_PUBLIC_SUPABASE_URL & ANON_KEY to message live @ilmi.os users.'
+				);
+				return;
+			}
+			setSendingCloud(true);
+			try {
+				const res = await useCloudStore.getState().sendMessage(cloudPeer, body);
+				if (!res.ok) {
+					setRecipientError(res.error ?? 'Could not deliver message.');
+					return;
+				}
+				const refreshed = loadConversationsResult();
+				if (!refreshed.corrupted) {
+					convosRef.current = refreshed.conversations;
+					setConvos(refreshed.conversations);
+				}
+				setView({ name: 'chat', id: `cloud:${cloudPeer}` });
+				setDraft('');
+				setDraftTo('');
+			} finally {
+				setSendingCloud(false);
+			}
+			return;
+		}
+
 		if (view.name === 'new') {
 			const next = createConversation(convos, draftTo, body);
 			if (next.length === convos.length) return;
@@ -128,14 +202,27 @@ export default function Messages() {
 	};
 
 	const active = view.name === 'chat' ? (convos.find(c => c.id === view.id) ?? null) : null;
-	const desktopActive = active ?? (view.name === 'list' ? (convos[0] ?? null) : null);
-	const selectedConvoId = view.name === 'chat' ? view.id : view.name === 'list' ? (convos[0]?.id ?? null) : null;
+	const desktopActive =
+		view.name === 'lounge' ? null : (active ?? (view.name === 'list' ? (convos[0] ?? null) : null));
+	const selectedConvoId =
+		view.name === 'chat'
+			? view.id
+			: view.name === 'list'
+				? (convos[0]?.id ?? null)
+				: null;
 	const visible = useMemo(() => filterConversations(convos, query), [convos, query]);
+	const directoryUsers = useMemo(
+		() => buildDirectoryUsers(onlinePeers, directory, cloudHandle),
+		[onlinePeers, directory, cloudHandle]
+	);
+
+	const activePeerHandle = desktopActive ? parseIlmiAddress(desktopActive.name) : null;
+	const activeTypingHandles = activePeerHandle ? (typingByThread[activePeerHandle] ?? []) : [];
 
 	useEffect(() => {
 		const el = chatScrollRef.current;
 		if (el && (view.name !== 'list' || desktopActive)) el.scrollTop = el.scrollHeight;
-	}, [view, convos, desktopActive]);
+	}, [view, convos, desktopActive, activeTypingHandles.length]);
 
 	const openNewMessage = () => {
 		triggerHaptic('light');
@@ -143,6 +230,35 @@ export default function Messages() {
 		setDraftTo('');
 		setRecipientError(null);
 		setView({ name: 'new' });
+	};
+
+	const openLounge = () => {
+		triggerHaptic('light');
+		markLoungeRead();
+		setRecipientError(null);
+		setView({ name: 'lounge' });
+	};
+
+	const startDmWithAddress = (peerAddress: string) => {
+		triggerHaptic('light');
+		const peerHandle = parseIlmiAddress(peerAddress);
+		const existing = peerHandle
+			? convos.find(c => c.id === `cloud:${peerHandle}` || parseIlmiAddress(c.name) === peerHandle)
+			: null;
+		setDraft('');
+		setRecipientError(null);
+		if (existing) {
+			persist(markRead(convos, existing.id));
+			setView({ name: 'chat', id: existing.id });
+		} else {
+			setDraftTo(peerAddress);
+			setView({ name: 'new' });
+		}
+	};
+
+	const handleToggleReaction = (messageId: string, kind: TapbackKind) => {
+		triggerHaptic('light');
+		void toggleReaction(messageId, kind, activePeerHandle ?? undefined);
 	};
 
 	const handleDeleteConversations = (ids: ReadonlySet<string>) => {
@@ -191,15 +307,19 @@ export default function Messages() {
 						<ConversationListView
 							visible={visible}
 							selectedId={selectedConvoId}
+							isLoungeSelected={view.name === 'lounge'}
+							loungeUnread={loungeUnread}
+							onlineCount={onlinePeers.length}
 							query={query}
 							setQuery={setQuery}
 							onOpenConvo={openConvo}
+							onOpenLounge={openLounge}
 							onNewMessage={openNewMessage}
 							onDeleteConversations={handleDeleteConversations}
 						/>
 					</div>
 
-					{/* Right pane: Chat / Compose (full width on < @xl when chat/new, always visible on @xl:) */}
+					{/* Right pane: Lounge / Chat / Compose (full width on < @xl when active, always visible on @xl:) */}
 					<div
 						className={`${
 							view.name !== 'list' ? 'flex ios-push-right' : 'hidden @xl:flex'
@@ -207,21 +327,37 @@ export default function Messages() {
 							darkMode ? '@xl:bg-[#1e1e20]' : '@xl:bg-white'
 						}`}
 					>
-						{view.name === 'new' || desktopActive ? (
+						{view.name === 'lounge' ? (
+							<LoungeView onBack={goBack} onStartDm={startDmWithAddress} />
+						) : view.name === 'new' || desktopActive ? (
 							<ChatView
 								scrollRef={chatScrollRef}
 								mode={view.name === 'new' ? 'new' : 'chat'}
 								active={desktopActive}
 								draft={draft}
-								setDraft={setDraft}
+								setDraft={value => {
+									setDraft(value);
+									if (view.name !== 'new' && activePeerHandle && value.trim()) {
+										sendTyping({ kind: 'dm', toHandle: activePeerHandle });
+									}
+								}}
 								draftTo={draftTo}
 								setDraftTo={value => {
 									setDraftTo(value);
 									if (recipientError && value.trim()) setRecipientError(null);
 								}}
 								recipientError={recipientError}
+								sending={sendingCloud}
+								directoryUsers={directoryUsers}
+								myHandle={cloudHandle}
+								reactionsByMessage={reactionsByMessage}
+								typingHandles={activeTypingHandles}
+								onToggleReaction={handleToggleReaction}
+								onEmailContact={addr => openMailTo(addr)}
 								onBack={goBack}
-								onSend={send}
+								onSend={() => {
+									void send();
+								}}
 								onCallContact={callContact}
 							/>
 						) : (

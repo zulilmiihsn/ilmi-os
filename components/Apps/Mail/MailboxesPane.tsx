@@ -3,6 +3,7 @@
 import type React from 'react';
 import { ChevronRight, SquarePen } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
+import { QuickHandleBar } from '../Messages/QuickHandleBar';
 import { Email, Mailbox, ACCOUNT_FOLDERS, MailboxItem } from './index';
 import { DEFAULT_MAILBOXES_WIDTH } from './mailLayout';
 
@@ -76,6 +77,11 @@ export default function MailboxesPane({
 				<span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
 					Favorites
 				</span>
+			</div>
+
+			{/* Quick @ilmi.os Handle Bar */}
+			<div className="px-2 pb-1 @2xl:px-1.5 shrink-0">
+				<QuickHandleBar compact />
 			</div>
 
 			{/* Mailboxes Grouped Content */}

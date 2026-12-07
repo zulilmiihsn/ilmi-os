@@ -1,14 +1,18 @@
 'use client';
 
 import type { Note } from '../types';
+import type { SharedNoteRecord } from '../../../../utils/ilmiCloud/protocol';
 import NoteItem from './NoteItem';
-import { CircleX, ListChecks, SquarePen, Trash2 } from 'lucide-react';
+import { CircleX, ListChecks, Pin, Plus, SquarePen, Trash2, Users } from 'lucide-react';
 import { triggerHaptic } from '../../../../utils/haptic';
 
 interface NoteListProps {
 	notes: Note[];
 	todayNotes: Note[];
 	previousNotes: Note[];
+	sharedNotes?: readonly SharedNoteRecord[];
+	activeSharedNoteId?: string | null;
+	cloudConfigured?: boolean;
 	activeNoteId?: string | null;
 	searchQuery: string;
 	setSearchQuery: (q: string) => void;
@@ -16,6 +20,8 @@ interface NoteListProps {
 	toggleSelectionMode: () => void;
 	selectedCount: number;
 	handleNoteClick: (note: Note) => void;
+	onSharedNoteClick?: (note: SharedNoteRecord) => void;
+	onCreateSharedNote?: () => void;
 	createNewNote: () => void;
 	deleteSelectedNotes: () => void;
 }
@@ -24,6 +30,9 @@ export default function NoteList({
 	notes,
 	todayNotes,
 	previousNotes,
+	sharedNotes = [],
+	activeSharedNoteId = null,
+	cloudConfigured = false,
 	activeNoteId = null,
 	searchQuery,
 	setSearchQuery,
@@ -31,6 +40,8 @@ export default function NoteList({
 	toggleSelectionMode,
 	selectedCount,
 	handleNoteClick,
+	onSharedNoteClick,
+	onCreateSharedNote,
 	createNewNote,
 	deleteSelectedNotes,
 }: NoteListProps) {
@@ -177,6 +188,82 @@ export default function NoteList({
 
 			{/* Note List Items */}
 			<div className="flex-1 overflow-y-auto px-4 pb-4 @xl:px-2.5 @xl:pb-3 space-y-4 @xl:space-y-3">
+				{!selectionMode && (sharedNotes.length > 0 || !searchQuery) && onCreateSharedNote && (
+					<div>
+						<div className="flex items-center justify-between mb-1.5 ml-2 mr-1 @xl:ml-2.5">
+							<h2 className="text-xs @xl:text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider inline-flex items-center gap-1">
+								<Users aria-hidden="true" size={11} />
+								<span>Shared</span>
+							</h2>
+							<button
+								type="button"
+								onClick={() => {
+									triggerHaptic('light');
+									onCreateSharedNote();
+								}}
+								aria-label="New Shared Note"
+								title="Create a live collaborative note"
+								className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-semibold text-[#c98a00] dark:text-ios-yellow hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all"
+							>
+								<Plus aria-hidden="true" size={11} />
+								<span>Shared</span>
+							</button>
+						</div>
+						{sharedNotes.length === 0 ? (
+							<div className="px-3 py-2.5 rounded-xl @xl:rounded-lg bg-white/70 dark:bg-[#1C1C1E]/80 @xl:bg-black/[0.03] dark:@xl:bg-white/[0.04] border border-black/5 dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400">
+								{cloudConfigured
+									? 'Loading live shared notes…'
+									: 'Live collaborative notes activate when Supabase keys are set.'}
+							</div>
+						) : (
+							<div className="bg-white dark:bg-[#1C1C1E] rounded-xl overflow-hidden shadow-xs border border-black/5 dark:border-white/10 @xl:bg-transparent dark:@xl:bg-transparent @xl:rounded-none @xl:shadow-none @xl:border-none @xl:overflow-visible @xl:space-y-0.5">
+								{sharedNotes.map(sn => {
+									const isSelected = activeSharedNoteId === sn.id;
+									const snippet =
+										sn.content
+											.replace(/^#+\s*/gm, '')
+											.replace(/\s+/g, ' ')
+											.trim() || 'Empty shared note';
+									return (
+										<button
+											key={sn.id}
+											type="button"
+											onClick={() => {
+												triggerHaptic('light');
+												onSharedNoteClick?.(sn);
+											}}
+											className={`w-full text-left px-3.5 py-2.5 @xl:px-2.5 @xl:py-2 @xl:rounded-lg transition-colors active:scale-[0.99] ${
+												isSelected
+													? 'bg-[#c98a00]/15 dark:bg-ios-yellow/20 text-black dark:text-white'
+													: 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+											}`}
+										>
+											<div className="flex items-center justify-between gap-1.5">
+												<span className="text-[14px] @xl:text-[13px] font-semibold truncate inline-flex items-center gap-1 min-w-0">
+													{sn.isPinned && (
+														<Pin
+															aria-hidden="true"
+															size={11}
+															className="text-[#c98a00] dark:text-ios-yellow shrink-0"
+														/>
+													)}
+													<span className="truncate">{sn.title || 'Untitled Shared Note'}</span>
+												</span>
+												<span className="text-[10px] font-mono text-gray-500 dark:text-gray-400 shrink-0">
+													@{sn.updatedByHandle}
+												</span>
+											</div>
+											<p className="text-[12px] @xl:text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+												{snippet}
+											</p>
+										</button>
+									);
+								})}
+							</div>
+						)}
+					</div>
+				)}
+
 				{notes.length === 0 ? (
 					<div className="flex flex-col items-center justify-center h-64 text-gray-500 dark:text-gray-400">
 						<svg

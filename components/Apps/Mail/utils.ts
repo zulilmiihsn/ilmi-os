@@ -1,4 +1,5 @@
 import { Email, Mailbox } from './types';
+import { formatIlmiAddress, type CloudMailRecord } from '../../../utils/ilmiCloud/protocol';
 
 export const STORAGE_KEY = 'ilmi_mail_data_v1';
 
@@ -156,3 +157,71 @@ export const saveEmails = (emails: Email[]): boolean => {
 		return false;
 	}
 };
+
+function formatCloudMailDate(iso: string): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return 'Now';
+	return d.toLocaleDateString('en-US', {
+		month: 'numeric',
+		day: 'numeric',
+		year: '2-digit',
+	});
+}
+
+export interface MergeCloudMailsResult {
+	emails: Email[];
+	newIncoming: CloudMailRecord[];
+	changed: boolean;
+}
+
+/**
+ * Merge live incoming @ilmi.os mail records into local emails idempotently.
+ * Deduplicates by `cloud-mail:<id>` and prepends new unread messages to Inbox.
+ */
+export function mergeCloudMails(
+	emails: Email[],
+	records: readonly CloudMailRecord[]
+): MergeCloudMailsResult {
+	if (records.length === 0) {
+		return { emails, newIncoming: [], changed: false };
+	}
+
+	const existingIds = new Set(emails.map(e => e.id));
+	const added: Email[] = [];
+	const newIncoming: CloudMailRecord[] = [];
+
+	// Process oldest -> newest so newest ends up at index 0
+	const sorted = [...records].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	for (const rec of sorted) {
+		const id = `cloud-mail:${rec.id}`;
+		if (existingIds.has(id)) continue;
+		existingIds.add(id);
+		const fromAddr = formatIlmiAddress(rec.fromHandle) || `${rec.fromHandle}@ilmi.os`;
+		const toAddr = formatIlmiAddress(rec.toHandle) || `${rec.toHandle}@ilmi.os`;
+		const cleanName = rec.fromName.trim();
+		const fromDisplay =
+			cleanName && cleanName.toLowerCase() !== rec.fromHandle.toLowerCase()
+				? `${cleanName} <${fromAddr}>`
+				: fromAddr;
+		added.unshift({
+			id,
+			from: fromDisplay,
+			to: toAddr,
+			subject: rec.subject,
+			preview: rec.body,
+			date: formatCloudMailDate(rec.createdAt),
+			read: false,
+			mailbox: 'inbox',
+		});
+		newIncoming.push(rec);
+	}
+
+	if (added.length === 0) {
+		return { emails, newIncoming: [], changed: false };
+	}
+	return {
+		emails: [...added, ...emails],
+		newIncoming,
+		changed: true,
+	};
+}

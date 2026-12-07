@@ -14,6 +14,7 @@ import {
 	lastMessage,
 	loadConversationsResult,
 	markRead,
+	mergeCloudMessages,
 	pickAutoReply,
 	type Conversation,
 } from './conversations';
@@ -169,5 +170,47 @@ describe('messages storage corruption detection', () => {
 			corrupted: true,
 		});
 		expect(wrongShapeMap.get(MESSAGES_KEY)).toBe(JSON.stringify([{ bad: true }]));
+	});
+});
+
+describe('mergeCloudMessages', () => {
+	it('creates cloud threads, deduplicates records, and reports only newly arrived peer messages', () => {
+		const initial = [convo({ id: 'ilham', name: 'Ilham', read: true })];
+		const records = [
+			{
+				id: 'rec-1',
+				fromHandle: 'nadia',
+				toHandle: 'zul',
+				body: 'Halo dari device lain!',
+				createdAt: '2026-12-06T10:00:00.000Z',
+			},
+			{
+				id: 'rec-2',
+				fromHandle: 'zul',
+				toHandle: 'nadia',
+				body: 'Masuk!',
+				createdAt: '2026-12-06T10:01:00.000Z',
+			},
+		];
+
+		const first = mergeCloudMessages(initial, records, 'zul');
+		expect(first.changed).toBe(true);
+		expect(first.newIncoming).toHaveLength(1);
+		expect(first.newIncoming[0]?.id).toBe('rec-1');
+		expect(first.conversations[0]).toMatchObject({
+			id: 'cloud:nadia',
+			name: 'nadia@ilmi.os',
+			read: false,
+		});
+		expect(first.conversations[0]?.messages.map(m => ({ id: m.id, fromMe: m.fromMe }))).toEqual([
+			{ id: 'cloud:rec-1', fromMe: false },
+			{ id: 'cloud:rec-2', fromMe: true },
+		]);
+
+		// Re-merging identical records is a strict no-op.
+		const second = mergeCloudMessages(first.conversations, records, 'zul');
+		expect(second.changed).toBe(false);
+		expect(second.newIncoming).toHaveLength(0);
+		expect(second.conversations).toBe(first.conversations);
 	});
 });

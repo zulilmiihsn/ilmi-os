@@ -1,0 +1,613 @@
+-- ============================================================================
+-- iLmi OS Cloud Relay Schema (@ilmi.os Messages + Mail)
+-- Paste into Supabase SQL Editor and run once.
+-- Security design:
+--   * Device secrets are stored hashed (SHA-256) in a private table with NO
+--     public SELECT policy.
+--   * All handle claims, message sends, mail sends, and inbox reads go through
+--     SECURITY DEFINER RPCs that verify the caller's handle + token hash.
+--   * Strict regex, length caps, and per-minute database rate limits prevent
+--     spoofing, XSS payloads, and spam flooding.
+-- ============================================================================
+
+create extension if not exists pgcrypto;
+
+-- 1. Public handle directory (safe fields only — zero secrets)
+create table if not exists public.ilmi_profiles (
+  handle text primary key
+    check (handle ~ '^[a-z0-9][a-z0-9._-]{1,23}$'),
+  display_name text not null
+    check (char_length(display_name) between 1 and 40),
+  last_seen_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+-- 2. Private handle ownership hashes (NO public select/insert/update policies)
+create table if not exists public.ilmi_profile_secrets (
+  handle text primary key references public.ilmi_profiles(handle) on delete cascade,
+  owner_token_hash text not null
+    check (owner_token_hash ~ '^[0-9a-f]{64}$')
+);
+
+-- 3. Live Messages table
+create table if not exists public.ilmi_messages (
+  id uuid primary key default gen_random_uuid(),
+  from_handle text not null references public.ilmi_profiles(handle) on delete cascade,
+  to_handle text not null
+    check (to_handle ~ '^[a-z0-9][a-z0-9._-]{1,23}$'),
+  body text not null
+    check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_ilmi_messages_to_created
+  on public.ilmi_messages (to_handle, created_at desc);
+create index if not exists idx_ilmi_messages_from_created
+  on public.ilmi_messages (from_handle, created_at desc);
+
+-- 4. Live Mail table
+create table if not exists public.ilmi_mails (
+  id uuid primary key default gen_random_uuid(),
+  from_handle text not null references public.ilmi_profiles(handle) on delete cascade,
+  from_name text not null
+    check (char_length(from_name) between 1 and 40),
+  to_handle text not null
+    check (to_handle ~ '^[a-z0-9][a-z0-9._-]{1,23}$'),
+  subject text not null
+    check (char_length(subject) between 1 and 140),
+  body text not null
+    check (char_length(body) between 1 and 8000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_ilmi_mails_to_created
+  on public.ilmi_mails (to_handle, created_at desc);
+create index if not exists idx_ilmi_mails_from_created
+  on public.ilmi_mails (from_handle, created_at desc);
+
+-- 5. Enable Row Level Security everywhere
+alter table public.ilmi_profiles enable row level security;
+alter table public.ilmi_profile_secrets enable row level security;
+alter table public.ilmi_messages enable row level security;
+alter table public.ilmi_mails enable row level security;
+
+-- Public directory read policy (profiles only; secrets/messages/mails remain locked down)
+drop policy if exists "Public can read ilmi profiles" on public.ilmi_profiles;
+create policy "Public can read ilmi profiles"
+  on public.ilmi_profiles for select
+  using (true);
+
+-- 6. RPC: Claim or refresh ownership of a @ilmi.os handle
+create or replace function public.ilmi_claim_handle(
+  p_handle text,
+  p_display_name text,
+  p_token_hash text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_existing_hash text;
+begin
+  if p_handle !~ '^[a-z0-9][a-z0-9._-]{1,23}$' then
+    raise exception 'Invalid handle format';
+  end if;
+  if p_token_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid token hash';
+  end if;
+
+  select owner_token_hash into v_existing_hash
+  from public.ilmi_profile_secrets
+  where handle = p_handle;
+
+  if v_existing_hash is null then
+    insert into public.ilmi_profiles (handle, display_name, last_seen_at)
+    values (p_handle, left(trim(p_display_name), 40), now());
+
+    insert into public.ilmi_profile_secrets (handle, owner_token_hash)
+    values (p_handle, p_token_hash);
+    return true;
+  end if;
+
+  if v_existing_hash <> p_token_hash then
+    return false;
+  end if;
+
+  update public.ilmi_profiles
+  set display_name = left(trim(p_display_name), 40),
+      last_seen_at = now()
+  where handle = p_handle;
+
+  return true;
+end;
+$$;
+
+-- 7. RPC: Send a verified @ilmi.os message (rate-limited: max 25 / 60s)
+create or replace function public.ilmi_send_message(
+  p_from_handle text,
+  p_token_hash text,
+  p_to_handle text,
+  p_body text
+)
+returns public.ilmi_messages
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_recent_count integer;
+  v_row public.ilmi_messages;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_from_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized sender handle';
+  end if;
+
+  select count(*) into v_recent_count
+  from public.ilmi_messages
+  where from_handle = p_from_handle
+    and created_at > now() - interval '60 seconds';
+
+  if v_recent_count >= 25 then
+    raise exception 'Rate limit exceeded';
+  end if;
+
+  insert into public.ilmi_messages (from_handle, to_handle, body)
+  values (p_from_handle, p_to_handle, left(trim(p_body), 2000))
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+-- 8. RPC: Fetch verified inbox + sent messages for the authenticated handle
+create or replace function public.ilmi_fetch_messages(
+  p_handle text,
+  p_token_hash text,
+  p_since timestamptz default null
+)
+returns setof public.ilmi_messages
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  return query
+  select * from public.ilmi_messages
+  where (to_handle = p_handle or from_handle = p_handle)
+    and (p_since is null or created_at > p_since)
+  order by created_at asc
+  limit 200;
+end;
+$$;
+
+-- 9. RPC: Send a verified @ilmi.os mail (rate-limited: max 12 / 60s)
+create or replace function public.ilmi_send_mail(
+  p_from_handle text,
+  p_from_name text,
+  p_token_hash text,
+  p_to_handle text,
+  p_subject text,
+  p_body text
+)
+returns public.ilmi_mails
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_recent_count integer;
+  v_row public.ilmi_mails;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_from_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized sender handle';
+  end if;
+
+  select count(*) into v_recent_count
+  from public.ilmi_mails
+  where from_handle = p_from_handle
+    and created_at > now() - interval '60 seconds';
+
+  if v_recent_count >= 12 then
+    raise exception 'Rate limit exceeded';
+  end if;
+
+  insert into public.ilmi_mails (from_handle, from_name, to_handle, subject, body)
+  values (
+    p_from_handle,
+    left(trim(p_from_name), 40),
+    p_to_handle,
+    left(trim(p_subject), 140),
+    left(trim(p_body), 8000)
+  )
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+-- 10. RPC: Fetch verified inbox mails for the authenticated handle
+create or replace function public.ilmi_fetch_mails(
+  p_handle text,
+  p_token_hash text,
+  p_since timestamptz default null
+)
+returns setof public.ilmi_mails
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  return query
+  select * from public.ilmi_mails
+  where to_handle = p_handle
+    and (p_since is null or created_at > p_since)
+  order by created_at desc
+  limit 100;
+end;
+$$;
+
+grant execute on function public.ilmi_claim_handle(text, text, text) to anon, authenticated;
+grant execute on function public.ilmi_send_message(text, text, text, text) to anon, authenticated;
+grant execute on function public.ilmi_fetch_messages(text, text, timestamptz) to anon, authenticated;
+grant execute on function public.ilmi_send_mail(text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.ilmi_fetch_mails(text, text, timestamptz) to anon, authenticated;
+
+-- 11. Public Lounge chat table (global room for all iLmi OS visitors)
+create table if not exists public.ilmi_lounge_messages (
+  id uuid primary key default gen_random_uuid(),
+  from_handle text not null references public.ilmi_profiles(handle) on delete cascade,
+  from_name text not null
+    check (char_length(from_name) between 1 and 40),
+  body text not null
+    check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_ilmi_lounge_created
+  on public.ilmi_lounge_messages (created_at desc);
+
+alter table public.ilmi_lounge_messages enable row level security;
+
+drop policy if exists "Public can read ilmi lounge" on public.ilmi_lounge_messages;
+create policy "Public can read ilmi lounge"
+  on public.ilmi_lounge_messages for select
+  using (true);
+
+create or replace function public.ilmi_send_lounge_message(
+  p_from_handle text,
+  p_from_name text,
+  p_token_hash text,
+  p_body text
+)
+returns public.ilmi_lounge_messages
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_recent_count integer;
+  v_row public.ilmi_lounge_messages;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_from_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized sender handle';
+  end if;
+
+  select count(*) into v_recent_count
+  from public.ilmi_lounge_messages
+  where from_handle = p_from_handle
+    and created_at > now() - interval '60 seconds';
+
+  if v_recent_count >= 20 then
+    raise exception 'Rate limit exceeded';
+  end if;
+
+  update public.ilmi_profiles
+  set last_seen_at = now()
+  where handle = p_from_handle;
+
+  insert into public.ilmi_lounge_messages (from_handle, from_name, body)
+  values (
+    p_from_handle,
+    left(trim(p_from_name), 40),
+    left(trim(p_body), 2000)
+  )
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+-- 12. Tapback reactions table (1 reaction per user per message, toggleable)
+create table if not exists public.ilmi_reactions (
+  message_id text not null
+    check (char_length(message_id) between 3 and 64),
+  from_handle text not null references public.ilmi_profiles(handle) on delete cascade,
+  reaction text not null
+    check (reaction in ('heart', 'thumbs_up', 'thumbs_down', 'haha', 'exclaim', 'question')),
+  created_at timestamptz not null default now(),
+  primary key (message_id, from_handle)
+);
+
+create index if not exists idx_ilmi_reactions_msg
+  on public.ilmi_reactions (message_id);
+
+alter table public.ilmi_reactions enable row level security;
+
+drop policy if exists "Public can read ilmi reactions" on public.ilmi_reactions;
+create policy "Public can read ilmi reactions"
+  on public.ilmi_reactions for select
+  using (true);
+
+create or replace function public.ilmi_toggle_reaction(
+  p_from_handle text,
+  p_token_hash text,
+  p_message_id text,
+  p_reaction text
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_existing text;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_from_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized sender handle';
+  end if;
+
+  if p_reaction not in ('heart', 'thumbs_up', 'thumbs_down', 'haha', 'exclaim', 'question') then
+    raise exception 'Invalid reaction';
+  end if;
+
+  select reaction into v_existing
+  from public.ilmi_reactions
+  where message_id = p_message_id and from_handle = p_from_handle;
+
+  if v_existing = p_reaction then
+    delete from public.ilmi_reactions
+    where message_id = p_message_id and from_handle = p_from_handle;
+    return 'removed';
+  elsif v_existing is not null then
+    update public.ilmi_reactions
+    set reaction = p_reaction, created_at = now()
+    where message_id = p_message_id and from_handle = p_from_handle;
+    return 'updated';
+  else
+    insert into public.ilmi_reactions (message_id, from_handle, reaction)
+    values (p_message_id, p_from_handle, p_reaction);
+    return 'added';
+  end if;
+end;
+$$;
+
+grant execute on function public.ilmi_send_lounge_message(text, text, text, text) to anon, authenticated;
+grant execute on function public.ilmi_toggle_reaction(text, text, text, text) to anon, authenticated;
+
+-- 13. Collaborative Shared Notes table (live multi-user notes & public guestbook)
+create table if not exists public.ilmi_shared_notes (
+  id text primary key
+    check (id ~ '^[a-z0-9][a-z0-9_-]{1,47}$'),
+  title text not null default ''
+    check (char_length(title) <= 120),
+  content text not null default ''
+    check (char_length(content) <= 20000),
+  owner_handle text not null,
+  updated_by_handle text not null,
+  updated_by_name text not null
+    check (char_length(updated_by_name) between 1 and 40),
+  is_pinned boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_ilmi_shared_notes_updated
+  on public.ilmi_shared_notes (is_pinned desc, updated_at desc);
+
+alter table public.ilmi_shared_notes enable row level security;
+
+drop policy if exists "Public can read ilmi shared notes" on public.ilmi_shared_notes;
+create policy "Public can read ilmi shared notes"
+  on public.ilmi_shared_notes for select
+  using (true);
+
+insert into public.ilmi_shared_notes (
+  id, title, content, owner_handle, updated_by_handle, updated_by_name, is_pinned
+)
+values (
+  'guestbook',
+  'Visitor Guestbook',
+  E'# Welcome to iLmi OS\n\nLeave a note, say hello, or drop your @ilmi.os handle below so other visitors can message or email you!\n\n- [x] Explore macOS & iOS Liquid Glass\n- [ ] Say hi in iLmi Lounge\n- [ ] Sign this guestbook with your name\n',
+  'ilmi',
+  'ilmi',
+  'iLmi OS',
+  true
+)
+on conflict (id) do nothing;
+
+create or replace function public.ilmi_create_shared_note(
+  p_handle text,
+  p_name text,
+  p_token_hash text,
+  p_title text,
+  p_content text
+)
+returns public.ilmi_shared_notes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_recent_count integer;
+  v_id text;
+  v_row public.ilmi_shared_notes;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  select count(*) into v_recent_count
+  from public.ilmi_shared_notes
+  where owner_handle = p_handle
+    and created_at > now() - interval '60 seconds';
+
+  if v_recent_count >= 10 then
+    raise exception 'Rate limit exceeded';
+  end if;
+
+  v_id := 'note-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 16);
+
+  insert into public.ilmi_shared_notes (
+    id, title, content, owner_handle, updated_by_handle, updated_by_name, is_pinned
+  )
+  values (
+    v_id,
+    left(trim(coalesce(p_title, '')), 120),
+    left(coalesce(p_content, ''), 20000),
+    p_handle,
+    p_handle,
+    left(coalesce(nullif(trim(p_name), ''), p_handle), 40),
+    false
+  )
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+create or replace function public.ilmi_update_shared_note(
+  p_id text,
+  p_handle text,
+  p_name text,
+  p_token_hash text,
+  p_title text,
+  p_content text
+)
+returns public.ilmi_shared_notes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_row public.ilmi_shared_notes;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  update public.ilmi_shared_notes
+  set title = left(trim(coalesce(p_title, '')), 120),
+      content = left(coalesce(p_content, ''), 20000),
+      updated_by_handle = p_handle,
+      updated_by_name = left(coalesce(nullif(trim(p_name), ''), p_handle), 40),
+      updated_at = now()
+  where id = p_id
+  returning * into v_row;
+
+  if v_row.id is null then
+    raise exception 'Shared note not found';
+  end if;
+
+  return v_row;
+end;
+$$;
+
+create or replace function public.ilmi_delete_shared_note(
+  p_id text,
+  p_handle text,
+  p_token_hash text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_deleted integer;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  delete from public.ilmi_shared_notes
+  where id = p_id
+    and owner_handle = p_handle
+    and is_pinned = false;
+
+  get diagnostics v_deleted = row_count;
+  return v_deleted > 0;
+end;
+$$;
+
+grant execute on function public.ilmi_create_shared_note(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.ilmi_update_shared_note(text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.ilmi_delete_shared_note(text, text, text) to anon, authenticated;
+
+-- Reload PostgREST schema cache so newly created tables & RPCs are immediately callable
+notify pgrst, 'reload schema';

@@ -1,0 +1,634 @@
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import {
+	ClientRateLimiter,
+	getCloudConfig,
+	isTapbackKind,
+	sanitizeMailBody,
+	sanitizeMailSubject,
+	sanitizeMessageBody,
+	sanitizeSharedNoteContent,
+	sanitizeSharedNoteTitle,
+	type CloudDirectoryProfile,
+	type CloudIdentity,
+	type CloudMailRecord,
+	type CloudMessageRecord,
+	type LoungeMessageRecord,
+	type MessageReaction,
+	type OnlinePeer,
+	type SharedNoteRecord,
+	type TapbackKind,
+} from './protocol';
+
+let clientPromise: Promise<SupabaseClient | null> | null = null;
+const messageRateLimiter = new ClientRateLimiter(20, 60_000);
+const loungeRateLimiter = new ClientRateLimiter(18, 60_000);
+const mailRateLimiter = new ClientRateLimiter(10, 60_000);
+const reactionRateLimiter = new ClientRateLimiter(30, 60_000);
+const sharedNoteCreateRateLimiter = new ClientRateLimiter(10, 60_000);
+const sharedNoteUpdateRateLimiter = new ClientRateLimiter(40, 60_000);
+
+async function getSupabaseClient(): Promise<SupabaseClient | null> {
+	const config = getCloudConfig();
+	if (!config) return null;
+	if (!clientPromise) {
+		clientPromise = import('@supabase/supabase-js')
+			.then(({ createClient }) =>
+				createClient(config.url, config.anonKey, {
+					auth: { persistSession: false, autoRefreshToken: false },
+					realtime: { params: { eventsPerSecond: 5 } },
+				})
+			)
+			.catch(() => {
+				clientPromise = null;
+				return null;
+			});
+	}
+	return clientPromise;
+}
+
+function mapMessageRow(row: Record<string, unknown>): CloudMessageRecord | null {
+	if (
+		typeof row.id !== 'string' ||
+		typeof row.from_handle !== 'string' ||
+		typeof row.to_handle !== 'string' ||
+		typeof row.body !== 'string' ||
+		typeof row.created_at !== 'string'
+	) {
+		return null;
+	}
+	return {
+		id: row.id,
+		fromHandle: row.from_handle,
+		toHandle: row.to_handle,
+		body: row.body,
+		createdAt: row.created_at,
+	};
+}
+
+function mapMailRow(row: Record<string, unknown>): CloudMailRecord | null {
+	if (
+		typeof row.id !== 'string' ||
+		typeof row.from_handle !== 'string' ||
+		typeof row.from_name !== 'string' ||
+		typeof row.to_handle !== 'string' ||
+		typeof row.subject !== 'string' ||
+		typeof row.body !== 'string' ||
+		typeof row.created_at !== 'string'
+	) {
+		return null;
+	}
+	return {
+		id: row.id,
+		fromHandle: row.from_handle,
+		fromName: row.from_name,
+		toHandle: row.to_handle,
+		subject: row.subject,
+		body: row.body,
+		createdAt: row.created_at,
+	};
+}
+
+export async function claimCloudHandle(
+	identity: CloudIdentity,
+	displayName: string
+): Promise<{ ok: boolean; taken?: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const { data, error } = await client.rpc('ilmi_claim_handle', {
+		p_handle: identity.handle,
+		p_display_name: displayName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+	});
+	if (error) {
+		return { ok: false, error: error.message };
+	}
+	if (data !== true) {
+		return { ok: false, taken: true, error: `@${identity.handle} is already claimed by another user.` };
+	}
+	return { ok: true };
+}
+
+export async function fetchCloudMessages(
+	identity: CloudIdentity,
+	since?: string
+): Promise<CloudMessageRecord[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client.rpc('ilmi_fetch_messages', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_since: since ?? null,
+	});
+	if (error || !Array.isArray(data)) return [];
+	return data
+		.map(item =>
+			item && typeof item === 'object' ? mapMessageRow(item as Record<string, unknown>) : null
+		)
+		.filter((item): item is CloudMessageRecord => item !== null);
+}
+
+export async function fetchCloudMails(
+	identity: CloudIdentity,
+	since?: string
+): Promise<CloudMailRecord[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client.rpc('ilmi_fetch_mails', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_since: since ?? null,
+	});
+	if (error || !Array.isArray(data)) return [];
+	return data
+		.map(item =>
+			item && typeof item === 'object' ? mapMailRow(item as Record<string, unknown>) : null
+		)
+		.filter((item): item is CloudMailRecord => item !== null);
+}
+
+async function pingRecipientInbox(
+	client: SupabaseClient,
+	toHandle: string,
+	event: 'new_message' | 'new_mail' | 'dm_typing' | 'reaction_ping',
+	payload: Record<string, unknown> = { ts: Date.now() }
+): Promise<void> {
+	const channel = client.channel(`ilmi:inbox:${toHandle}`);
+	try {
+		await new Promise<void>(resolve => {
+			const timeout = setTimeout(resolve, 1500);
+			channel.subscribe(status => {
+				if (status === 'SUBSCRIBED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+					clearTimeout(timeout);
+					resolve();
+				}
+			});
+		});
+		await channel.send({
+			type: 'broadcast',
+			event,
+			payload,
+		});
+	} catch {
+		// Best-effort instant wake-up; recipient still receives via periodic/startup sync.
+	} finally {
+		void client.removeChannel(channel);
+	}
+}
+
+export async function sendCloudMessageRpc(
+	identity: CloudIdentity,
+	toHandle: string,
+	rawBody: string
+): Promise<{ ok: boolean; record?: CloudMessageRecord; error?: string }> {
+	const body = sanitizeMessageBody(rawBody);
+	if (!body) return { ok: false, error: 'Message cannot be empty.' };
+	if (!messageRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Sending too fast — wait a few seconds and try again.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_send_message', {
+		p_from_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_to_handle: toHandle,
+		p_body: body,
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not deliver message.' };
+	}
+	const record = mapMessageRow(data as Record<string, unknown>);
+	if (!record) return { ok: false, error: 'Invalid server response.' };
+
+	void pingRecipientInbox(client, toHandle, 'new_message');
+	return { ok: true, record };
+}
+
+export async function sendCloudMailRpc(
+	identity: CloudIdentity,
+	fromName: string,
+	toHandle: string,
+	rawSubject: string,
+	rawBody: string
+): Promise<{ ok: boolean; record?: CloudMailRecord; error?: string }> {
+	const subject = sanitizeMailSubject(rawSubject);
+	const body = sanitizeMailBody(rawBody);
+	if (!body) return { ok: false, error: 'Email body cannot be empty.' };
+	if (!mailRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Sending too fast — wait a few seconds and try again.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_send_mail', {
+		p_from_handle: identity.handle,
+		p_from_name: fromName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_to_handle: toHandle,
+		p_subject: subject,
+		p_body: body,
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not deliver email.' };
+	}
+	const record = mapMailRow(data as Record<string, unknown>);
+	if (!record) return { ok: false, error: 'Invalid server response.' };
+
+	void pingRecipientInbox(client, toHandle, 'new_mail');
+	return { ok: true, record };
+}
+
+export interface CloudSubscriptionHandle {
+	disconnect: () => void;
+	broadcastLobby: (event: string, payload: Record<string, unknown>) => void;
+}
+
+function mapLoungeRow(row: Record<string, unknown>): LoungeMessageRecord | null {
+	if (
+		typeof row.id !== 'string' ||
+		typeof row.from_handle !== 'string' ||
+		typeof row.from_name !== 'string' ||
+		typeof row.body !== 'string' ||
+		typeof row.created_at !== 'string'
+	) {
+		return null;
+	}
+	return {
+		id: row.id,
+		fromHandle: row.from_handle,
+		fromName: row.from_name,
+		body: row.body,
+		createdAt: row.created_at,
+	};
+}
+
+export async function fetchCloudDirectory(): Promise<CloudDirectoryProfile[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client
+		.from('ilmi_profiles')
+		.select('handle, display_name, last_seen_at')
+		.order('last_seen_at', { ascending: false })
+		.limit(40);
+	if (error || !Array.isArray(data)) return [];
+	const profiles: CloudDirectoryProfile[] = [];
+	for (const row of data) {
+		if (!row || typeof row !== 'object') continue;
+		const r = row as Record<string, unknown>;
+		if (
+			typeof r.handle === 'string' &&
+			typeof r.display_name === 'string' &&
+			typeof r.last_seen_at === 'string'
+		) {
+			profiles.push({
+				handle: r.handle,
+				displayName: r.display_name,
+				lastSeenAt: r.last_seen_at,
+			});
+		}
+	}
+	return profiles;
+}
+
+export async function fetchCloudLoungeMessages(limit = 80): Promise<LoungeMessageRecord[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client
+		.from('ilmi_lounge_messages')
+		.select('id, from_handle, from_name, body, created_at')
+		.order('created_at', { ascending: false })
+		.limit(limit);
+	if (error || !Array.isArray(data)) return [];
+	return data
+		.map(item =>
+			item && typeof item === 'object' ? mapLoungeRow(item as Record<string, unknown>) : null
+		)
+		.filter((item): item is LoungeMessageRecord => item !== null)
+		.reverse();
+}
+
+export async function sendCloudLoungeMessageRpc(
+	identity: CloudIdentity,
+	fromName: string,
+	rawBody: string
+): Promise<{ ok: boolean; record?: LoungeMessageRecord; error?: string }> {
+	const body = sanitizeMessageBody(rawBody);
+	if (!body) return { ok: false, error: 'Message cannot be empty.' };
+	if (!loungeRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Sending too fast — wait a few seconds and try again.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_send_lounge_message', {
+		p_from_handle: identity.handle,
+		p_from_name: fromName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_body: body,
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not post to iLmi Lounge.' };
+	}
+	const record = mapLoungeRow(data as Record<string, unknown>);
+	if (!record) return { ok: false, error: 'Invalid server response.' };
+	return { ok: true, record };
+}
+
+export async function fetchCloudReactions(
+	messageIds: readonly string[]
+): Promise<MessageReaction[]> {
+	if (messageIds.length === 0) return [];
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const uniqueIds = Array.from(new Set(messageIds)).slice(0, 150);
+	const { data, error } = await client
+		.from('ilmi_reactions')
+		.select('message_id, from_handle, reaction')
+		.in('message_id', uniqueIds);
+	if (error || !Array.isArray(data)) return [];
+	const result: MessageReaction[] = [];
+	for (const row of data) {
+		if (!row || typeof row !== 'object') continue;
+		const r = row as Record<string, unknown>;
+		if (
+			typeof r.message_id === 'string' &&
+			typeof r.from_handle === 'string' &&
+			isTapbackKind(r.reaction)
+		) {
+			result.push({
+				messageId: r.message_id,
+				fromHandle: r.from_handle,
+				reaction: r.reaction,
+			});
+		}
+	}
+	return result;
+}
+
+export async function toggleCloudReactionRpc(
+	identity: CloudIdentity,
+	messageId: string,
+	reaction: TapbackKind,
+	targetPeerHandle?: string
+): Promise<{ ok: boolean; error?: string }> {
+	if (!reactionRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Reacting too fast — wait a moment.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { error } = await client.rpc('ilmi_toggle_reaction', {
+		p_from_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_message_id: messageId,
+		p_reaction: reaction,
+	});
+	if (error) {
+		return { ok: false, error: error.message };
+	}
+	if (targetPeerHandle) {
+		void pingRecipientInbox(client, targetPeerHandle, 'reaction_ping', { messageId });
+	}
+	return { ok: true };
+}
+
+function mapSharedNoteRow(row: Record<string, unknown>): SharedNoteRecord | null {
+	if (
+		typeof row.id !== 'string' ||
+		typeof row.title !== 'string' ||
+		typeof row.content !== 'string' ||
+		typeof row.owner_handle !== 'string' ||
+		typeof row.updated_by_handle !== 'string' ||
+		typeof row.updated_by_name !== 'string' ||
+		typeof row.is_pinned !== 'boolean' ||
+		typeof row.created_at !== 'string' ||
+		typeof row.updated_at !== 'string'
+	) {
+		return null;
+	}
+	return {
+		id: row.id,
+		title: row.title,
+		content: row.content,
+		ownerHandle: row.owner_handle,
+		updatedByHandle: row.updated_by_handle,
+		updatedByName: row.updated_by_name,
+		isPinned: row.is_pinned,
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+	};
+}
+
+export async function fetchCloudSharedNotes(limit = 40): Promise<SharedNoteRecord[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client
+		.from('ilmi_shared_notes')
+		.select(
+			'id, title, content, owner_handle, updated_by_handle, updated_by_name, is_pinned, created_at, updated_at'
+		)
+		.order('is_pinned', { ascending: false })
+		.order('updated_at', { ascending: false })
+		.limit(limit);
+	if (error || !Array.isArray(data)) return [];
+	return data
+		.map(item =>
+			item && typeof item === 'object' ? mapSharedNoteRow(item as Record<string, unknown>) : null
+		)
+		.filter((item): item is SharedNoteRecord => item !== null);
+}
+
+export async function createCloudSharedNoteRpc(
+	identity: CloudIdentity,
+	displayName: string,
+	rawTitle: string,
+	rawContent: string
+): Promise<{ ok: boolean; record?: SharedNoteRecord; error?: string }> {
+	if (!sharedNoteCreateRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Creating notes too fast — wait a few seconds.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_create_shared_note', {
+		p_handle: identity.handle,
+		p_name: displayName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_title: sanitizeSharedNoteTitle(rawTitle),
+		p_content: sanitizeSharedNoteContent(rawContent),
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not create shared note.' };
+	}
+	const record = mapSharedNoteRow(data as Record<string, unknown>);
+	if (!record) return { ok: false, error: 'Invalid server response.' };
+	return { ok: true, record };
+}
+
+export async function updateCloudSharedNoteRpc(
+	identity: CloudIdentity,
+	displayName: string,
+	id: string,
+	rawTitle: string,
+	rawContent: string
+): Promise<{ ok: boolean; record?: SharedNoteRecord; error?: string }> {
+	if (!sharedNoteUpdateRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Saving too fast — wait a moment.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_update_shared_note', {
+		p_id: id,
+		p_handle: identity.handle,
+		p_name: displayName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_title: sanitizeSharedNoteTitle(rawTitle),
+		p_content: sanitizeSharedNoteContent(rawContent),
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not save shared note.' };
+	}
+	const record = mapSharedNoteRow(data as Record<string, unknown>);
+	if (!record) return { ok: false, error: 'Invalid server response.' };
+	return { ok: true, record };
+}
+
+export async function deleteCloudSharedNoteRpc(
+	identity: CloudIdentity,
+	id: string
+): Promise<{ ok: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_delete_shared_note', {
+		p_id: id,
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+	});
+	if (error) return { ok: false, error: error.message };
+	if (data !== true) {
+		return { ok: false, error: 'Only the note owner can delete an unpinned shared note.' };
+	}
+	return { ok: true };
+}
+
+export async function sendDmTypingPing(toHandle: string, fromHandle: string): Promise<void> {
+	const client = await getSupabaseClient();
+	if (!client) return;
+	void pingRecipientInbox(client, toHandle, 'dm_typing', { fromHandle });
+}
+
+export async function subscribeCloudRealtime(options: {
+	handle: string;
+	displayName: string;
+	onPeersChanged: (peers: OnlinePeer[]) => void;
+	onMessagePing: () => void;
+	onMailPing: () => void;
+	onLoungePing: () => void;
+	onReactionPing: (messageId?: string) => void;
+	onSharedNotesPing: () => void;
+	onSharedNoteEditing: (noteId: string, fromHandle: string) => void;
+	onTyping: (threadKey: string, fromHandle: string) => void;
+	onStatus: (connected: boolean) => void;
+}): Promise<CloudSubscriptionHandle | null> {
+	const client = await getSupabaseClient();
+	if (!client) return null;
+
+	const channels: RealtimeChannel[] = [];
+
+	const lobby = client.channel('ilmi:lobby', {
+		config: { presence: { key: options.handle } },
+	});
+	lobby.on('presence', { event: 'sync' }, () => {
+		const state = lobby.presenceState<Record<string, unknown>>();
+		const peers: OnlinePeer[] = [];
+		for (const [key, metas] of Object.entries(state)) {
+			if (key === options.handle) continue;
+			const first = Array.isArray(metas) ? metas[0] : undefined;
+			const displayName =
+				first && typeof first.displayName === 'string' && first.displayName.trim().length > 0
+					? first.displayName.trim()
+					: key;
+			const onlineAt =
+				first && typeof first.onlineAt === 'string' ? first.onlineAt : new Date().toISOString();
+			peers.push({ handle: key, displayName, onlineAt });
+		}
+		peers.sort((a, b) => a.handle.localeCompare(b.handle));
+		options.onPeersChanged(peers);
+	});
+	lobby
+		.on('broadcast', { event: 'lounge_ping' }, () => {
+			options.onLoungePing();
+		})
+		.on('broadcast', { event: 'lounge_typing' }, msg => {
+			const payload = msg.payload as Record<string, unknown> | undefined;
+			const from = typeof payload?.fromHandle === 'string' ? payload.fromHandle : '';
+			if (from && from !== options.handle) {
+				options.onTyping('lounge', from);
+			}
+		})
+		.on('broadcast', { event: 'reaction_ping' }, msg => {
+			const payload = msg.payload as Record<string, unknown> | undefined;
+			const messageId = typeof payload?.messageId === 'string' ? payload.messageId : undefined;
+			options.onReactionPing(messageId);
+		})
+		.on('broadcast', { event: 'shared_notes_ping' }, () => {
+			options.onSharedNotesPing();
+		})
+		.on('broadcast', { event: 'shared_note_editing' }, msg => {
+			const payload = msg.payload as Record<string, unknown> | undefined;
+			const noteId = typeof payload?.noteId === 'string' ? payload.noteId : '';
+			const from = typeof payload?.fromHandle === 'string' ? payload.fromHandle : '';
+			if (noteId && from && from !== options.handle) {
+				options.onSharedNoteEditing(noteId, from);
+			}
+		});
+	lobby.subscribe(status => {
+		if (status === 'SUBSCRIBED') {
+			options.onStatus(true);
+			void lobby.track({
+				handle: options.handle,
+				displayName: options.displayName,
+				onlineAt: new Date().toISOString(),
+			});
+		} else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+			options.onStatus(false);
+		}
+	});
+	channels.push(lobby);
+
+	const inbox = client.channel(`ilmi:inbox:${options.handle}`);
+	inbox
+		.on('broadcast', { event: 'new_message' }, () => {
+			options.onMessagePing();
+		})
+		.on('broadcast', { event: 'new_mail' }, () => {
+			options.onMailPing();
+		})
+		.on('broadcast', { event: 'dm_typing' }, msg => {
+			const payload = msg.payload as Record<string, unknown> | undefined;
+			const from = typeof payload?.fromHandle === 'string' ? payload.fromHandle : '';
+			if (from && from !== options.handle) {
+				options.onTyping(from, from);
+			}
+		})
+		.on('broadcast', { event: 'reaction_ping' }, msg => {
+			const payload = msg.payload as Record<string, unknown> | undefined;
+			const messageId = typeof payload?.messageId === 'string' ? payload.messageId : undefined;
+			options.onReactionPing(messageId);
+		})
+		.subscribe();
+	channels.push(inbox);
+
+	return {
+		disconnect: () => {
+			for (const ch of channels) {
+				void client.removeChannel(ch);
+			}
+		},
+		broadcastLobby: (event, payload) => {
+			void lobby.send({ type: 'broadcast', event, payload });
+		},
+	};
+}

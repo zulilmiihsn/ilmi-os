@@ -162,6 +162,21 @@ export function useNotes() {
 		setShowFormatToolbar(false);
 	}, []);
 
+	const importLocalNote = useCallback((title: string, content: string) => {
+		const newNote: Note = {
+			id: generateId('note'),
+			title,
+			content,
+			date: new Date(),
+			folder: 'Notes',
+			selected: false,
+		};
+		setNotes(prev => [newNote, ...prev]);
+		setCurrentNote(newNote);
+		setView('detail');
+		setShowFormatToolbar(false);
+	}, []);
+
 	const updateCurrentNote = useCallback(
 		(updates: Partial<Note>) => {
 			if (!currentNote) return;
@@ -274,6 +289,7 @@ export function useNotes() {
 		handleNoteClick,
 		handleBack,
 		createNewNote,
+		importLocalNote,
 		updateCurrentNote,
 		toggleSelectionMode,
 		requestDeleteSelected,

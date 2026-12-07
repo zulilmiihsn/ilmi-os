@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, ChevronRight, Search, SquarePen, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Globe, Search, SquarePen, Trash2, X } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
+import { QuickHandleBar } from './QuickHandleBar';
 import {
 	avatarGradient,
 	formatMessageTime,
@@ -14,9 +15,13 @@ import {
 interface ConversationListViewProps {
 	visible: Conversation[];
 	selectedId: string | null;
+	isLoungeSelected?: boolean;
+	loungeUnread?: number;
+	onlineCount?: number;
 	query: string;
 	setQuery: (query: string) => void;
 	onOpenConvo: (id: string) => void;
+	onOpenLounge?: () => void;
 	onNewMessage: () => void;
 	onDeleteConversations: (ids: ReadonlySet<string>) => void;
 }
@@ -24,9 +29,13 @@ interface ConversationListViewProps {
 export function ConversationListView({
 	visible,
 	selectedId,
+	isLoungeSelected = false,
+	loungeUnread = 0,
+	onlineCount = 0,
 	query,
 	setQuery,
 	onOpenConvo,
+	onOpenLounge,
 	onNewMessage,
 	onDeleteConversations,
 }: ConversationListViewProps) {
@@ -136,9 +145,54 @@ export function ConversationListView({
 						</button>
 					)}
 				</div>
+				<QuickHandleBar />
 			</div>
 
 			<div className="flex-1 overflow-y-auto pb-8 @xl:px-2 @xl:py-1.5 @xl:pb-3">
+				{!query && !isEditing && onOpenLounge && (
+					<div className="px-4 pt-2 pb-1 @xl:px-0 @xl:pt-0 @xl:pb-1.5">
+						<button
+							type="button"
+							onClick={onOpenLounge}
+							aria-label="iLmi Lounge"
+							className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl @xl:rounded-lg text-left transition-colors active:scale-[0.99] ${
+								isLoungeSelected
+									? 'bg-ios-blue text-white'
+									: 'bg-ios-blue/10 dark:bg-ios-blue/15 hover:bg-ios-blue/15 dark:hover:bg-ios-blue/20 text-black dark:text-white'
+							}`}
+						>
+							<span
+								aria-hidden="true"
+								className={`w-9 h-9 @xl:w-8 @xl:h-8 rounded-full flex items-center justify-center shrink-0 ${
+									isLoungeSelected
+										? 'bg-white/20 text-white'
+										: 'bg-gradient-to-br from-[#5ac8fa] to-[#007aff] text-white'
+								}`}
+							>
+								<Globe size={16} />
+							</span>
+							<div className="min-w-0 flex-1">
+								<div className="flex items-center justify-between gap-2">
+									<span className="text-[14px] @xl:text-[13px] font-semibold truncate">
+										iLmi Lounge
+									</span>
+									{loungeUnread > 0 && !isLoungeSelected && (
+										<span className="px-1.5 py-0.5 rounded-full bg-ios-blue text-white text-[10px] font-bold leading-none shrink-0">
+											{loungeUnread}
+										</span>
+									)}
+								</div>
+								<p
+									className={`text-[12px] @xl:text-[11px] truncate ${
+										isLoungeSelected ? 'text-white/85' : 'text-[#8e8e93]'
+									}`}
+								>
+									Public chat · {onlineCount + 1} online
+								</p>
+							</div>
+						</button>
+					</div>
+				)}
 				{visible.length === 0 ? (
 					<div className="flex flex-col items-center justify-center h-full text-gray-500 dark:text-gray-400 px-8 @xl:px-4 text-center">
 						<p className="text-lg @xl:text-sm font-semibold mb-1">

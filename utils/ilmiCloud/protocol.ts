@@ -1,0 +1,335 @@
+import { hashPasscode } from '../../stores/settings';
+import { appStorage } from '../storage';
+
+export const ILMI_DOMAIN = 'ilmi.os';
+export const CLOUD_IDENTITY_STORAGE_KEY = 'ilmi:cloud:identity:v1';
+
+export const HANDLE_RE = /^[a-z0-9][a-z0-9._-]{1,23}$/;
+export const MAX_MESSAGE_BODY = 2000;
+export const MAX_MAIL_SUBJECT = 140;
+export const MAX_MAIL_BODY = 8000;
+export const MAX_SHARED_NOTE_TITLE = 120;
+export const MAX_SHARED_NOTE_CONTENT = 20000;
+
+export interface CloudIdentity {
+	handle: string;
+	tokenHash: string;
+}
+
+export interface CloudConfig {
+	url: string;
+	anonKey: string;
+}
+
+export interface OnlinePeer {
+	handle: string;
+	displayName: string;
+	onlineAt: string;
+}
+
+export interface CloudDirectoryProfile {
+	handle: string;
+	displayName: string;
+	lastSeenAt: string;
+}
+
+export interface DirectoryUser {
+	handle: string;
+	displayName: string;
+	online: boolean;
+	lastSeenAt: string;
+}
+
+export interface LoungeMessageRecord {
+	id: string;
+	fromHandle: string;
+	fromName: string;
+	body: string;
+	createdAt: string;
+}
+
+export interface SharedNoteRecord {
+	id: string;
+	title: string;
+	content: string;
+	ownerHandle: string;
+	updatedByHandle: string;
+	updatedByName: string;
+	isPinned: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export const TAPBACK_KINDS = [
+	'heart',
+	'thumbs_up',
+	'thumbs_down',
+	'haha',
+	'exclaim',
+	'question',
+] as const;
+
+export type TapbackKind = (typeof TAPBACK_KINDS)[number];
+
+export interface MessageReaction {
+	messageId: string;
+	fromHandle: string;
+	reaction: TapbackKind;
+}
+
+export function isTapbackKind(value: unknown): value is TapbackKind {
+	return typeof value === 'string' && (TAPBACK_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * Merge live Presence online peers with recently active DB profiles into a single
+ * deduplicated directory (excluding the current user): online peers first, then recent.
+ */
+export function buildDirectoryUsers(
+	onlinePeers: readonly OnlinePeer[],
+	profiles: readonly CloudDirectoryProfile[],
+	myHandle: string
+): DirectoryUser[] {
+	const me = myHandle.trim().toLowerCase();
+	const onlineMap = new Map<string, OnlinePeer>();
+	for (const p of onlinePeers) {
+		const h = p.handle.trim().toLowerCase();
+		if (h && h !== me) onlineMap.set(h, p);
+	}
+
+	const merged = new Map<string, DirectoryUser>();
+	for (const [h, peer] of onlineMap.entries()) {
+		merged.set(h, {
+			handle: h,
+			displayName: peer.displayName.trim() || h,
+			online: true,
+			lastSeenAt: peer.onlineAt,
+		});
+	}
+
+	for (const prof of profiles) {
+		const h = prof.handle.trim().toLowerCase();
+		if (!h || h === me) continue;
+		const existing = merged.get(h);
+		if (existing) {
+			if (existing.displayName === h && prof.displayName.trim()) {
+				existing.displayName = prof.displayName.trim();
+			}
+			continue;
+		}
+		merged.set(h, {
+			handle: h,
+			displayName: prof.displayName.trim() || h,
+			online: false,
+			lastSeenAt: prof.lastSeenAt,
+		});
+	}
+
+	return Array.from(merged.values()).sort((a, b) => {
+		if (a.online !== b.online) return a.online ? -1 : 1;
+		if (a.online) return a.handle.localeCompare(b.handle);
+		return b.lastSeenAt.localeCompare(a.lastSeenAt);
+	});
+}
+
+/** Apply an optimistic tapback toggle to a message's reaction list. */
+export function applyOptimisticReaction(
+	current: readonly MessageReaction[],
+	messageId: string,
+	fromHandle: string,
+	reaction: TapbackKind
+): MessageReaction[] {
+	const me = fromHandle.trim().toLowerCase();
+	const existing = current.find(r => r.fromHandle.toLowerCase() === me);
+	if (existing && existing.reaction === reaction) {
+		return current.filter(r => r.fromHandle.toLowerCase() !== me);
+	}
+	if (existing) {
+		return current.map(r => (r.fromHandle.toLowerCase() === me ? { ...r, reaction } : r));
+	}
+	return [...current, { messageId, fromHandle: me, reaction }];
+}
+
+export interface CloudMessageRecord {
+	id: string;
+	fromHandle: string;
+	toHandle: string;
+	body: string;
+	createdAt: string;
+}
+
+export interface CloudMailRecord {
+	id: string;
+	fromHandle: string;
+	fromName: string;
+	toHandle: string;
+	subject: string;
+	body: string;
+	createdAt: string;
+}
+
+const CONTROL_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+
+/** Normalize user input into a lowercase @ilmi.os handle candidate (strips domain & leading @). */
+export function normalizeHandle(raw: string): string {
+	const trimmed = raw.trim().toLowerCase().replace(/^@+/, '');
+	const withoutDomain = trimmed.endsWith(`@${ILMI_DOMAIN}`)
+		? trimmed.slice(0, -(ILMI_DOMAIN.length + 1))
+		: trimmed;
+	return withoutDomain.replace(/[^a-z0-9._-]/g, '').slice(0, 24);
+}
+
+export function isValidHandle(handle: string): boolean {
+	return HANDLE_RE.test(handle);
+}
+
+export function formatIlmiAddress(handle: string): string {
+	const normalized = normalizeHandle(handle);
+	return isValidHandle(normalized) ? `${normalized}@${ILMI_DOMAIN}` : '';
+}
+
+/**
+ * Parse a recipient string targeting an @ilmi.os user:
+ * - `alex@ilmi.os`
+ * - `Alex <alex@ilmi.os>`
+ * - `@alex`
+ * Returns the validated handle, or null when the recipient is a plain local contact/number/external email.
+ */
+export function parseIlmiAddress(raw: string): string | null {
+	const trimmed = raw.trim().toLowerCase();
+	if (!trimmed) return null;
+	const angleMatch = /<([^<>]+)>/.exec(trimmed);
+	const candidate = (angleMatch?.[1] ?? trimmed).trim();
+	if (candidate.endsWith(`@${ILMI_DOMAIN}`)) {
+		const local = candidate.slice(0, -(ILMI_DOMAIN.length + 1));
+		return isValidHandle(local) ? local : null;
+	}
+	if (!angleMatch && candidate.startsWith('@')) {
+		const local = candidate.slice(1);
+		return isValidHandle(local) ? local : null;
+	}
+	return null;
+}
+
+export function isIlmiAddress(raw: string): boolean {
+	return parseIlmiAddress(raw) !== null;
+}
+
+/** Derive a friendly default handle from display name + 4-digit random suffix. */
+export function generateDefaultHandle(displayName?: string): string {
+	const base = (displayName ?? 'user')
+		.toLowerCase()
+		.replace(/[^a-z0-9]/g, '')
+		.slice(0, 14);
+	const prefix = base.length >= 2 ? base : 'ilmi';
+	const suffix = String(Math.floor(1000 + Math.random() * 9000));
+	const candidate = `${prefix}-${suffix}`.slice(0, 24);
+	return isValidHandle(candidate) ? candidate : `ilmi-${suffix}`;
+}
+
+export function sanitizeMessageBody(raw: string): string {
+	return raw.replace(CONTROL_CHARS_RE, '').trim().slice(0, MAX_MESSAGE_BODY);
+}
+
+export function sanitizeMailSubject(raw: string): string {
+	const cleaned = raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim();
+	return cleaned.slice(0, MAX_MAIL_SUBJECT) || '(No Subject)';
+}
+
+export function sanitizeMailBody(raw: string): string {
+	return raw.replace(CONTROL_CHARS_RE, '').trim().slice(0, MAX_MAIL_BODY);
+}
+
+export function sanitizeSharedNoteTitle(raw: string): string {
+	return raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim().slice(0, MAX_SHARED_NOTE_TITLE);
+}
+
+export function sanitizeSharedNoteContent(raw: string): string {
+	return raw.replace(CONTROL_CHARS_RE, '').slice(0, MAX_SHARED_NOTE_CONTENT);
+}
+
+/** Sort shared notes with pinned first, then most recently updated. */
+export function sortSharedNotes(notes: readonly SharedNoteRecord[]): SharedNoteRecord[] {
+	return [...notes].sort((a, b) => {
+		if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+		return b.updatedAt.localeCompare(a.updatedAt);
+	});
+}
+
+/** Validate public Supabase config from environment variables. */
+export function getCloudConfig(
+	url: string | undefined = process.env.NEXT_PUBLIC_SUPABASE_URL,
+	anonKey: string | undefined = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+): CloudConfig | null {
+	const cleanUrl = (url ?? '').trim().replace(/\/+$/, '');
+	const cleanKey = (anonKey ?? '').trim();
+	if (!cleanUrl || !cleanKey) return null;
+	try {
+		const parsed = new URL(cleanUrl);
+		const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+		if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+			return null;
+		}
+		return { url: cleanUrl, anonKey: cleanKey };
+	} catch {
+		return null;
+	}
+}
+
+/** Generate a 256-bit cryptographically random secret and hash it via SHA-256. */
+export function generateTokenHash(): string {
+	let entropy = '';
+	if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+		const bytes = new Uint8Array(32);
+		crypto.getRandomValues(bytes);
+		entropy = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+	} else {
+		entropy = `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+	}
+	return hashPasscode(`cloud-device:${entropy}`);
+}
+
+const TOKEN_HASH_RE = /^[0-9a-f]{64}$/;
+
+export function isValidCloudIdentity(value: unknown): value is CloudIdentity {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+	const record = value as Record<string, unknown>;
+	return (
+		typeof record.handle === 'string' &&
+		isValidHandle(record.handle) &&
+		typeof record.tokenHash === 'string' &&
+		TOKEN_HASH_RE.test(record.tokenHash)
+	);
+}
+
+export function loadCloudIdentity(): CloudIdentity | null {
+	const stored = appStorage.load<unknown>(CLOUD_IDENTITY_STORAGE_KEY, null);
+	return isValidCloudIdentity(stored) ? stored : null;
+}
+
+export function saveCloudIdentity(identity: CloudIdentity): boolean {
+	if (!isValidCloudIdentity(identity)) return false;
+	return appStorage.save(CLOUD_IDENTITY_STORAGE_KEY, identity);
+}
+
+/** Sliding-window client-side rate limiter to prevent accidental spam bursts. */
+export class ClientRateLimiter {
+	private readonly timestamps: number[] = [];
+
+	constructor(
+		private readonly maxRequests: number,
+		private readonly windowMs: number
+	) {}
+
+	tryConsume(now: number = Date.now()): boolean {
+		const cutoff = now - this.windowMs;
+		while (this.timestamps.length > 0 && (this.timestamps[0] ?? 0) <= cutoff) {
+			this.timestamps.shift();
+		}
+		if (this.timestamps.length >= this.maxRequests) {
+			return false;
+		}
+		this.timestamps.push(now);
+		return true;
+	}
+}

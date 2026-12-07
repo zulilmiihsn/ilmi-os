@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { decodeEmails, loadEmails, loadEmailsResult, saveEmails, SEED_EMAILS } from './utils';
+import {
+	decodeEmails,
+	loadEmails,
+	loadEmailsResult,
+	mergeCloudMails,
+	saveEmails,
+	SEED_EMAILS,
+} from './utils';
 
 function installMemoryStorage() {
 	const storage = new Map<string, string>();
@@ -77,5 +84,51 @@ describe('mail storage (Tahap 2)', () => {
 
 		globalThis.localStorage.setItem('ilmi_mail_data_v1', JSON.stringify([]));
 		expect(loadEmailsResult()).toEqual({ emails: [], status: 'ok' });
+	});
+
+	it('merges incoming cloud mails into inbox idempotently', () => {
+		const records = [
+			{
+				id: 'mail-1',
+				fromHandle: 'nadia',
+				fromName: 'Nadia Putri',
+				toHandle: 'zul',
+				subject: 'Sync test',
+				body: 'Hello across devices',
+				createdAt: '2026-12-06T10:00:00.000Z',
+			},
+			{
+				id: 'mail-2',
+				fromHandle: 'raka',
+				fromName: 'raka',
+				toHandle: 'zul',
+				subject: 'Second mail',
+				body: 'Newest first',
+				createdAt: '2026-12-06T10:05:00.000Z',
+			},
+		];
+
+		const first = mergeCloudMails(SEED_EMAILS, records);
+		expect(first.changed).toBe(true);
+		expect(first.newIncoming).toHaveLength(2);
+		expect(first.emails[0]).toMatchObject({
+			id: 'cloud-mail:mail-2',
+			from: 'raka@ilmi.os',
+			to: 'zul@ilmi.os',
+			subject: 'Second mail',
+			mailbox: 'inbox',
+			read: false,
+		});
+		expect(first.emails[1]).toMatchObject({
+			id: 'cloud-mail:mail-1',
+			from: 'Nadia Putri <nadia@ilmi.os>',
+			to: 'zul@ilmi.os',
+			subject: 'Sync test',
+		});
+
+		const second = mergeCloudMails(first.emails, records);
+		expect(second.changed).toBe(false);
+		expect(second.newIncoming).toHaveLength(0);
+		expect(second.emails).toBe(first.emails);
 	});
 });

@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { MailOpen } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settings';
+import { useCloudStore } from '../../../stores/cloud';
+import { buildDirectoryUsers, formatIlmiAddress } from '../../../utils/ilmiCloud/protocol';
 import { ComposeModal, EmailDetail } from './index';
 import MailboxesPane from './MailboxesPane';
 import EmailListPane from './EmailListPane';
@@ -23,6 +25,14 @@ type DragDivider = 'mailboxes' | 'list';
 
 export default function Mail() {
 	const { darkMode } = useSettingsStore();
+	const cloudHandle = useCloudStore(s => s.handle);
+	const cloudStatus = useCloudStore(s => s.status);
+	const onlinePeers = useCloudStore(s => s.onlinePeers);
+	const directory = useCloudStore(s => s.directory);
+	const directoryUsers = useMemo(
+		() => buildDirectoryUsers(onlinePeers, directory, cloudHandle),
+		[onlinePeers, directory, cloudHandle]
+	);
 	const state = useMailState();
 
 	const splitContainerRef = useRef<HTMLDivElement | null>(null);
@@ -273,6 +283,9 @@ export default function Mail() {
 					initialTo={state.composeDraft?.to}
 					initialSubject={state.composeDraft?.subject}
 					initialBody={state.composeDraft?.body}
+					fromAddress={cloudHandle ? formatIlmiAddress(cloudHandle) : ''}
+					cloudStatus={cloudStatus}
+					directoryUsers={directoryUsers}
 					onClose={state.closeCompose}
 					onSend={state.handleSendEmail}
 				/>

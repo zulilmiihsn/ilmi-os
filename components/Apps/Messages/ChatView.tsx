@@ -1,8 +1,16 @@
 'use client';
 
 import { useState, type RefObject } from 'react';
-import { ArrowUp, ChevronLeft, Mic, Phone, Plus, Video } from 'lucide-react';
+import { ArrowUp, ChevronLeft, Mail, Mic, Phone, Plus, Video } from 'lucide-react';
+import {
+	formatIlmiAddress,
+	isIlmiAddress,
+	type DirectoryUser,
+	type MessageReaction,
+	type TapbackKind,
+} from '../../../utils/ilmiCloud/protocol';
 import { avatarGradient, formatDayLabel, initials, type Conversation } from './conversations';
+import { TapbackBadges, TapbackPicker, TypingBubble } from './TapbackBar';
 
 interface ChatViewProps {
 	scrollRef: RefObject<HTMLDivElement>;
@@ -13,6 +21,13 @@ interface ChatViewProps {
 	draftTo: string;
 	setDraftTo: (to: string) => void;
 	recipientError: string | null;
+	sending?: boolean;
+	directoryUsers?: readonly DirectoryUser[];
+	myHandle?: string;
+	reactionsByMessage?: Record<string, MessageReaction[]>;
+	typingHandles?: readonly string[];
+	onToggleReaction?: (messageId: string, kind: TapbackKind) => void;
+	onEmailContact?: (address: string) => void;
 	onBack: () => void;
 	onSend: () => void;
 	onCallContact: () => void;
@@ -27,11 +42,19 @@ export function ChatView({
 	draftTo,
 	setDraftTo,
 	recipientError,
+	sending = false,
+	directoryUsers = [],
+	myHandle = '',
+	reactionsByMessage = {},
+	typingHandles = [],
+	onToggleReaction,
+	onEmailContact,
 	onBack,
 	onSend,
 	onCallContact,
 }: ChatViewProps) {
 	const [inputHint, setInputHint] = useState<string | null>(null);
+	const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(null);
 
 	return (
 		<>
@@ -58,20 +81,38 @@ export function ChatView({
 							<span className="text-[12px] leading-tight @xl:text-[13px] font-medium @xl:font-semibold truncate max-w-[180px] @xl:max-w-none">
 								{active.name}
 							</span>
+							{isIlmiAddress(active.name) && (
+								<span className="hidden @xl:inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-ios-blue/12 text-ios-blue shrink-0">
+									iLmi Cloud
+								</span>
+							)}
 						</span>
 					) : (
 						<span className="text-base @xl:text-[13px] font-semibold">New Message</span>
 					)}
 					{mode === 'chat' && active ? (
-						<button
-							type="button"
-							onClick={onCallContact}
-							aria-label={`Call ${active.name}`}
-							className="relative p-2 text-ios-blue active:opacity-50 transition-all after:absolute after:-inset-2 after:content-[''] @xl:after:hidden @xl:p-1.5 @xl:rounded-md @xl:hover:bg-black/6 dark:@xl:hover:bg-white/10"
-						>
-							<Video aria-hidden="true" className="w-[22px] h-[22px] @xl:hidden" />
-							<Phone aria-hidden="true" className="hidden @xl:block w-4 h-4" />
-						</button>
+						<div className="flex items-center gap-1 shrink-0">
+							{isIlmiAddress(active.name) && onEmailContact && (
+								<button
+									type="button"
+									onClick={() => onEmailContact(active.name)}
+									aria-label={`Email ${active.name}`}
+									title={`Send Mail to ${active.name}`}
+									className="p-2 text-ios-blue active:opacity-50 transition-all @xl:p-1.5 @xl:rounded-md @xl:hover:bg-black/6 dark:@xl:hover:bg-white/10"
+								>
+									<Mail aria-hidden="true" className="w-[18px] h-[18px] @xl:w-4 @xl:h-4" />
+								</button>
+							)}
+							<button
+								type="button"
+								onClick={onCallContact}
+								aria-label={`Call ${active.name}`}
+								className="relative p-2 text-ios-blue active:opacity-50 transition-all after:absolute after:-inset-2 after:content-[''] @xl:after:hidden @xl:p-1.5 @xl:rounded-md @xl:hover:bg-black/6 dark:@xl:hover:bg-white/10"
+							>
+								<Video aria-hidden="true" className="w-[22px] h-[22px] @xl:hidden" />
+								<Phone aria-hidden="true" className="hidden @xl:block w-4 h-4" />
+							</button>
+						</div>
 					) : (
 						<span className="w-10 @xl:hidden" aria-hidden="true" />
 					)}
@@ -84,12 +125,37 @@ export function ChatView({
 								type="text"
 								value={draftTo}
 								onChange={e => setDraftTo(e.target.value)}
-								placeholder="Name or number"
+								placeholder="Name, number, or user@ilmi.os"
 								aria-label="Recipient"
 								autoFocus
 								className="flex-1 bg-transparent border-none outline-none text-base @xl:text-[13px] placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
 							/>
 						</div>
+						{directoryUsers.length > 0 && (
+							<div className="mt-2 flex items-center gap-1.5 flex-wrap">
+								<span className="text-[11px] text-gray-500 dark:text-gray-400">People:</span>
+								{directoryUsers.slice(0, 10).map(peer => {
+									const address = formatIlmiAddress(peer.handle);
+									return (
+										<button
+											key={peer.handle}
+											type="button"
+											onClick={() => setDraftTo(address)}
+											title={peer.online ? `${peer.displayName} (Online)` : `${peer.displayName} (Recent)`}
+											className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-ios-blue/12 text-ios-blue hover:bg-ios-blue/20 active:scale-[0.98] transition-all"
+										>
+											<span
+												aria-hidden="true"
+												className={`w-1.5 h-1.5 rounded-full ${
+													peer.online ? 'bg-ios-green' : 'bg-[#8e8e93]/60'
+												}`}
+											/>
+											<span>@{peer.handle}</span>
+										</button>
+									);
+								})}
+							</div>
+						)}
 						{recipientError && (
 							<p role="alert" className="text-xs text-ios-red mt-1">
 								{recipientError}
@@ -128,6 +194,13 @@ export function ChatView({
 									? 'rounded-[20px] rounded-bl-md @xl:rounded-[16px] @xl:rounded-bl-[5px]'
 									: 'rounded-[20px] @xl:rounded-[16px]';
 
+							const isCloudMsg = m.id.startsWith('cloud:');
+							const reactions = isCloudMsg ? (reactionsByMessage[m.id] ?? []) : [];
+							const myReaction =
+								reactions.find(r => r.fromHandle.toLowerCase() === myHandle.toLowerCase())
+									?.reaction ?? null;
+							const showPicker = isCloudMsg && activeReactionMsgId === m.id && Boolean(onToggleReaction);
+
 							return (
 								<div key={m.id}>
 									{showDay && (
@@ -136,17 +209,54 @@ export function ChatView({
 										</p>
 									)}
 									<div
-										className={`flex ${m.fromMe ? 'justify-end' : 'justify-start'} ${groupBreak ? 'mt-3' : 'mt-1'}`}
+										className={`flex flex-col ${m.fromMe ? 'items-end' : 'items-start'} ${groupBreak ? 'mt-3' : 'mt-1'}`}
 									>
-										<div
-											className={`max-w-[72%] px-3.5 py-2 text-[17px] leading-[22px] @xl:px-3 @xl:py-1.5 @xl:text-[13.5px] @xl:leading-[19px] whitespace-pre-wrap break-words ${bubbleCorners} ${
-												m.fromMe
-													? 'bg-ios-blue text-white'
-													: 'bg-[#e9e9eb] dark:bg-[#2c2c2e] text-black dark:text-white'
-											}`}
-										>
-											{m.text}
-										</div>
+										{showPicker && onToggleReaction && (
+											<div className="mb-1">
+												<TapbackPicker
+													myReaction={myReaction}
+													align={m.fromMe ? 'right' : 'left'}
+													onSelect={kind => {
+														setActiveReactionMsgId(null);
+														onToggleReaction(m.id, kind);
+													}}
+												/>
+											</div>
+										)}
+										{isCloudMsg && onToggleReaction ? (
+											<button
+												type="button"
+												onClick={() =>
+													setActiveReactionMsgId(prev => (prev === m.id ? null : m.id))
+												}
+												title="Click to react"
+												className={`text-left max-w-[72%] px-3.5 py-2 text-[17px] leading-[22px] @xl:px-3 @xl:py-1.5 @xl:text-[13.5px] @xl:leading-[19px] whitespace-pre-wrap break-words ${bubbleCorners} ${
+													m.fromMe
+														? 'bg-ios-blue text-white'
+														: 'bg-[#e9e9eb] dark:bg-[#2c2c2e] text-black dark:text-white'
+												}`}
+											>
+												{m.text}
+											</button>
+										) : (
+											<div
+												className={`max-w-[72%] px-3.5 py-2 text-[17px] leading-[22px] @xl:px-3 @xl:py-1.5 @xl:text-[13.5px] @xl:leading-[19px] whitespace-pre-wrap break-words ${bubbleCorners} ${
+													m.fromMe
+														? 'bg-ios-blue text-white'
+														: 'bg-[#e9e9eb] dark:bg-[#2c2c2e] text-black dark:text-white'
+												}`}
+											>
+												{m.text}
+											</div>
+										)}
+										{isCloudMsg && onToggleReaction && reactions.length > 0 && (
+											<TapbackBadges
+												reactions={reactions}
+												myHandle={myHandle}
+												align={m.fromMe ? 'right' : 'left'}
+												onToggle={kind => onToggleReaction(m.id, kind)}
+											/>
+										)}
 									</div>
 									{isLastMessage && m.fromMe && (
 										<p className="text-right text-[11px] font-medium text-gray-500 dark:text-gray-400 mt-1 pr-1">
@@ -157,12 +267,23 @@ export function ChatView({
 							);
 						});
 					})()}
+				{mode === 'chat' && <TypingBubble handles={typingHandles} />}
 				{mode === 'new' && (
 					<p className="text-center text-[11px] font-medium text-gray-500 dark:text-gray-400 my-3">
 						Type a message below to start the conversation
 					</p>
 				)}
 			</div>
+
+			{/* Cloud delivery error banner in active chat */}
+			{mode === 'chat' && recipientError && (
+				<div
+					role="alert"
+					className="shrink-0 mx-4 mb-1 px-3 py-1.5 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
+				>
+					{recipientError}
+				</div>
+			)}
 
 			{/* Subtle hint for non-sending controls */}
 			{inputHint && (
@@ -211,8 +332,9 @@ export function ChatView({
 							<button
 								type="button"
 								onClick={onSend}
+								disabled={sending}
 								aria-label="Send message"
-								className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform"
+								className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
 							>
 								<ArrowUp aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" strokeWidth={2.5} />
 							</button>
