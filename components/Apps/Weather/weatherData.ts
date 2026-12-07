@@ -9,7 +9,66 @@
  */
 
 export const WEATHER_CITIES_KEY = 'ilmi:weather-cities:v1';
+export const WEATHER_UNIT_KEY = 'ilmi:weather-unit:v1';
 export const MAX_SAVED_CITIES = 12;
+
+export type TempUnit = 'C' | 'F';
+
+export function formatTemp(tempC: number, unit: TempUnit): number {
+	if (unit === 'F') {
+		return Math.round((tempC * 9) / 5 + 32);
+	}
+	return Math.round(tempC);
+}
+
+export function loadTempUnit(): TempUnit {
+	if (typeof window === 'undefined') return 'C';
+	try {
+		return window.localStorage.getItem(WEATHER_UNIT_KEY) === 'F' ? 'F' : 'C';
+	} catch {
+		return 'C';
+	}
+}
+
+export function saveTempUnit(unit: TempUnit): boolean {
+	if (typeof window === 'undefined') return false;
+	try {
+		window.localStorage.setItem(WEATHER_UNIT_KEY, unit);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Reverse-geocode GPS coordinates to a readable city label via keyless BigDataCloud API. */
+export async function resolveLocationName(
+	lat: number,
+	lng: number,
+	signal?: AbortSignal
+): Promise<{ name: string; region: string; country: string }> {
+	const fallback = { name: 'My Location', region: '', country: '' };
+	if (!isValidCoordinates(lat, lng)) return fallback;
+	const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&localityLanguage=en`;
+	try {
+		const res = await fetch(url, { signal });
+		if (!res.ok) return fallback;
+		const data: unknown = await res.json();
+		if (!isPlainObject(data)) return fallback;
+		const city = typeof data.city === 'string' ? data.city.trim() : '';
+		const locality = typeof data.locality === 'string' ? data.locality.trim() : '';
+		const region =
+			typeof data.principalSubdivision === 'string' ? data.principalSubdivision.trim() : '';
+		const country = typeof data.countryName === 'string' ? data.countryName.trim() : '';
+		return {
+			name: city || locality || region || 'My Location',
+			region,
+			country,
+		};
+	} catch (error) {
+		if (isAbortError(error)) throw error;
+		return fallback;
+	}
+}
 
 export interface SavedCity {
 	id: string;

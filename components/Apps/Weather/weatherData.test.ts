@@ -7,13 +7,17 @@ import {
 	decodeSavedCities,
 	decodeSavedCity,
 	fetchCityWeather,
+	formatTemp,
 	generateFallbackWeather,
 	getSkyGradient,
 	loadSavedCitiesResult,
+	loadTempUnit,
 	mapWmoCode,
 	parseGeocodingResponse,
 	parseOpenMeteoForecast,
+	resolveLocationName,
 	saveSavedCities,
+	saveTempUnit,
 	searchOfflineCatalog,
 	type SavedCity,
 } from './weatherData';
@@ -358,5 +362,40 @@ describe('weatherData — deterministic offline fallback & Open-Meteo parsing', 
 		const bar = computeTempBarGeometry(20, 30, 10, 30);
 		expect(bar.leftPercent).toBe(50);
 		expect(bar.widthPercent).toBe(50);
+	});
+
+	it('converts Celsius/Fahrenheit and reverse-geocodes coordinates with graceful fallback', async () => {
+		expect(formatTemp(0, 'C')).toBe(0);
+		expect(formatTemp(0, 'F')).toBe(32);
+		expect(formatTemp(25, 'F')).toBe(77);
+
+		installMemoryStorage();
+		expect(loadTempUnit()).toBe('C');
+		expect(saveTempUnit('F')).toBe(true);
+		expect(loadTempUnit()).toBe('F');
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: true,
+				json: async () => ({
+					city: 'Samarinda',
+					principalSubdivision: 'East Kalimantan',
+					countryName: 'Indonesia',
+				}),
+			})
+		);
+		await expect(resolveLocationName(-0.5022, 117.1536)).resolves.toEqual({
+			name: 'Samarinda',
+			region: 'East Kalimantan',
+			country: 'Indonesia',
+		});
+
+		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+		await expect(resolveLocationName(-0.5022, 117.1536)).resolves.toEqual({
+			name: 'My Location',
+			region: '',
+			country: '',
+		});
 	});
 });

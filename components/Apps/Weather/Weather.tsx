@@ -24,6 +24,7 @@ import {
 	cloneDefaultCities,
 	computeTempBarGeometry,
 	fetchCityWeather,
+	formatTemp,
 	generateFallbackWeather,
 	getFeelsLikeNote,
 	getHumidityNote,
@@ -31,12 +32,16 @@ import {
 	getUvLevel,
 	getWindLabel,
 	loadSavedCitiesResult,
+	loadTempUnit,
 	mapWmoCode,
+	resolveLocationName,
 	saveSavedCities,
+	saveTempUnit,
 	searchCities,
 	type CityWeather,
 	type GeocodingResult,
 	type SavedCity,
+	type TempUnit,
 	type WeatherIconKind,
 } from './weatherData';
 
@@ -77,6 +82,9 @@ export default function Weather() {
 	const [weatherMap, setWeatherMap] = useState<Record<string, CityWeather>>({});
 	const [loadingCityId, setLoadingCityId] = useState<string | null>(null);
 	const [refreshTick, setRefreshTick] = useState(0);
+	const [unit, setUnit] = useState<TempUnit>('C');
+	const [locatingGps, setLocatingGps] = useState(false);
+	const [gpsError, setGpsError] = useState<string | null>(null);
 
 	const [searchQuery, setSearchQuery] = useState('');
 	const [searchResults, setSearchResults] = useState<GeocodingResult[]>([]);
@@ -100,9 +108,10 @@ export default function Weather() {
 		});
 	}, []);
 
-	// Initial load + cross-tab storage synchronization
+	// Initial load + cross-tab storage synchronization + 10m live auto-refresh
 	useEffect(() => {
 		hydrateCities();
+		setUnit(loadTempUnit());
 
 		const onStorage = (event: StorageEvent) => {
 			if (event.key === null || event.key === WEATHER_CITIES_KEY) {
@@ -110,8 +119,12 @@ export default function Weather() {
 			}
 		};
 		window.addEventListener('storage', onStorage);
+		const autoRefresh = window.setInterval(() => {
+			setRefreshTick(prev => prev + 1);
+		}, 10 * 60_000);
 		return () => {
 			window.removeEventListener('storage', onStorage);
+			window.clearInterval(autoRefresh);
 		};
 	}, [hydrateCities]);
 
@@ -275,6 +288,59 @@ export default function Weather() {
 		setRefreshTick(prev => prev + 1);
 	}, []);
 
+	const handleToggleUnit = useCallback(() => {
+		setUnit(prev => {
+			const next: TempUnit = prev === 'C' ? 'F' : 'C';
+			saveTempUnit(next);
+			return next;
+		});
+	}, []);
+
+	const handleUseMyLocation = useCallback(() => {
+		if (locatingGps) return;
+		if (typeof navigator === 'undefined' || !navigator.geolocation) {
+			setGpsError('Geolocation is not supported in this browser.');
+			return;
+		}
+		setGpsError(null);
+		setLocatingGps(true);
+		navigator.geolocation.getCurrentPosition(
+			pos => {
+				const lat = pos.coords.latitude;
+				const lng = pos.coords.longitude;
+				void resolveLocationName(lat, lng)
+					.then(place => {
+						const myCity: SavedCity = {
+							id: 'my-location',
+							name: place.name,
+							region: place.region || undefined,
+							country: place.country || undefined,
+							lat,
+							lng,
+						};
+						const others = cities.filter(c => c.id !== 'my-location');
+						const nextCities = [myCity, ...others].slice(0, MAX_SAVED_CITIES);
+						persistCities(nextCities);
+						setSelectedCityId('my-location');
+						setRefreshTick(prev => prev + 1);
+						setMobileListOpen(false);
+					})
+					.finally(() => {
+						setLocatingGps(false);
+					});
+			},
+			err => {
+				setLocatingGps(false);
+				setGpsError(
+					err.code === err.PERMISSION_DENIED
+						? 'Location permission denied. Enable location access to use GPS weather.'
+						: 'Could not determine your current location.'
+				);
+			},
+			{ enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 }
+		);
+	}, [cities, locatingGps, persistCities]);
+
 	const activeWeather: CityWeather | null = useMemo(() => {
 		if (!activeCity) return null;
 		return weatherMap[activeCity.id] ?? generateFallbackWeather(activeCity);
@@ -351,6 +417,28 @@ export default function Weather() {
 									className="w-full h-8 pl-8 pr-2.5 rounded-lg bg-white/12 text-[13px] text-white placeholder:text-white/55 border border-white/10 focus:outline-none focus:bg-white/18 focus:border-white/30 transition-colors"
 								/>
 							</div>
+							<button
+								type="button"
+								onClick={handleUseMyLocation}
+								disabled={locatingGps}
+								aria-label="Use current location"
+								title="Use current GPS location"
+								className="w-8 h-8 shrink-0 rounded-lg bg-white/10 hover:bg-white/18 active:scale-[0.96] border border-white/10 flex items-center justify-center transition-all disabled:opacity-50"
+							>
+								<Navigation
+									className={`w-3.5 h-3.5 text-white/85 ${locatingGps ? 'animate-pulse' : ''}`}
+									aria-hidden="true"
+								/>
+							</button>
+							<button
+								type="button"
+								onClick={handleToggleUnit}
+								aria-label="Toggle temperature unit"
+								title={`Switch to °${unit === 'C' ? 'F' : 'C'}`}
+								className="w-8 h-8 shrink-0 rounded-lg bg-white/10 hover:bg-white/18 active:scale-[0.96] border border-white/10 flex items-center justify-center text-[11px] font-semibold text-white/90 transition-all"
+							>
+								°{unit}
+							</button>
 							<button
 								type="button"
 								onClick={handleRefresh}
@@ -444,21 +532,24 @@ export default function Weather() {
 										>
 											<div className="flex items-start justify-between gap-2">
 												<div className="min-w-0">
-													<div className="text-[15px] font-semibold tracking-tight text-white truncate pr-5">
-														{city.name}
+													<div className="text-[15px] font-semibold tracking-tight text-white truncate pr-5 flex items-center gap-1">
+														{city.id === 'my-location' && (
+															<Navigation className="w-3 h-3 fill-white shrink-0" aria-hidden="true" />
+														)}
+														<span className="truncate">{city.name}</span>
 													</div>
 													<div className="text-[11px] text-white/75 tabular-nums mt-0.5">
 														{cityWeather.localTimeLabel}
 													</div>
 												</div>
 												<div className="text-[28px] leading-none font-light tabular-nums tracking-tight text-white shrink-0">
-													{cityWeather.tempC}°
+													{formatTemp(cityWeather.tempC, unit)}°
 												</div>
 											</div>
 											<div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-white/85">
 												<span className="truncate">{cityWmo.label}</span>
 												<span className="shrink-0 tabular-nums text-white/80">
-													H:{cityWeather.highC}° L:{cityWeather.lowC}°
+													H:{formatTemp(cityWeather.highC, unit)}° L:{formatTemp(cityWeather.lowC, unit)}°
 												</span>
 											</div>
 										</button>
@@ -490,19 +581,39 @@ export default function Weather() {
 							style={{ paddingTop: 'max(3rem, calc(env(safe-area-inset-top, 0px) + 48px))' }}
 						>
 							<div className="px-4 pb-3 shrink-0 space-y-3">
-								<div className="flex items-center justify-between">
+								<div className="flex items-center justify-between gap-2">
 									<h1 className="text-[28px] font-bold tracking-tight">Weather</h1>
-									<button
-										type="button"
-										onClick={() => {
-											setMobileListOpen(false);
-											setSearchQuery('');
-											setSearchResults([]);
-										}}
-										className="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-[13px] font-medium text-white transition-all"
-									>
-										Done
-									</button>
+									<div className="flex items-center gap-1.5">
+										<button
+											type="button"
+											onClick={handleUseMyLocation}
+											disabled={locatingGps}
+											aria-label="Use current location"
+											className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-[12px] font-medium text-white inline-flex items-center gap-1 transition-all disabled:opacity-50"
+										>
+											<Navigation className="w-3 h-3" aria-hidden="true" />
+											<span>GPS</span>
+										</button>
+										<button
+											type="button"
+											onClick={handleToggleUnit}
+											aria-label="Toggle temperature unit"
+											className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-[12px] font-semibold text-white transition-all"
+										>
+											°{unit}
+										</button>
+										<button
+											type="button"
+											onClick={() => {
+												setMobileListOpen(false);
+												setSearchQuery('');
+												setSearchResults([]);
+											}}
+											className="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-[13px] font-medium text-white transition-all"
+										>
+											Done
+										</button>
+									</div>
 								</div>
 
 								<div className="relative">
@@ -591,13 +702,13 @@ export default function Weather() {
 															</div>
 														</div>
 														<div className="text-[38px] font-light leading-none tabular-nums shrink-0 pr-9">
-															{cityWeather.tempC}°
+															{formatTemp(cityWeather.tempC, unit)}°
 														</div>
 													</div>
 													<div className="mt-3 flex items-center justify-between gap-2 text-[12px] text-white/85">
 														<span className="truncate font-medium">{cityWmo.label}</span>
 														<span className="shrink-0 tabular-nums font-medium">
-															H:{cityWeather.highC}°&nbsp;&nbsp;L:{cityWeather.lowC}°
+															H:{formatTemp(cityWeather.highC, unit)}°&nbsp;&nbsp;L:{formatTemp(cityWeather.lowC, unit)}°
 														</span>
 													</div>
 												</button>
@@ -622,14 +733,27 @@ export default function Weather() {
 							{/* Scrollable Apple Weather Detail Pane (Full-Bleed Sky on Mobile) */}
 							<main className="flex-1 overflow-y-auto px-4 @xl:px-8 pt-[calc(env(safe-area-inset-top,0px)+52px)] @xl:pt-6 pb-8">
 						<div className="max-w-2xl mx-auto space-y-4">
-							{(storageCorrupted || saveFailed) && (
+							{(storageCorrupted || saveFailed || gpsError) && (
 								<div
 									role="alert"
-									className="px-3.5 py-2.5 rounded-xl bg-black/30 backdrop-blur-md border border-amber-200/35 text-xs text-amber-100"
+									className="px-3.5 py-2.5 rounded-xl bg-black/30 backdrop-blur-md border border-amber-200/35 text-xs text-amber-100 flex items-center justify-between gap-2"
 								>
-									{storageCorrupted
-										? 'Stored Weather cities are corrupted. Running in read-only mode so existing saved data is preserved.'
-										: 'Could not save city changes. Browser storage may be unavailable.'}
+									<span>
+										{gpsError
+											? gpsError
+											: storageCorrupted
+												? 'Stored Weather cities are corrupted. Running in read-only mode so existing saved data is preserved.'
+												: 'Could not save city changes. Browser storage may be unavailable.'}
+									</span>
+									{gpsError && (
+										<button
+											type="button"
+											onClick={() => setGpsError(null)}
+											className="underline font-semibold shrink-0"
+										>
+											Dismiss
+										</button>
+									)}
 								</div>
 							)}
 
@@ -664,25 +788,25 @@ export default function Weather() {
 										)}
 
 										<div className="mt-1 text-[76px] @xl:text-[88px] leading-none font-extralight tracking-tighter tabular-nums drop-shadow-sm">
-											{activeWeather.tempC}°
+											{formatTemp(activeWeather.tempC, unit)}°
 										</div>
 
 										<p className="mt-1.5 text-[17px] font-medium text-white/92">
 											{activeWmo.label}
 										</p>
 										<p className="mt-0.5 text-[15px] font-medium text-white/88 tabular-nums">
-											H:{activeWeather.highC}°&nbsp;&nbsp;L:{activeWeather.lowC}°
+											H:{formatTemp(activeWeather.highC, unit)}°&nbsp;&nbsp;L:{formatTemp(activeWeather.lowC, unit)}°
 										</p>
 
-										{activeWeather.source === 'offline' && (
-											<div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/22 border border-white/15 text-[11px] font-medium text-white/80">
-												<span
-													className="w-1.5 h-1.5 rounded-full bg-amber-300"
-													aria-hidden="true"
-												/>
-												Offline preview
-											</div>
-										)}
+										<div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/22 border border-white/15 text-[11px] font-medium text-white/80">
+											<span
+												className={`w-1.5 h-1.5 rounded-full ${
+													activeWeather.source === 'live' ? 'bg-emerald-400' : 'bg-amber-300'
+												}`}
+												aria-hidden="true"
+											/>
+											{activeWeather.source === 'live' ? 'Live · Open-Meteo' : 'Offline preview'}
+										</div>
 									</section>
 
 									{/* Hourly Forecast Strip (Next 12 Hours) */}
@@ -719,7 +843,7 @@ export default function Weather() {
 															</span>
 														</div>
 														<span className="text-[15px] font-medium text-white tabular-nums">
-															{item.tempC}°
+															{formatTemp(item.tempC, unit)}°
 														</span>
 													</div>
 												);
@@ -786,7 +910,7 @@ export default function Weather() {
 														</div>
 
 														<span className="w-8 shrink-0 text-right text-white/60 font-medium tabular-nums">
-															{day.minTempC}°
+															{formatTemp(day.minTempC, unit)}°
 														</span>
 
 														<div className="relative flex-1 h-1.5 rounded-full bg-black/28 overflow-hidden">
@@ -811,7 +935,7 @@ export default function Weather() {
 														</div>
 
 														<span className="w-8 shrink-0 text-right text-white font-medium tabular-nums">
-															{day.maxTempC}°
+															{formatTemp(day.maxTempC, unit)}°
 														</span>
 													</div>
 												);
@@ -831,7 +955,7 @@ export default function Weather() {
 												<span>Feels Like</span>
 											</div>
 											<div className="text-[30px] font-light tracking-tight tabular-nums leading-tight">
-												{activeWeather.feelsLikeC}°
+												{formatTemp(activeWeather.feelsLikeC, unit)}°
 											</div>
 											<p className="text-[12px] text-white/75 leading-snug">
 												{getFeelsLikeNote(activeWeather.tempC, activeWeather.feelsLikeC)}
