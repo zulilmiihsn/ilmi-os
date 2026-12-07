@@ -6,6 +6,8 @@ import {
 	BatteryCharging,
 	Camera,
 	Check,
+	Copy,
+	KeyRound,
 	Laptop,
 	Lock,
 	ShieldCheck,
@@ -587,9 +589,19 @@ export function AccountPaneView({
 	const cloudConfigured = useCloudStore(s => s.configured);
 	const onlinePeers = useCloudStore(s => s.onlinePeers);
 	const changeHandle = useCloudStore(s => s.changeHandle);
+	const syncProfile = useCloudStore(s => s.syncProfile);
+	const getRecoveryKey = useCloudStore(s => s.getRecoveryKey);
+	const restoreAccount = useCloudStore(s => s.restoreAccount);
 	const [handleDraft, setHandleDraft] = useState(cloudHandle);
 	const [savingHandle, setSavingHandle] = useState(false);
 	const [handleFeedback, setHandleFeedback] = useState<{
+		type: 'success' | 'error';
+		text: string;
+	} | null>(null);
+	const [copiedKey, setCopiedKey] = useState(false);
+	const [restoreKeyDraft, setRestoreKeyDraft] = useState('');
+	const [restoringAccount, setRestoringAccount] = useState(false);
+	const [restoreFeedback, setRestoreFeedback] = useState<{
 		type: 'success' | 'error';
 		text: string;
 	} | null>(null);
@@ -632,6 +644,43 @@ export function AccountPaneView({
 		}
 	};
 
+	const handleCopySyncKey = () => {
+		const key = getRecoveryKey();
+		if (!key) return;
+		triggerHaptic('light');
+		if (typeof navigator !== 'undefined' && navigator.clipboard) {
+			void navigator.clipboard.writeText(key);
+		}
+		setCopiedKey(true);
+		window.setTimeout(() => setCopiedKey(false), 2200);
+	};
+
+	const handleRestoreAccount = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (restoringAccount || !restoreKeyDraft.trim()) return;
+		setRestoreFeedback(null);
+		setRestoringAccount(true);
+		try {
+			const res = await restoreAccount(restoreKeyDraft);
+			if (!res.ok || !res.handle) {
+				setRestoreFeedback({
+					type: 'error',
+					text: res.error ?? 'Could not restore account.',
+				});
+				return;
+			}
+			triggerHaptic('medium');
+			setRestoreKeyDraft('');
+			setHandleDraft(res.handle);
+			setRestoreFeedback({
+				type: 'success',
+				text: `Restored ${formatIlmiAddress(res.handle)} — contacts, messages, and mail synced.`,
+			});
+		} finally {
+			setRestoringAccount(false);
+		}
+	};
+
 	const displayName = userName.trim() || 'User';
 	const initial = displayName.charAt(0).toUpperCase() || 'U';
 
@@ -642,6 +691,7 @@ export function AccountPaneView({
 		onUpdateUserName(cleaned);
 		setNameDraft(cleaned);
 		setNameSaved(true);
+		void syncProfile(cleaned, userAvatar);
 		window.setTimeout(() => setNameSaved(false), 1800);
 	};
 
@@ -649,6 +699,7 @@ export function AccountPaneView({
 		try {
 			const resized = await resizeAvatarToDataUrl(file);
 			onUpdateUserAvatar(resized);
+			void syncProfile(userName, resized);
 			triggerHaptic('light');
 		} catch (error) {
 			const msg = error instanceof Error ? error.message : 'Could not update avatar.';
@@ -739,8 +790,10 @@ export function AccountPaneView({
 						<div className="min-w-0 flex-1 space-y-2">
 							<div>
 								<p className={`text-[15px] font-semibold truncate ${theme.text}`}>{displayName}</p>
-								<p className={`text-[11px] ${theme.textSecondary}`}>
-									Local Apple Account · Stored in this browser
+								<p className={`text-[11px] ${theme.textSecondary} truncate`}>
+									{cloudConfigured && cloudHandle
+										? `${formatIlmiAddress(cloudHandle)} · Synced with iLmi Cloud`
+										: 'Local Apple Account · Stored in this browser'}
 								</p>
 							</div>
 							<div className="flex flex-wrap items-center gap-2">
@@ -761,6 +814,7 @@ export function AccountPaneView({
 										onClick={() => {
 											triggerHaptic('light');
 											onUpdateUserAvatar('');
+											void syncProfile(userName, '');
 										}}
 										className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/10 text-ios-red text-xs font-medium hover:bg-red-500/15 active:scale-[0.98] transition-all"
 									>
@@ -898,6 +952,72 @@ export function AccountPaneView({
 							</p>
 						)}
 					</form>
+
+					<div className="space-y-2.5 pt-2.5 border-t border-black/5 dark:border-white/10">
+						<div className="flex items-center justify-between gap-2">
+							<div className="min-w-0">
+								<p className={`text-xs font-medium inline-flex items-center gap-1.5 ${theme.text}`}>
+									<KeyRound aria-hidden="true" size={12} className="text-[#0a84ff] shrink-0" />
+									<span>Cross-Device Sync Key</span>
+								</p>
+								<p className={`text-[11px] ${theme.textSecondary}`}>
+									Keep private. Paste on another device to restore your handle, contacts, messages, and mail without a password.
+								</p>
+							</div>
+							<button
+								type="button"
+								onClick={handleCopySyncKey}
+								className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium shrink-0 active:scale-[0.98] transition-all ${
+									darkMode
+										? 'bg-white/10 hover:bg-white/15 text-white'
+										: 'bg-black/[0.06] hover:bg-black/10 text-black'
+								}`}
+							>
+								{copiedKey ? (
+									<>
+										<Check aria-hidden="true" size={12} className="text-emerald-500" />
+										<span>Copied</span>
+									</>
+								) : (
+									<>
+										<Copy aria-hidden="true" size={12} />
+										<span>Copy Key</span>
+									</>
+								)}
+							</button>
+						</div>
+
+						<form onSubmit={e => void handleRestoreAccount(e)} className="flex items-center gap-2">
+							<input
+								type="password"
+								value={restoreKeyDraft}
+								onChange={e => setRestoreKeyDraft(e.target.value)}
+								placeholder="Paste ilmi1.handle.key to switch device"
+								aria-label="Account Sync Key"
+								autoComplete="off"
+								className={`${inputClass} font-mono`}
+							/>
+							<button
+								type="submit"
+								disabled={restoringAccount || !restoreKeyDraft.trim()}
+								className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#0a84ff] text-white text-xs font-medium hover:bg-[#0070e0] active:scale-[0.98] transition-all shrink-0 disabled:opacity-45"
+							>
+								<span>{restoringAccount ? 'Restoring…' : 'Restore'}</span>
+							</button>
+						</form>
+						{restoreFeedback && (
+							<p
+								role={restoreFeedback.type === 'error' ? 'alert' : 'status'}
+								className={`text-xs ${
+									restoreFeedback.type === 'error'
+										? 'text-ios-red'
+										: 'text-emerald-600 dark:text-emerald-400'
+								}`}
+							>
+								{restoreFeedback.text}
+							</p>
+						)}
+					</div>
 				</div>
 			</Section>
 

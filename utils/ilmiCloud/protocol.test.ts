@@ -9,17 +9,22 @@ import {
 	MAX_SHARED_NOTE_TITLE,
 	applyOptimisticReaction,
 	buildDirectoryUsers,
+	computeSyncedPosition,
+	decodeRecoveryKey,
+	encodeRecoveryKey,
 	formatIlmiAddress,
 	generateDefaultHandle,
 	generateTokenHash,
 	getCloudConfig,
 	isIlmiAddress,
+	isSafeAvatarDataUrl,
 	isTapbackKind,
 	isValidCloudIdentity,
 	isValidHandle,
 	loadCloudIdentity,
 	normalizeHandle,
 	parseIlmiAddress,
+	parseSharePlaySession,
 	sanitizeMailBody,
 	sanitizeMailSubject,
 	sanitizeMessageBody,
@@ -198,5 +203,54 @@ describe('ilmiCloud protocol', () => {
 			},
 		]);
 		expect(sorted.map(n => n.id)).toEqual(['guestbook', 'note-2', 'note-1']);
+	});
+
+	it('validates SharePlay sessions and rejects unsafe audio URLs', () => {
+		const valid = parseSharePlaySession({
+			hostHandle: 'raka',
+			hostName: 'Raka',
+			isPlaying: true,
+			position: 12,
+			updatedAt: 10_000,
+			track: {
+				id: 'itunes-1',
+				title: 'Midnight',
+				artist: 'Neon',
+				durationSec: 30,
+				seed: 7,
+				hue: ['#fa2d48', '#5e5ce6'],
+				source: 'itunes',
+				audioUrl: 'https://audio.example.com/preview.m4a',
+				artworkUrl: 'https://img.example.com/cover.jpg',
+			},
+		});
+		expect(valid).not.toBeNull();
+		if (!valid) return;
+		expect(computeSyncedPosition(valid, 15_000)).toBe(17);
+		expect(computeSyncedPosition({ ...valid, isPlaying: false }, 25_000)).toBe(12);
+
+		const unsafe = parseSharePlaySession({
+			...valid,
+			track: { ...valid.track, audioUrl: 'javascript:alert(1)' },
+		});
+		expect(unsafe?.track.audioUrl).toBeUndefined();
+		expect(parseSharePlaySession({ hostHandle: '!' })).toBeNull();
+	});
+
+	it('encodes and decodes portable Sync Keys including dotted handles', () => {
+		const identity = { handle: 'zul.ilmi', tokenHash: generateTokenHash() };
+		const key = encodeRecoveryKey(identity);
+		expect(key).toBe(`ilmi1.zul.ilmi.${identity.tokenHash}`);
+		expect(decodeRecoveryKey(`  ${key} \n`)).toEqual(identity);
+		expect(decodeRecoveryKey('ilmi1.x.short')).toBeNull();
+		expect(decodeRecoveryKey('invalid-format')).toBeNull();
+	});
+
+	it('validates safe avatar data URLs and rejects SVG/script payloads', () => {
+		expect(isSafeAvatarDataUrl('')).toBe(true);
+		expect(isSafeAvatarDataUrl('data:image/webp;base64,UklGRh4AAABXRUJQ')).toBe(true);
+		expect(isSafeAvatarDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+		expect(isSafeAvatarDataUrl('javascript:alert(1)')).toBe(false);
+		expect(isSafeAvatarDataUrl('data:image/png;base64,' + 'A'.repeat(50_000))).toBe(false);
 	});
 });

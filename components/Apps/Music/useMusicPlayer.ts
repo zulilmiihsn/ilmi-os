@@ -1,6 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { triggerHaptic } from '../../../utils/haptic';
 import { useNowPlayingStore, type MusicControlAction } from '../../../stores/nowPlaying';
+import { useCloudStore } from '../../../stores/cloud';
+import {
+	computeSyncedPosition,
+	type SharePlaySession,
+	type SharePlayTrack,
+} from '../../../utils/ilmiCloud/protocol';
 import {
 	DEMO_TRACKS,
 	buildQueue,
@@ -41,6 +47,45 @@ export function useMusicPlayer() {
 	const [searchQuery, setSearchQuery] = useState('');
 	const [persistError, setPersistError] = useState(false);
 	const [likedCorrupted, setLikedCorrupted] = useState(false);
+	const [sharePlayNotice, setSharePlayNotice] = useState<string | null>(null);
+
+	const cloudHandle = useCloudStore(s => s.handle);
+	const cloudConfigured = useCloudStore(s => s.configured);
+	const sharePlayJoined = useCloudStore(s => s.sharePlayJoined);
+	const sharePlaySession = useCloudStore(s => s.sharePlaySession);
+	const joinSharePlayStore = useCloudStore(s => s.joinSharePlay);
+	const leaveSharePlayStore = useCloudStore(s => s.leaveSharePlay);
+	const publishSharePlay = useCloudStore(s => s.publishSharePlay);
+
+	const applyingRemoteRef = useRef(false);
+	const lastAppliedSessionTsRef = useRef(0);
+
+	const broadcastTrackState = useCallback(
+		(track: DemoTrack | undefined, playing: boolean, pos: number) => {
+			if (applyingRemoteRef.current || !useCloudStore.getState().sharePlayJoined || !track) return;
+			if (track.source === 'local') {
+				setSharePlayNotice(
+					'Local files play on this device only — pick a built-in or Apple Music song to sync.'
+				);
+				return;
+			}
+			setSharePlayNotice(null);
+			const payload: SharePlayTrack = {
+				id: track.id,
+				title: track.title,
+				artist: track.artist,
+				durationSec: track.durationSec,
+				seed: track.seed,
+				hue: track.hue,
+				album: track.album,
+				audioUrl: track.audioUrl,
+				artworkUrl: track.artworkUrl,
+				source: track.source === 'itunes' ? 'itunes' : 'demo',
+			};
+			publishSharePlay(payload, playing, pos);
+		},
+		[publishSharePlay]
+	);
 
 	const allTracks = useMemo(() => {
 		const map = new Map<string, DemoTrack>();
@@ -139,6 +184,7 @@ export function useMusicPlayer() {
 			setDuration(realDuration);
 			setPosition(offset);
 			setIsPlaying(true);
+			broadcastTrackState(track, true, offset);
 		} catch {
 			if (token !== playToken.current || !mountedRef.current) return;
 			setQueue(q);
@@ -153,10 +199,13 @@ export function useMusicPlayer() {
 		if (queue.length === 0) return;
 		triggerHaptic('light');
 		if (isPlaying) {
-			setPosition(getEnginePosition());
+			const pausedAt = getEnginePosition();
+			setPosition(pausedAt);
 			stopPlayback();
 			playToken.current++;
 			setIsPlaying(false);
+			const track = allTracksRef.current.find(t => t.id === queue[qi]);
+			broadcastTrackState(track, false, pausedAt);
 		} else {
 			void playAt(qi, queue, position);
 		}
@@ -224,7 +273,12 @@ export function useMusicPlayer() {
 
 	const seek = (value: number) => {
 		setPosition(value);
-		if (isPlaying) void playAt(qi, queue, value);
+		if (isPlaying) {
+			void playAt(qi, queue, value);
+		} else {
+			const track = allTracksRef.current.find(t => t.id === queue[qi]);
+			broadcastTrackState(track, false, value);
+		}
 	};
 
 	const changeVolume = (value: number) => {
@@ -366,6 +420,79 @@ export function useMusicPlayer() {
 		window.addEventListener('ilmi:music-control', onControl);
 		return () => window.removeEventListener('ilmi:music-control', onControl);
 	}, []);
+	// Apply incoming remote SharePlay session changes cleanly without echoing back
+	const applyRemoteSessionRef = useRef((session: SharePlaySession) => {
+		const remoteTrack: DemoTrack = {
+			id: session.track.id,
+			title: session.track.title,
+			artist: session.track.artist,
+			album: session.track.album,
+			durationSec: session.track.durationSec,
+			seed: session.track.seed,
+			hue: session.track.hue,
+			audioUrl: session.track.audioUrl,
+			artworkUrl: session.track.artworkUrl,
+			source: session.track.source,
+		};
+		if (!allTracksRef.current.some(t => t.id === remoteTrack.id)) {
+			const nextTracks = [remoteTrack, ...allTracksRef.current];
+			allTracksRef.current = nextTracks;
+			setCatalogTracks(prev =>
+				prev.some(t => t.id === remoteTrack.id) ? prev : [remoteTrack, ...prev]
+			);
+		}
+		const syncedOffset = computeSyncedPosition(session);
+		applyingRemoteRef.current = true;
+		if (session.isPlaying) {
+			void playAt(0, [remoteTrack.id], syncedOffset).finally(() => {
+				applyingRemoteRef.current = false;
+			});
+		} else {
+			stopPlayback();
+			playToken.current++;
+			setQueue([remoteTrack.id]);
+			setQi(0);
+			setDuration(remoteTrack.durationSec);
+			setPosition(syncedOffset);
+			setIsPlaying(false);
+			applyingRemoteRef.current = false;
+		}
+	});
+
+	useEffect(() => {
+		if (!sharePlayJoined || !sharePlaySession) return;
+		if (sharePlaySession.hostHandle === cloudHandle) return;
+		if (sharePlaySession.updatedAt === lastAppliedSessionTsRef.current) return;
+		lastAppliedSessionTsRef.current = sharePlaySession.updatedAt;
+		applyRemoteSessionRef.current(sharePlaySession);
+	}, [sharePlayJoined, sharePlaySession, cloudHandle]);
+
+	const handleJoinSharePlay = useCallback(() => {
+		triggerHaptic('light');
+		setSharePlayNotice(null);
+		const res = joinSharePlayStore();
+		if (!res.ok) {
+			setSharePlayNotice(res.error ?? 'Could not join SharePlay.');
+			return;
+		}
+		const curSession = useCloudStore.getState().sharePlaySession;
+		if (curSession && curSession.hostHandle !== cloudHandle) {
+			lastAppliedSessionTsRef.current = curSession.updatedAt;
+			applyRemoteSessionRef.current(curSession);
+		} else {
+			const currentTrack = allTracksRef.current.find(t => t.id === stateRef.current.queue[stateRef.current.qi]);
+			if (currentTrack && currentTrack.source !== 'local') {
+				broadcastTrackState(currentTrack, isPlaying, getEnginePosition());
+			}
+		}
+	}, [joinSharePlayStore, cloudHandle, broadcastTrackState, isPlaying]);
+
+	const handleLeaveSharePlay = useCallback(() => {
+		triggerHaptic('light');
+		setSharePlayNotice(null);
+		leaveSharePlayStore();
+	}, [leaveSharePlayStore]);
+
 	const results = useMemo(() => {
 		const q = searchQuery.trim().toLowerCase();
 		if (!q) return libraryTracks;
@@ -392,6 +519,13 @@ export function useMusicPlayer() {
 		setSearchQuery: updateSearchQuery,
 		persistError,
 		likedCorrupted,
+		cloudConfigured,
+		sharePlayJoined,
+		sharePlaySession,
+		sharePlayNotice,
+		setSharePlayNotice,
+		joinSharePlay: handleJoinSharePlay,
+		leaveSharePlay: handleLeaveSharePlay,
 		current,
 		results,
 		togglePlay,

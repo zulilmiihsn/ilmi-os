@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import {
 	applyOptimisticReaction,
+	decodeRecoveryKey,
+	encodeRecoveryKey,
 	formatIlmiAddress,
 	generateDefaultHandle,
 	generateTokenHash,
@@ -17,6 +19,8 @@ import {
 	type LoungeMessageRecord,
 	type MessageReaction,
 	type OnlinePeer,
+	type SharePlaySession,
+	type SharePlayTrack,
 	type SharedNoteRecord,
 	type TapbackKind,
 } from '../utils/ilmiCloud/protocol';
@@ -24,21 +28,32 @@ import {
 	claimCloudHandle,
 	createCloudSharedNoteRpc,
 	deleteCloudSharedNoteRpc,
+	fetchCloudContacts,
 	fetchCloudDirectory,
 	fetchCloudLoungeMessages,
 	fetchCloudMails,
 	fetchCloudMessages,
+	fetchCloudProfile,
 	fetchCloudReactions,
 	fetchCloudSharedNotes,
+	saveCloudContactsRpc,
 	sendCloudLoungeMessageRpc,
 	sendCloudMailRpc,
 	sendCloudMessageRpc,
 	sendDmTypingPing,
 	subscribeCloudRealtime,
 	toggleCloudReactionRpc,
+	updateCloudProfileRpc,
 	updateCloudSharedNoteRpc,
+	verifyCloudAccount,
 	type CloudSubscriptionHandle,
 } from '../utils/ilmiCloud/client';
+import {
+	decodeContacts,
+	loadContactsResult,
+	saveContacts,
+	type Contact,
+} from '../components/Apps/Contacts/contactsStorage';
 import {
 	loadConversationsResult,
 	mergeCloudMessages,
@@ -51,6 +66,7 @@ import { useSettingsStore } from './settings';
 export const CLOUD_MESSAGES_EVENT = 'ilmi:cloud-messages-updated';
 export const CLOUD_MAILS_EVENT = 'ilmi:cloud-mails-updated';
 export const MAIL_COMPOSE_EVENT = 'ilmi:mail-compose-to';
+export const MESSAGES_DM_EVENT = 'ilmi:messages-dm-to';
 
 export type CloudStatus = 'unconfigured' | 'idle' | 'connecting' | 'connected' | 'error';
 
@@ -65,6 +81,8 @@ interface CloudState {
 	loungeUnread: number;
 	sharedNotes: SharedNoteRecord[];
 	noteEditorsById: Record<string, string[]>;
+	sharePlayJoined: boolean;
+	sharePlaySession: SharePlaySession | null;
 	reactionsByMessage: Record<string, MessageReaction[]>;
 	typingByThread: Record<string, string[]>;
 	lastError: string | null;
@@ -72,6 +90,11 @@ interface CloudState {
 	connect: () => Promise<void>;
 	disconnect: () => void;
 	changeHandle: (rawHandle: string) => Promise<{ ok: boolean; error?: string }>;
+	syncProfile: (displayName?: string, avatarUrl?: string) => Promise<boolean>;
+	getRecoveryKey: () => string;
+	restoreAccount: (rawKey: string) => Promise<{ ok: boolean; handle?: string; error?: string }>;
+	syncContactsToCloud: (contacts: readonly Contact[]) => Promise<boolean>;
+	pullCloudContacts: () => Promise<boolean>;
 	syncNow: () => Promise<void>;
 	refreshLounge: () => Promise<void>;
 	refreshSharedNotes: () => Promise<void>;
@@ -107,7 +130,11 @@ interface CloudState {
 		targetPeerHandle?: string
 	) => Promise<{ ok: boolean; error?: string }>;
 	sendTyping: (target: { kind: 'lounge' } | { kind: 'dm'; toHandle: string }) => void;
+	joinSharePlay: () => { ok: boolean; error?: string };
+	leaveSharePlay: () => void;
+	publishSharePlay: (track: SharePlayTrack, isPlaying: boolean, position: number) => void;
 	openMailTo: (address: string) => void;
+	openMessagesTo: (address: string) => void;
 }
 
 const FALLBACK_POLL_MS = 25_000;
@@ -121,12 +148,19 @@ let lastMsgWatermark: string | undefined;
 let lastMailWatermark: string | undefined;
 let initialSyncDone = false;
 let pendingMailComposeTo: string | null = null;
+let pendingMessagesDmTo: string | null = null;
 const lastTypingSentAt = new Map<string, number>();
 const typingClearTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function consumePendingMailComposeTo(): string | null {
 	const value = pendingMailComposeTo;
 	pendingMailComposeTo = null;
+	return value;
+}
+
+export function consumePendingMessagesDmTo(): string | null {
+	const value = pendingMessagesDmTo;
+	pendingMessagesDmTo = null;
 	return value;
 }
 
@@ -236,6 +270,8 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 	loungeUnread: 0,
 	sharedNotes: [],
 	noteEditorsById: {},
+	sharePlayJoined: false,
+	sharePlaySession: null,
 	reactionsByMessage: {},
 	typingByThread: {},
 	lastError: null,
@@ -479,6 +515,23 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 				}, TYPING_EXPIRE_MS);
 				typingClearTimers.set(timerKey, timer);
 			},
+			onSharePlaySync: session => {
+				set({ sharePlaySession: session });
+			},
+			onSharePlayRequest: () => {
+				const cur = get();
+				if (cur.sharePlayJoined && cur.sharePlaySession) {
+					const s = cur.sharePlaySession;
+					activeSub?.broadcastLobby('shareplay_sync', {
+						hostHandle: s.hostHandle,
+						hostName: s.hostName,
+						track: s.track,
+						isPlaying: s.isPlaying,
+						position: s.position,
+						updatedAt: s.updatedAt,
+					});
+				}
+			},
 			onTyping: (threadKey, fromHandle) => {
 				const timerKey = `${threadKey}:${fromHandle}`;
 				const existing = typingClearTimers.get(timerKey);
@@ -573,6 +626,120 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 			await get().connect();
 		}
 		return { ok: true };
+	},
+
+	syncProfile: async (displayName?: string, avatarUrl?: string) => {
+		const state = get();
+		const settings = useSettingsStore.getState();
+		const nextName = (displayName ?? settings.userName).trim() || state.handle || 'User';
+		const nextAvatar = avatarUrl ?? settings.userAvatar;
+
+		// Keep My Card in local Contacts aligned when user updates their Display Name
+		const loaded = loadContactsResult();
+		if (!loaded.corrupted && displayName !== undefined) {
+			const parts = nextName.split(/\s+/).filter(Boolean);
+			const myCard = loaded.data.find(c => c.isMyCard);
+			if (myCard && parts.length > 0) {
+				const updatedContacts = loaded.data.map(c =>
+					c.id === myCard.id
+						? {
+								...c,
+								firstName: parts[0] ?? c.firstName,
+								lastName: parts.slice(1).join(' '),
+								email: state.handle ? formatIlmiAddress(state.handle) : c.email,
+							}
+						: c
+				);
+				saveContacts(updatedContacts);
+				if (state.configured && state.handle && state.tokenHash) {
+					void saveCloudContactsRpc(
+						{ handle: state.handle, tokenHash: state.tokenHash },
+						updatedContacts
+					);
+				}
+			}
+		}
+
+		if (!state.configured || !state.handle || !state.tokenHash) return false;
+		const res = await updateCloudProfileRpc(
+			{ handle: state.handle, tokenHash: state.tokenHash },
+			nextName,
+			nextAvatar
+		);
+		if (res.ok) {
+			activeSub?.updatePresence(nextName);
+			void get().refreshDirectory();
+		}
+		return res.ok;
+	},
+
+	getRecoveryKey: () => {
+		const identity = get().initIdentity();
+		return encodeRecoveryKey(identity);
+	},
+
+	syncContactsToCloud: async (contacts: readonly Contact[]) => {
+		const state = get();
+		if (!state.configured || !state.handle || !state.tokenHash) return false;
+		const res = await saveCloudContactsRpc(
+			{ handle: state.handle, tokenHash: state.tokenHash },
+			contacts
+		);
+		return res.ok;
+	},
+
+	pullCloudContacts: async () => {
+		const state = get();
+		if (!state.configured || !state.handle || !state.tokenHash) return false;
+		const raw = await fetchCloudContacts({ handle: state.handle, tokenHash: state.tokenHash });
+		if (raw === null) return false;
+		const decoded = decodeContacts(raw);
+		if (!decoded) return false;
+		const loaded = loadContactsResult();
+		if (loaded.corrupted) return false;
+		return saveContacts(decoded);
+	},
+
+	restoreAccount: async (rawKey: string) => {
+		const parsed = decodeRecoveryKey(rawKey);
+		if (!parsed) {
+			return {
+				ok: false,
+				error: 'Invalid Sync Key format. Expected ilmi1.<handle>.<key>.',
+			};
+		}
+
+		if (get().configured) {
+			const verified = await verifyCloudAccount(parsed);
+			if (!verified.ok) {
+				return { ok: false, error: verified.error ?? 'Could not verify Sync Key.' };
+			}
+		}
+
+		if (!saveCloudIdentity(parsed)) {
+			return { ok: false, error: 'Could not save restored identity to browser storage.' };
+		}
+
+		lastMsgWatermark = undefined;
+		lastMailWatermark = undefined;
+		initialSyncDone = false;
+		set({ handle: parsed.handle, tokenHash: parsed.tokenHash, lastError: null });
+
+		if (get().configured) {
+			get().disconnect();
+			await get().connect();
+			const [profile] = await Promise.all([
+				fetchCloudProfile(parsed.handle),
+				get().pullCloudContacts(),
+			]);
+			if (profile) {
+				const settings = useSettingsStore.getState();
+				if (profile.displayName) settings.setUserName(profile.displayName);
+				settings.setUserAvatar(profile.avatarUrl);
+			}
+		}
+
+		return { ok: true, handle: parsed.handle };
 	},
 
 	sendMessage: async (toHandle: string, body: string) => {
@@ -833,9 +1000,59 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 		});
 	},
 
+	joinSharePlay: () => {
+		const state = get();
+		if (!state.configured) {
+			return {
+				ok: false,
+				error: 'Live SharePlay requires NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in .env.local.',
+			};
+		}
+		if (state.status !== 'connected') {
+			void get().connect();
+		}
+		set({ sharePlayJoined: true });
+		if (state.handle) {
+			activeSub?.broadcastLobby('shareplay_request', { fromHandle: state.handle });
+		}
+		return { ok: true };
+	},
+
+	leaveSharePlay: () => {
+		set({ sharePlayJoined: false });
+	},
+
+	publishSharePlay: (track: SharePlayTrack, isPlaying: boolean, position: number) => {
+		const state = get();
+		if (!state.configured || !state.sharePlayJoined || !state.handle) return;
+		const session: SharePlaySession = {
+			hostHandle: state.handle,
+			hostName: getCurrentDisplayName(state.handle),
+			track,
+			isPlaying,
+			position,
+			updatedAt: Date.now(),
+		};
+		set({ sharePlaySession: session });
+		activeSub?.broadcastLobby('shareplay_sync', {
+			hostHandle: session.hostHandle,
+			hostName: session.hostName,
+			track: session.track,
+			isPlaying: session.isPlaying,
+			position: session.position,
+			updatedAt: session.updatedAt,
+		});
+	},
+
 	openMailTo: address => {
 		pendingMailComposeTo = address;
 		dispatchWindowEvent('ilmi:open-app', 'mail');
 		dispatchWindowEvent(MAIL_COMPOSE_EVENT, address);
+	},
+
+	openMessagesTo: address => {
+		pendingMessagesDmTo = address;
+		dispatchWindowEvent('ilmi:open-app', 'messages');
+		dispatchWindowEvent(MESSAGES_DM_EVENT, address);
 	},
 }));

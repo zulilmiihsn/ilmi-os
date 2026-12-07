@@ -609,5 +609,156 @@ grant execute on function public.ilmi_create_shared_note(text, text, text, text,
 grant execute on function public.ilmi_update_shared_note(text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.ilmi_delete_shared_note(text, text, text) to anon, authenticated;
 
+-- 14. Private per-user Cloud Contacts table (NO public select/insert/update policies)
+create table if not exists public.ilmi_user_contacts (
+  owner_handle text primary key references public.ilmi_profiles(handle) on delete cascade,
+  contacts_json jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.ilmi_user_contacts enable row level security;
+
+create or replace function public.ilmi_verify_account(
+  p_handle text,
+  p_token_hash text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+  return coalesce(v_valid, false);
+end;
+$$;
+
+create or replace function public.ilmi_fetch_contacts(
+  p_handle text,
+  p_token_hash text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_contacts jsonb;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  select contacts_json into v_contacts
+  from public.ilmi_user_contacts
+  where owner_handle = p_handle;
+
+  return v_contacts;
+end;
+$$;
+
+create or replace function public.ilmi_save_contacts(
+  p_handle text,
+  p_token_hash text,
+  p_contacts jsonb
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  if p_contacts is null or jsonb_typeof(p_contacts) <> 'array' then
+    raise exception 'Contacts payload must be a JSON array';
+  end if;
+
+  if jsonb_array_length(p_contacts) > 150 or octet_length(p_contacts::text) > 150000 then
+    raise exception 'Contacts payload too large';
+  end if;
+
+  insert into public.ilmi_user_contacts (owner_handle, contacts_json, updated_at)
+  values (p_handle, p_contacts, now())
+  on conflict (owner_handle) do update
+    set contacts_json = excluded.contacts_json,
+        updated_at = now();
+
+  return true;
+end;
+$$;
+
+grant execute on function public.ilmi_verify_account(text, text) to anon, authenticated;
+grant execute on function public.ilmi_fetch_contacts(text, text) to anon, authenticated;
+grant execute on function public.ilmi_save_contacts(text, text, jsonb) to anon, authenticated;
+
+-- 15. Profile avatar column + verified profile update RPC (display_name + avatar_url)
+alter table public.ilmi_profiles
+  add column if not exists avatar_url text not null default '';
+
+create or replace function public.ilmi_update_profile(
+  p_handle text,
+  p_token_hash text,
+  p_display_name text,
+  p_avatar_url text default ''
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_avatar text;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  v_avatar := coalesce(p_avatar_url, '');
+  if v_avatar <> '' and (
+    char_length(v_avatar) > 45000
+    or v_avatar !~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$'
+  ) then
+    raise exception 'Invalid avatar payload';
+  end if;
+
+  update public.ilmi_profiles
+  set display_name = left(coalesce(nullif(trim(p_display_name), ''), p_handle), 40),
+      avatar_url = v_avatar,
+      last_seen_at = now()
+  where handle = p_handle;
+
+  return true;
+end;
+$$;
+
+grant execute on function public.ilmi_update_profile(text, text, text, text) to anon, authenticated;
+
 -- Reload PostgREST schema cache so newly created tables & RPCs are immediately callable
 notify pgrst, 'reload schema';

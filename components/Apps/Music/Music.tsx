@@ -6,6 +6,7 @@ import {
 	Pause,
 	Play,
 	Plus,
+	Radio,
 	Repeat,
 	Repeat1,
 	Search,
@@ -230,8 +231,55 @@ export default function Music() {
 					</div>
 				</div>
 
-				{/* Sidebar bottom Import Audio button */}
-				<div>
+				{/* Sidebar bottom SharePlay + Import Audio */}
+				<div className="space-y-2">
+					<div
+						className={`rounded-xl p-2.5 border ${
+							player.sharePlayJoined
+								? 'bg-[#fa2d48]/12 border-[#fa2d48]/30'
+								: darkMode
+									? 'bg-white/[0.04] border-white/10'
+									: 'bg-black/[0.03] border-black/8'
+						}`}
+					>
+						<div className="flex items-center justify-between gap-1.5">
+							<span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+								<Radio
+									aria-hidden="true"
+									size={12}
+									className={player.sharePlayJoined ? 'text-[#fa2d48] animate-pulse' : 'text-[#fa2d48]'}
+								/>
+								<span>SharePlay</span>
+							</span>
+							{player.sharePlayJoined ? (
+								<button
+									type="button"
+									onClick={player.leaveSharePlay}
+									className="text-[10px] font-semibold text-[#fa2d48] hover:underline"
+								>
+									Leave
+								</button>
+							) : (
+								<button
+									type="button"
+									onClick={player.joinSharePlay}
+									aria-label="Join SharePlay"
+									className="px-2 py-0.5 rounded-full bg-[#fa2d48] text-white text-[10px] font-semibold active:scale-95 transition-transform"
+								>
+									{player.sharePlaySession ? 'Join' : 'Start'}
+								</button>
+							)}
+						</div>
+						<p className="mt-1 text-[10.5px] text-gray-500 dark:text-gray-400 leading-snug truncate">
+							{player.sharePlayJoined
+								? player.sharePlaySession
+									? `Synced · ${player.sharePlaySession.track.title}`
+									: 'Live · Pick a song to sync'
+								: player.sharePlaySession
+									? `@${player.sharePlaySession.hostHandle}: ${player.sharePlaySession.track.title}`
+									: 'Listen together with visitors'}
+						</p>
+					</div>
 					<button
 						type="button"
 						onClick={() => sidebarUploadRef.current?.click()}
@@ -396,6 +444,60 @@ export default function Music() {
 						/>
 					</div>
 				</div>
+
+				{/* Mobile compact SharePlay banner */}
+				<div className="@xl:hidden shrink-0 px-4 pt-2 flex items-center justify-between gap-2">
+					<div className="flex items-center gap-1.5 min-w-0 text-xs text-gray-500 dark:text-gray-400">
+						<Radio
+							aria-hidden="true"
+							size={13}
+							className={`text-[#fa2d48] shrink-0 ${player.sharePlayJoined ? 'animate-pulse' : ''}`}
+						/>
+						<span className="truncate">
+							{player.sharePlayJoined
+								? player.sharePlaySession
+									? `SharePlay · ${player.sharePlaySession.track.title}`
+									: 'SharePlay Live · Pick a song'
+								: player.sharePlaySession
+									? `@${player.sharePlaySession.hostHandle} playing ${player.sharePlaySession.track.title}`
+									: 'SharePlay Listening Party'}
+						</span>
+					</div>
+					{player.sharePlayJoined ? (
+						<button
+							type="button"
+							onClick={player.leaveSharePlay}
+							className="px-2.5 py-1 rounded-full bg-[#fa2d48]/15 text-[#fa2d48] text-[11px] font-semibold shrink-0 active:scale-95"
+						>
+							Leave
+						</button>
+					) : (
+						<button
+							type="button"
+							onClick={player.joinSharePlay}
+							aria-label="Join SharePlay"
+							className="px-2.5 py-1 rounded-full bg-[#fa2d48] text-white text-[11px] font-semibold shrink-0 active:scale-95"
+						>
+							{player.sharePlaySession ? 'Join' : 'Start'}
+						</button>
+					)}
+				</div>
+
+				{player.sharePlayNotice && (
+					<div
+						role="alert"
+						className="shrink-0 mx-4 mt-2 px-3 py-2 text-xs rounded-lg bg-[#fa2d48]/12 text-[#fa2d48] flex items-center justify-between gap-2"
+					>
+						<span>{player.sharePlayNotice}</span>
+						<button
+							type="button"
+							onClick={() => player.setSharePlayNotice(null)}
+							className="font-semibold underline shrink-0"
+						>
+							Dismiss
+						</button>
+					</div>
+				)}
 
 				{(player.likedCorrupted || player.persistError) && (
 					<div

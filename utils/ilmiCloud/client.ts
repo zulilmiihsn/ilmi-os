@@ -2,7 +2,9 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import {
 	ClientRateLimiter,
 	getCloudConfig,
+	isSafeAvatarDataUrl,
 	isTapbackKind,
+	parseSharePlaySession,
 	sanitizeMailBody,
 	sanitizeMailSubject,
 	sanitizeMessageBody,
@@ -15,6 +17,7 @@ import {
 	type LoungeMessageRecord,
 	type MessageReaction,
 	type OnlinePeer,
+	type SharePlaySession,
 	type SharedNoteRecord,
 	type TapbackKind,
 } from './protocol';
@@ -104,6 +107,87 @@ export async function claimCloudHandle(
 	}
 	if (data !== true) {
 		return { ok: false, taken: true, error: `@${identity.handle} is already claimed by another user.` };
+	}
+	return { ok: true };
+}
+
+export async function verifyCloudAccount(
+	identity: CloudIdentity
+): Promise<{ ok: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const { data, error } = await client.rpc('ilmi_verify_account', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+	});
+	if (error) return { ok: false, error: error.message };
+	if (data !== true) {
+		return { ok: false, error: 'Invalid Sync Key or account does not exist.' };
+	}
+	return { ok: true };
+}
+
+export async function fetchCloudProfile(
+	handle: string
+): Promise<{ displayName: string; avatarUrl: string } | null> {
+	const client = await getSupabaseClient();
+	if (!client) return null;
+	const { data, error } = await client
+		.from('ilmi_profiles')
+		.select('display_name, avatar_url')
+		.eq('handle', handle)
+		.maybeSingle();
+	if (error || !data || typeof data !== 'object') return null;
+	const r = data as Record<string, unknown>;
+	const displayName = typeof r.display_name === 'string' ? r.display_name.trim() : '';
+	const avatarUrl = isSafeAvatarDataUrl(r.avatar_url) ? r.avatar_url : '';
+	return { displayName: displayName || handle, avatarUrl };
+}
+
+export async function updateCloudProfileRpc(
+	identity: CloudIdentity,
+	displayName: string,
+	avatarUrl: string
+): Promise<{ ok: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const safeAvatar = isSafeAvatarDataUrl(avatarUrl) ? avatarUrl : '';
+	const { data, error } = await client.rpc('ilmi_update_profile', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_display_name: displayName.trim().slice(0, 40) || identity.handle,
+		p_avatar_url: safeAvatar,
+	});
+	if (error || data !== true) {
+		return { ok: false, error: error?.message ?? 'Could not update cloud profile.' };
+	}
+	return { ok: true };
+}
+
+export async function fetchCloudContacts(identity: CloudIdentity): Promise<unknown> {
+	const client = await getSupabaseClient();
+	if (!client) return null;
+	const { data, error } = await client.rpc('ilmi_fetch_contacts', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+	});
+	if (error) return null;
+	return data ?? null;
+}
+
+export async function saveCloudContactsRpc(
+	identity: CloudIdentity,
+	contacts: readonly unknown[]
+): Promise<{ ok: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const { data, error } = await client.rpc('ilmi_save_contacts', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_contacts: contacts,
+	});
+	if (error || data !== true) {
+		return { ok: false, error: error?.message ?? 'Could not sync contacts to cloud.' };
 	}
 	return { ok: true };
 }
@@ -241,6 +325,7 @@ export async function sendCloudMailRpc(
 export interface CloudSubscriptionHandle {
 	disconnect: () => void;
 	broadcastLobby: (event: string, payload: Record<string, unknown>) => void;
+	updatePresence: (displayName: string) => void;
 }
 
 function mapLoungeRow(row: Record<string, unknown>): LoungeMessageRecord | null {
@@ -267,7 +352,7 @@ export async function fetchCloudDirectory(): Promise<CloudDirectoryProfile[]> {
 	if (!client) return [];
 	const { data, error } = await client
 		.from('ilmi_profiles')
-		.select('handle, display_name, last_seen_at')
+		.select('handle, display_name, last_seen_at, avatar_url')
 		.order('last_seen_at', { ascending: false })
 		.limit(40);
 	if (error || !Array.isArray(data)) return [];
@@ -280,10 +365,12 @@ export async function fetchCloudDirectory(): Promise<CloudDirectoryProfile[]> {
 			typeof r.display_name === 'string' &&
 			typeof r.last_seen_at === 'string'
 		) {
+			const avatarUrl = isSafeAvatarDataUrl(r.avatar_url) && r.avatar_url ? r.avatar_url : undefined;
 			profiles.push({
 				handle: r.handle,
 				displayName: r.display_name,
 				lastSeenAt: r.last_seen_at,
+				avatarUrl,
 			});
 		}
 	}
@@ -529,6 +616,8 @@ export async function subscribeCloudRealtime(options: {
 	onReactionPing: (messageId?: string) => void;
 	onSharedNotesPing: () => void;
 	onSharedNoteEditing: (noteId: string, fromHandle: string) => void;
+	onSharePlaySync: (session: SharePlaySession) => void;
+	onSharePlayRequest: () => void;
 	onTyping: (threadKey: string, fromHandle: string) => void;
 	onStatus: (connected: boolean) => void;
 }): Promise<CloudSubscriptionHandle | null> {
@@ -583,6 +672,19 @@ export async function subscribeCloudRealtime(options: {
 			if (noteId && from && from !== options.handle) {
 				options.onSharedNoteEditing(noteId, from);
 			}
+		})
+		.on('broadcast', { event: 'shareplay_sync' }, msg => {
+			const parsed = parseSharePlaySession(msg.payload);
+			if (parsed && parsed.hostHandle !== options.handle) {
+				options.onSharePlaySync(parsed);
+			}
+		})
+		.on('broadcast', { event: 'shareplay_request' }, msg => {
+			const payload = msg.payload as Record<string, unknown> | undefined;
+			const from = typeof payload?.fromHandle === 'string' ? payload.fromHandle : '';
+			if (from && from !== options.handle) {
+				options.onSharePlayRequest();
+			}
 		});
 	lobby.subscribe(status => {
 		if (status === 'SUBSCRIBED') {
@@ -629,6 +731,13 @@ export async function subscribeCloudRealtime(options: {
 		},
 		broadcastLobby: (event, payload) => {
 			void lobby.send({ type: 'broadcast', event, payload });
+		},
+		updatePresence: displayName => {
+			void lobby.track({
+				handle: options.handle,
+				displayName: displayName.trim().slice(0, 40) || options.handle,
+				onlineAt: new Date().toISOString(),
+			});
 		},
 	};
 }

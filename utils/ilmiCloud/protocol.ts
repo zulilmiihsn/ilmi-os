@@ -31,6 +31,7 @@ export interface CloudDirectoryProfile {
 	handle: string;
 	displayName: string;
 	lastSeenAt: string;
+	avatarUrl?: string;
 }
 
 export interface DirectoryUser {
@@ -38,6 +39,15 @@ export interface DirectoryUser {
 	displayName: string;
 	online: boolean;
 	lastSeenAt: string;
+	avatarUrl?: string;
+}
+
+const SAFE_AVATAR_DATA_URL_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+
+export function isSafeAvatarDataUrl(value: unknown): value is string {
+	if (typeof value !== 'string') return false;
+	if (value === '') return true;
+	return value.length <= 45_000 && SAFE_AVATAR_DATA_URL_RE.test(value);
 }
 
 export interface LoungeMessageRecord {
@@ -58,6 +68,105 @@ export interface SharedNoteRecord {
 	isPinned: boolean;
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface SharePlayTrack {
+	id: string;
+	title: string;
+	artist: string;
+	durationSec: number;
+	seed: number;
+	hue: [string, string];
+	album?: string;
+	audioUrl?: string;
+	artworkUrl?: string;
+	source: 'demo' | 'itunes';
+}
+
+export interface SharePlaySession {
+	hostHandle: string;
+	hostName: string;
+	track: SharePlayTrack;
+	isPlaying: boolean;
+	position: number;
+	updatedAt: number;
+}
+
+function isSafeHttpsUrl(value: unknown): value is string {
+	return typeof value === 'string' && /^https:\/\//i.test(value) && value.length <= 1024;
+}
+
+/** Validate an incoming SharePlay broadcast payload safely. */
+export function parseSharePlaySession(payload: unknown): SharePlaySession | null {
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+	const p = payload as Record<string, unknown>;
+	if (
+		typeof p.hostHandle !== 'string' ||
+		!isValidHandle(p.hostHandle) ||
+		typeof p.hostName !== 'string' ||
+		typeof p.isPlaying !== 'boolean' ||
+		typeof p.position !== 'number' ||
+		!Number.isFinite(p.position) ||
+		typeof p.updatedAt !== 'number' ||
+		!Number.isFinite(p.updatedAt) ||
+		!p.track ||
+		typeof p.track !== 'object' ||
+		Array.isArray(p.track)
+	) {
+		return null;
+	}
+	const t = p.track as Record<string, unknown>;
+	if (
+		typeof t.id !== 'string' ||
+		!t.id.trim() ||
+		t.id.length > 80 ||
+		typeof t.title !== 'string' ||
+		!t.title.trim() ||
+		typeof t.artist !== 'string' ||
+		!t.artist.trim() ||
+		typeof t.durationSec !== 'number' ||
+		!Number.isFinite(t.durationSec) ||
+		t.durationSec <= 0 ||
+		typeof t.seed !== 'number' ||
+		!Number.isFinite(t.seed) ||
+		(t.source !== 'demo' && t.source !== 'itunes')
+	) {
+		return null;
+	}
+	const rawHue = Array.isArray(t.hue) ? t.hue : [];
+	const h0 = typeof rawHue[0] === 'string' && /^#[0-9a-f]{3,8}$/i.test(rawHue[0]) ? rawHue[0] : '#fa2d48';
+	const h1 = typeof rawHue[1] === 'string' && /^#[0-9a-f]{3,8}$/i.test(rawHue[1]) ? rawHue[1] : '#ff6482';
+
+	const track: SharePlayTrack = {
+		id: t.id.trim(),
+		title: t.title.trim().slice(0, 100),
+		artist: t.artist.trim().slice(0, 80),
+		durationSec: Math.min(3600, Math.max(1, t.durationSec)),
+		seed: t.seed,
+		hue: [h0, h1],
+		source: t.source,
+		album: typeof t.album === 'string' ? t.album.trim().slice(0, 80) : undefined,
+		audioUrl: isSafeHttpsUrl(t.audioUrl) ? t.audioUrl : undefined,
+		artworkUrl: isSafeHttpsUrl(t.artworkUrl) ? t.artworkUrl : undefined,
+	};
+
+	return {
+		hostHandle: p.hostHandle,
+		hostName: p.hostName.trim().slice(0, 40) || p.hostHandle,
+		track,
+		isPlaying: p.isPlaying,
+		position: Math.max(0, Math.min(track.durationSec, p.position)),
+		updatedAt: p.updatedAt,
+	};
+}
+
+/** Drift-compensated playback position for late SharePlay joiners. */
+export function computeSyncedPosition(session: SharePlaySession, nowMs: number = Date.now()): number {
+	if (!session.isPlaying) {
+		return Math.max(0, Math.min(session.track.durationSec, session.position));
+	}
+	const elapsedSec = Math.max(0, (nowMs - session.updatedAt) / 1000);
+	return Math.max(0, Math.min(session.track.durationSec, session.position + elapsedSec));
 }
 
 export const TAPBACK_KINDS = [
@@ -110,10 +219,14 @@ export function buildDirectoryUsers(
 	for (const prof of profiles) {
 		const h = prof.handle.trim().toLowerCase();
 		if (!h || h === me) continue;
+		const safeAvatar = isSafeAvatarDataUrl(prof.avatarUrl) && prof.avatarUrl ? prof.avatarUrl : undefined;
 		const existing = merged.get(h);
 		if (existing) {
 			if (existing.displayName === h && prof.displayName.trim()) {
 				existing.displayName = prof.displayName.trim();
+			}
+			if (safeAvatar) {
+				existing.avatarUrl = safeAvatar;
 			}
 			continue;
 		}
@@ -122,6 +235,7 @@ export function buildDirectoryUsers(
 			displayName: prof.displayName.trim() || h,
 			online: false,
 			lastSeenAt: prof.lastSeenAt,
+			avatarUrl: safeAvatar,
 		});
 	}
 
@@ -310,6 +424,27 @@ export function loadCloudIdentity(): CloudIdentity | null {
 export function saveCloudIdentity(identity: CloudIdentity): boolean {
 	if (!isValidCloudIdentity(identity)) return false;
 	return appStorage.save(CLOUD_IDENTITY_STORAGE_KEY, identity);
+}
+
+const RECOVERY_KEY_PREFIX = 'ilmi1';
+
+/** Encode a portable cross-device Sync Key (`ilmi1.<handle>.<64-hex>`). */
+export function encodeRecoveryKey(identity: CloudIdentity): string {
+	if (!isValidCloudIdentity(identity)) return '';
+	return `${RECOVERY_KEY_PREFIX}.${identity.handle}.${identity.tokenHash}`;
+}
+
+/** Decode and strictly validate a Sync Key pasted by the user. */
+export function decodeRecoveryKey(raw: string): CloudIdentity | null {
+	const cleaned = raw.trim().replace(/\s+/g, '');
+	if (!cleaned.startsWith(`${RECOVERY_KEY_PREFIX}.`)) return null;
+	const firstDot = cleaned.indexOf('.');
+	const lastDot = cleaned.lastIndexOf('.');
+	if (firstDot <= 0 || lastDot <= firstDot) return null;
+	const handle = cleaned.slice(firstDot + 1, lastDot).toLowerCase();
+	const tokenHash = cleaned.slice(lastDot + 1).toLowerCase();
+	const candidate: CloudIdentity = { handle, tokenHash };
+	return isValidCloudIdentity(candidate) ? candidate : null;
 }
 
 /** Sliding-window client-side rate limiter to prevent accidental spam bursts. */

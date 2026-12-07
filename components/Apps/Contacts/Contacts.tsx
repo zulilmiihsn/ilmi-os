@@ -13,11 +13,19 @@ import {
 	Plus,
 	Search,
 	User,
+	UserPlus,
 	Users,
 	Video,
 	X,
 } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settings';
+import { useCloudStore } from '../../../stores/cloud';
+import {
+	buildDirectoryUsers,
+	formatIlmiAddress,
+	isIlmiAddress,
+	type DirectoryUser,
+} from '../../../utils/ilmiCloud/protocol';
 import { useFocusTrap, useRestoreFocus } from '../../../utils/hooks';
 import {
 	CONTACTS_CHANGED_EVENT,
@@ -90,6 +98,14 @@ function renderContactListName(contact: Contact) {
 
 export default function Contacts() {
 	const darkMode = useSettingsStore(s => s.darkMode);
+	const cloudHandle = useCloudStore(s => s.handle);
+	const cloudConfigured = useCloudStore(s => s.configured);
+	const onlinePeers = useCloudStore(s => s.onlinePeers);
+	const directory = useCloudStore(s => s.directory);
+	const refreshDirectory = useCloudStore(s => s.refreshDirectory);
+	const syncContactsToCloud = useCloudStore(s => s.syncContactsToCloud);
+	const openMessagesTo = useCloudStore(s => s.openMessagesTo);
+	const openMailTo = useCloudStore(s => s.openMailTo);
 
 	const [contacts, setContacts] = useState<Contact[]>([]);
 	const [corrupted, setCorrupted] = useState(false);
@@ -98,8 +114,9 @@ export default function Contacts() {
 	const corruptedRef = useRef(false);
 
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [selectedCloudHandle, setSelectedCloudHandle] = useState<string | null>(null);
 	const [mobileView, setMobileView] = useState<'lists' | 'list' | 'detail'>('list');
-	const [activeList, setActiveList] = useState<'all' | 'icloud'>('all');
+	const [activeList, setActiveList] = useState<'all' | 'icloud' | 'ilmi'>('all');
 	const [searchQuery, setSearchQuery] = useState('');
 	const [copiedId, setCopiedId] = useState<string | null>(null);
 	const [videoNotice, setVideoNotice] = useState<string | null>(null);
@@ -138,7 +155,10 @@ export default function Contacts() {
 	useEffect(() => {
 		syncFromStorage();
 		setMounted(true);
-	}, [syncFromStorage]);
+		if (cloudConfigured) {
+			void refreshDirectory();
+		}
+	}, [syncFromStorage, cloudConfigured, refreshDirectory]);
 
 	useEffect(() => {
 		const onContactsChanged = () => {
@@ -198,6 +218,23 @@ export default function Contacts() {
 		[contacts, searchQuery]
 	);
 
+	const cloudUsers = useMemo(() => {
+		const all = buildDirectoryUsers(onlinePeers, directory, cloudHandle);
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return all;
+		return all.filter(
+			u =>
+				u.handle.toLowerCase().includes(q) ||
+				u.displayName.toLowerCase().includes(q) ||
+				`${u.handle}@ilmi.os`.includes(q)
+		);
+	}, [onlinePeers, directory, cloudHandle, searchQuery]);
+
+	const selectedCloudUser = useMemo(() => {
+		if (!selectedCloudHandle) return null;
+		return cloudUsers.find(u => u.handle === selectedCloudHandle) ?? null;
+	}, [cloudUsers, selectedCloudHandle]);
+
 	const myCard = useMemo(
 		() => filteredContacts.find(c => c.isMyCard) ?? null,
 		[filteredContacts]
@@ -242,6 +279,7 @@ export default function Contacts() {
 	}, []);
 
 	const handleSelectContact = useCallback((id: string, openMobileDetail: boolean) => {
+		setSelectedCloudHandle(null);
 		setSelectedId(id);
 		setConfirmDeleteId(null);
 		setVideoNotice(null);
@@ -249,6 +287,51 @@ export default function Contacts() {
 			setMobileView('detail');
 		}
 	}, []);
+
+	const handleSelectCloudUser = useCallback((handle: string, openMobileDetail: boolean) => {
+		setSelectedCloudHandle(handle);
+		setConfirmDeleteId(null);
+		setVideoNotice(null);
+		if (openMobileDetail) {
+			setMobileView('detail');
+		}
+	}, []);
+
+	const handleSaveCloudUserToContacts = useCallback(
+		(user: DirectoryUser) => {
+			const addr = formatIlmiAddress(user.handle);
+			const existing = contacts.find(c => c.email.toLowerCase() === addr.toLowerCase());
+			if (existing) {
+				setSelectedCloudHandle(null);
+				setSelectedId(existing.id);
+				return;
+			}
+			const parts = user.displayName.trim().split(/\s+/).filter(Boolean);
+			const added = addContact(contacts, {
+				firstName: parts[0] ?? user.handle,
+				lastName: parts.slice(1).join(' '),
+				company: 'iLmi OS',
+				role: `@${user.handle}`,
+				phone: '',
+				email: addr,
+				website: '',
+				location: '',
+				notes: 'Added from live @ilmi.os directory',
+			});
+			if (!added) return;
+			const saved = saveContacts(added.contacts, { writeLocked: corruptedRef.current });
+			if (!saved) {
+				setPersistError(true);
+				return;
+			}
+			setPersistError(false);
+			setContacts(added.contacts);
+			setSelectedCloudHandle(null);
+			setSelectedId(added.contact.id);
+			void syncContactsToCloud(added.contacts);
+		},
+		[contacts, syncContactsToCloud]
+	);
 
 	const handleVideoAction = useCallback(() => {
 		setVideoNotice('FaceTime unavailable offline');
@@ -309,6 +392,7 @@ export default function Contacts() {
 				setContacts(added.contacts);
 				setSelectedId(added.contact.id);
 				setMobileView('detail');
+				void syncContactsToCloud(added.contacts);
 				closeModal();
 				return;
 			}
@@ -327,10 +411,11 @@ export default function Contacts() {
 				}
 				setPersistError(false);
 				setContacts(nextContacts);
+				void syncContactsToCloud(nextContacts);
 				closeModal();
 			}
 		},
-		[closeModal, contacts, editingId, form, modalMode]
+		[closeModal, contacts, editingId, form, modalMode, syncContactsToCloud]
 	);
 
 	const handleDeleteContact = useCallback(
@@ -346,11 +431,12 @@ export default function Contacts() {
 			setPersistError(false);
 			setContacts(nextContacts);
 			setConfirmDeleteId(null);
+			void syncContactsToCloud(nextContacts);
 			const fallback = nextContacts.find(c => c.isMyCard) ?? nextContacts[0] ?? null;
 			setSelectedId(fallback?.id ?? null);
 			setMobileView('list');
 		},
-		[contacts]
+		[contacts, syncContactsToCloud]
 	);
 
 	const handleJumpToLetter = useCallback((letter: string, target: 'mobile' | 'desktop') => {
@@ -494,7 +580,13 @@ export default function Contacts() {
 					<div className="relative z-10 mt-6 grid grid-cols-4 gap-2 max-w-md mx-auto">
 						<button
 							type="button"
-							onClick={() => dispatchOpenApp('messages')}
+							onClick={() => {
+								if (isIlmiAddress(contact.email)) {
+									openMessagesTo(contact.email.trim());
+								} else {
+									dispatchOpenApp('messages');
+								}
+							}}
 							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
 						>
 							<MessageCircle aria-hidden="true" className="w-5 h-5 text-white" />
@@ -519,7 +611,9 @@ export default function Contacts() {
 						<button
 							type="button"
 							disabled={!hasEmail}
-							onClick={() => dispatchOpenApp('mail')}
+							onClick={() => {
+								if (hasEmail) openMailTo(contact.email.trim());
+							}}
 							className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] backdrop-blur-md transition ${
 								hasEmail
 									? 'bg-white/[0.18] hover:bg-white/25 active:scale-[0.98]'
@@ -557,6 +651,15 @@ export default function Contacts() {
 							: 'pb-8'
 					}`}
 				>
+					{contact.isMyCard && cloudHandle && (
+						<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
+							<div className={`text-[13px] ${subtleText} mb-0.5`}>iLmi Cloud</div>
+							<div className="text-[16px] leading-[22px] font-mono text-ios-blue select-text break-all">
+								{formatIlmiAddress(cloudHandle)}
+							</div>
+						</div>
+					)}
+
 					{contact.phone && (
 						<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
 							<div className={`text-[13px] ${subtleText} mb-0.5`}>mobile</div>
@@ -575,7 +678,7 @@ export default function Contacts() {
 							<div className={`text-[13px] ${subtleText} mb-0.5`}>email</div>
 							<button
 								type="button"
-								onClick={() => dispatchOpenApp('mail')}
+								onClick={() => openMailTo(contact.email.trim())}
 								className="text-[17px] leading-[22px] text-ios-blue hover:underline text-left select-text break-all"
 							>
 								{contact.email}
@@ -675,6 +778,149 @@ export default function Contacts() {
 							)}
 						</div>
 					)}
+				</div>
+			</div>
+		);
+	};
+
+	const renderCloudUserDetail = (user: DirectoryUser, isMobileLayout: boolean) => {
+		const addr = formatIlmiAddress(user.handle);
+		const initial = (user.displayName.trim().charAt(0) || user.handle.charAt(0) || '?').toUpperCase();
+		const alreadySaved = contacts.some(c => c.email.toLowerCase() === addr.toLowerCase());
+
+		return (
+			<div
+				className={`flex-1 min-h-0 overflow-y-auto ${
+					darkMode ? 'bg-[#000000]' : 'bg-[#f2f2f7]'
+				}`}
+			>
+				<div
+					className={`relative px-4 text-white overflow-hidden ${
+						isMobileLayout ? 'pt-5 pb-7' : 'pt-4 pb-6'
+					}`}
+					style={{
+						backgroundImage:
+							'linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.08) 40%, rgba(0,0,0,0.24) 100%), linear-gradient(155deg, #0a84ff 0%, #3b5998 100%)',
+					}}
+				>
+					<div
+						className={`relative z-10 flex items-center justify-between ${
+							isMobileLayout ? 'mb-6' : 'mb-5'
+						}`}
+					>
+						{isMobileLayout ? (
+							<button
+								type="button"
+								onClick={() => setMobileView('list')}
+								className="inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full bg-black/25 hover:bg-black/35 active:scale-[0.98] backdrop-blur-md text-[15px] font-medium text-white transition"
+							>
+								<ChevronLeft aria-hidden="true" className="w-4 h-4 -ml-0.5" />
+								<span>Contacts</span>
+							</button>
+						) : (
+							<span className="text-[12px] font-medium uppercase tracking-wider text-white/80">
+								iLmi Cloud Directory
+							</span>
+						)}
+						<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md text-[12px] font-medium text-white">
+							<span
+								aria-hidden="true"
+								className={`w-2 h-2 rounded-full ${user.online ? 'bg-emerald-400' : 'bg-white/50'}`}
+							/>
+							<span>{user.online ? 'Online' : 'Recent'}</span>
+						</span>
+					</div>
+
+					<div className="relative z-10 flex flex-col items-center text-center">
+						<div
+							aria-hidden="true"
+							className={`${
+								isMobileLayout ? 'w-[96px] h-[96px] text-[36px]' : 'w-[88px] h-[88px] text-[32px]'
+							} rounded-full overflow-hidden flex items-center justify-center font-semibold tracking-tight text-white border border-white/25 bg-white/15 shadow-lg mb-3.5`}
+						>
+							{user.avatarUrl ? (
+								// eslint-disable-next-line @next/next/no-img-element
+								<img
+									src={user.avatarUrl}
+									alt={user.displayName}
+									className="w-full h-full object-cover"
+								/>
+							) : (
+								<span>{initial}</span>
+							)}
+						</div>
+						<h2 className="text-[28px] leading-[34px] font-bold tracking-[0.01em] text-white break-words max-w-full">
+							{user.displayName}
+						</h2>
+						<p className="mt-1 text-[14px] font-mono text-white/85">{addr}</p>
+					</div>
+
+					<div className="relative z-10 mt-6 grid grid-cols-3 gap-2 max-w-sm mx-auto">
+						<button
+							type="button"
+							onClick={() => openMessagesTo(addr)}
+							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+						>
+							<MessageCircle aria-hidden="true" className="w-5 h-5 text-white" />
+							<span className="text-[11px] font-medium text-white/95">message</span>
+						</button>
+						<button
+							type="button"
+							onClick={() => openMailTo(addr)}
+							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+						>
+							<Mail aria-hidden="true" className="w-5 h-5 text-white" />
+							<span className="text-[11px] font-medium text-white/95">mail</span>
+						</button>
+						<button
+							type="button"
+							onClick={() => handleSaveCloudUserToContacts(user)}
+							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+						>
+							{alreadySaved ? (
+								<Check aria-hidden="true" className="w-5 h-5 text-white" />
+							) : (
+								<UserPlus aria-hidden="true" className="w-5 h-5 text-white" />
+							)}
+							<span className="text-[11px] font-medium text-white/95">
+								{alreadySaved ? 'saved' : 'save'}
+							</span>
+						</button>
+					</div>
+				</div>
+
+				<div className="px-4 pt-4 pb-8 space-y-3 max-w-2xl mx-auto">
+					<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
+						<div className={`text-[13px] ${subtleText} mb-0.5`}>iLmi address</div>
+						<button
+							type="button"
+							onClick={() => openMailTo(addr)}
+							className="text-[17px] leading-[22px] font-mono text-ios-blue hover:underline text-left select-text break-all"
+						>
+							{addr}
+						</button>
+					</div>
+
+					<div className={`${cardBg} rounded-[14px] overflow-hidden`}>
+						<button
+							type="button"
+							onClick={() => openMessagesTo(addr)}
+							className={`w-full px-4 py-3 text-left text-[17px] leading-[22px] text-ios-blue active:scale-[0.99] transition border-b ${dividerColor} ${
+								darkMode ? 'hover:bg-white/[0.04]' : 'hover:bg-black/[0.03]'
+							}`}
+						>
+							Send Live Message
+						</button>
+						<button
+							type="button"
+							onClick={() => openMailTo(addr)}
+							className={`w-full px-4 py-3 text-left text-[17px] leading-[22px] text-ios-blue active:scale-[0.99] transition ${
+								darkMode ? 'hover:bg-white/[0.04]' : 'hover:bg-black/[0.03]'
+							}`}
+						>
+							Send Live Mail
+						</button>
+					</div>
 				</div>
 			</div>
 		);
@@ -868,7 +1114,9 @@ export default function Contacts() {
 		>
 			{/* MOBILE (< @xl): Authentic iOS 18 Contacts */}
 			<div className="flex flex-col flex-1 min-h-0 @xl:hidden">
-				{mobileView === 'detail' && selectedContact ? (
+				{mobileView === 'detail' && selectedCloudUser ? (
+					renderCloudUserDetail(selectedCloudUser, true)
+				) : mobileView === 'detail' && selectedContact ? (
 					renderContactDetail(selectedContact, true)
 				) : mobileView === 'lists' ? (
 					<div
@@ -1009,17 +1257,68 @@ export default function Contacts() {
 								</button>
 							</div>
 							<h1 className="text-ios-large-title tracking-tight mt-0.5 mb-2">
-								{activeList === 'icloud' ? 'All iCloud' : 'Contacts'}
+								{activeList === 'ilmi'
+									? 'iLmi Cloud'
+									: activeList === 'icloud'
+										? 'All iCloud'
+										: 'Contacts'}
 							</h1>
 							{renderSearchInput('contacts-search-mobile')}
 						</div>
 
 						{renderBanner()}
 
-						{/* Scrollable My Card + Full-bleed Alphabetical Sections with overlaid A-Z Index */}
+						{/* Scrollable My Card + Live iLmi Directory + Full-bleed Alphabetical Sections */}
 						<div className="relative flex-1 min-h-0 flex flex-col">
 							<div className="flex-1 min-h-0 overflow-y-auto pb-[max(env(safe-area-inset-bottom),2rem)]">
-								{myCard && renderMyCardRow(myCard, true)}
+								{activeList !== 'ilmi' && myCard && renderMyCardRow(myCard, true)}
+
+								{cloudUsers.length > 0 && (
+									<div>
+										<div
+											className={`sticky top-0 z-10 w-full h-[28px] flex items-center justify-between px-4 text-[13px] font-bold border-b ${
+												darkMode
+													? 'bg-[#1c1c1e] text-ios-blue border-[#38383a]/70'
+													: 'bg-[#f2f2f7] text-ios-blue border-[#c6c6c8]/50'
+											}`}
+										>
+											<span>iLmi Cloud (@ilmi.os)</span>
+											<span className="text-[11px] font-medium opacity-75">
+												{cloudUsers.filter(u => u.online).length} online
+											</span>
+										</div>
+										<div>
+											{cloudUsers.map(user => (
+												<button
+													key={user.handle}
+													type="button"
+													onClick={() => handleSelectCloudUser(user.handle, true)}
+													className={`w-full pl-4 pr-7 py-2.5 flex items-center justify-between text-left border-b ${dividerColor} transition active:scale-[0.99] ${
+														darkMode ? 'hover:bg-[#1c1c1e]' : 'hover:bg-[#f2f2f7]'
+													}`}
+												>
+													<div className="flex items-center gap-2.5 min-w-0">
+														<span
+															aria-hidden="true"
+															className={`w-2 h-2 rounded-full shrink-0 ${
+																user.online ? 'bg-ios-green' : 'bg-[#8e8e93]/50'
+															}`}
+														/>
+														<div className="min-w-0">
+															<div className="text-[16px] font-medium truncate">
+																{user.displayName}
+															</div>
+															<div className={`text-[12px] font-mono truncate ${subtleText}`}>
+																@{user.handle}
+															</div>
+														</div>
+													</div>
+													<ChevronRight aria-hidden="true" className={`w-4 h-4 shrink-0 ${subtleText}`} />
+												</button>
+											))}
+										</div>
+									</div>
+								)}
 
 								{sections.length === 0 && !myCard ? (
 									renderListEmptyState()
@@ -1156,6 +1455,57 @@ export default function Contacts() {
 							</div>
 						)}
 
+						{cloudUsers.length > 0 && (
+							<div className={`pb-2 border-b ${dividerColor} space-y-1`}>
+								<div className="px-2.5 py-0.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ios-blue">
+									<span>iLmi Cloud</span>
+									<span className="font-normal opacity-80">
+										{cloudUsers.filter(u => u.online).length} online
+									</span>
+								</div>
+								<div className="space-y-0.5">
+									{cloudUsers.map(user => {
+										const isSelected = selectedCloudHandle === user.handle;
+										return (
+											<button
+												key={user.handle}
+												type="button"
+												onClick={() => handleSelectCloudUser(user.handle, false)}
+												className={`w-full px-2.5 py-1.5 rounded-md text-left transition active:scale-[0.99] flex items-center justify-between gap-2 ${
+													isSelected
+														? 'bg-ios-blue text-white font-medium'
+														: darkMode
+															? 'text-white/90 hover:bg-white/[0.06]'
+															: 'text-[#1c1c1e] hover:bg-black/[0.05]'
+												}`}
+											>
+												<span className="flex items-center gap-2 min-w-0">
+													<span
+														aria-hidden="true"
+														className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+															user.online
+																? isSelected
+																	? 'bg-white'
+																	: 'bg-ios-green'
+																: 'bg-[#8e8e93]/60'
+														}`}
+													/>
+													<span className="text-[13px] truncate">{user.displayName}</span>
+												</span>
+												<span
+													className={`text-[10px] font-mono shrink-0 ${
+														isSelected ? 'text-white/80' : subtleText
+													}`}
+												>
+													@{user.handle}
+												</span>
+											</button>
+										);
+									})}
+								</div>
+							</div>
+						)}
+
 						{sections.length === 0 && !myCard ? (
 							renderListEmptyState()
 						) : (
@@ -1217,7 +1567,11 @@ export default function Contacts() {
 
 				{/* Right Detail Pane */}
 				<section className="flex-1 min-w-0 flex flex-col min-h-0">
-					{selectedContact ? renderContactDetail(selectedContact, false) : renderEmptyDetail()}
+					{selectedCloudUser
+						? renderCloudUserDetail(selectedCloudUser, false)
+						: selectedContact
+							? renderContactDetail(selectedContact, false)
+							: renderEmptyDetail()}
 				</section>
 			</div>
 

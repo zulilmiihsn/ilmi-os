@@ -3,7 +3,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSettingsStore } from '../../../stores/settings';
 import { useNotificationsStore } from '../../../stores/notifications';
-import { CLOUD_MESSAGES_EVENT, useCloudStore } from '../../../stores/cloud';
+import {
+	CLOUD_MESSAGES_EVENT,
+	MESSAGES_DM_EVENT,
+	consumePendingMessagesDmTo,
+	useCloudStore,
+} from '../../../stores/cloud';
 import {
 	buildDirectoryUsers,
 	parseIlmiAddress,
@@ -74,6 +79,37 @@ export default function Messages() {
 			}
 		};
 		window.addEventListener(CLOUD_MESSAGES_EVENT, onCloudUpdate);
+
+		const openDmTarget = (addr: string) => {
+			const peerHandle = parseIlmiAddress(addr);
+			const existing = peerHandle
+				? convosRef.current.find(
+						c => c.id === `cloud:${peerHandle}` || parseIlmiAddress(c.name) === peerHandle
+					)
+				: null;
+			setDraft('');
+			setRecipientError(null);
+			if (existing) {
+				setView({ name: 'chat', id: existing.id });
+			} else {
+				setDraftTo(addr);
+				setView({ name: 'new' });
+			}
+		};
+
+		const onDmEvent = (e: Event) => {
+			const addr = (e as CustomEvent<string>).detail;
+			if (typeof addr === 'string' && addr.trim()) {
+				openDmTarget(addr.trim());
+			}
+		};
+		window.addEventListener(MESSAGES_DM_EVENT, onDmEvent);
+
+		const pendingDm = consumePendingMessagesDmTo();
+		if (pendingDm) {
+			openDmTarget(pendingDm);
+		}
+
 		if (useCloudStore.getState().configured) {
 			void useCloudStore.getState().syncNow();
 		}
@@ -81,6 +117,7 @@ export default function Messages() {
 		const timers = replyTimersRef.current;
 		return () => {
 			window.removeEventListener(CLOUD_MESSAGES_EVENT, onCloudUpdate);
+			window.removeEventListener(MESSAGES_DM_EVENT, onDmEvent);
 			timers.forEach(t => clearTimeout(t));
 			timers.length = 0;
 		};
