@@ -270,3 +270,93 @@
 .sheet-close {
 	animation: slideOutToBottomFull 0.4s cubic-bezier(0.19, 1, 0.22, 1) forwards !important;
 }
+
+/* ============================================================================
+ * Two-Tier Apple Motion System (GPU-only transform + opacity)
+ * Tier 1 (Fast): 170-200ms snappy micro-interactions, tabs, trays, controls
+ * Tier 2 (Smooth): 320-360ms fluid sheets, modals, overlays, notifications
+ * ============================================================================ */
+:root {
+	--motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+	--motion-fast: 180ms;
+	--motion-smooth: 340ms;
+}
+
+@keyframes appleFastEnter {
+	from {
+		opacity: 0;
+		transform: translate3d(0, 6px, 0) scale(0.985);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+}
+
+@keyframes appleSmoothSheet {
+	from {
+		opacity: 0;
+		transform: translate3d(0, 16px, 0) scale(0.975);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+}
+
+@keyframes appleFastExit {
+	from {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translate3d(0, 6px, 0) scale(0.985);
+	}
+}
+
+@keyframes appleSmoothSheetExit {
+	from {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translate3d(0, 14px, 0) scale(0.975);
+	}
+}
+
+.motion-fast-enter {
+	animation: appleFastEnter var(--motion-fast) var(--motion-ease) both;
+}
+
+.motion-fast-exit {
+	animation: appleFastExit 160ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+.motion-smooth-sheet {
+	animation: appleSmoothSheet var(--motion-smooth) var(--motion-ease) both;
+}
+
+.motion-smooth-sheet-exit {
+	animation: appleSmoothSheetExit 220ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+.motion-smooth-fade {
+	animation: fadeIn 260ms var(--motion-ease) both;
+}
+
+.motion-smooth-fade-out {
+	animation: fadeOut 200ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.motion-fast-enter,
+	.motion-fast-exit,
+	.motion-smooth-sheet,
+	.motion-smooth-sheet-exit,
+	.motion-smooth-fade,
+	.motion-smooth-fade-out {
+		animation: none;
+	}
+}

@@ -113,24 +113,8 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 					internalRef.current.style.opacity = String(opacity);
 					if (backdropRef.current) {
 						const remaining = Math.max(0, 1 - progress);
-						const blurPx = remaining > 0.02 ? Math.max(2, Math.round(remaining * 16) * 2) : 0;
-						const satPct = 100 + Math.round(remaining * 8) * 10;
-						const filterVal = blurPx > 0 ? `blur(${blurPx}px) saturate(${satPct}%)` : 'none';
 						backdropRef.current.style.transition = 'none';
-						backdropRef.current.style.opacity = '1';
-						if (backdropRef.current.dataset.lastFilter !== filterVal) {
-							backdropRef.current.dataset.lastFilter = filterVal;
-							backdropRef.current.style.backdropFilter = filterVal;
-							(
-								backdropRef.current.style as CSSStyleDeclaration & {
-									webkitBackdropFilter?: string;
-								}
-							).webkitBackdropFilter = filterVal;
-						}
-						const bg = `rgba(12, 12, 18, ${(0.34 * remaining).toFixed(2)})`;
-						if (backdropRef.current.style.backgroundColor !== bg) {
-							backdropRef.current.style.backgroundColor = bg;
-						}
+						backdropRef.current.style.opacity = remaining.toFixed(3);
 					}
 				} else {
 					// Subtle downward elastic rubber-band resistance
@@ -273,7 +257,7 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 							onClose();
 						}
 					}}
-					className={`ios-control-center ios-cc-panel ${isOpen ? 'ios-cc-panel-open' : ''} fixed inset-0 z-90 flex flex-col justify-between px-4 pt-[max(env(safe-area-inset-top),3.25rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] select-none overflow-y-auto focus:outline-none`}
+					className={`ios-control-center ios-cc-panel ${isOpen ? 'ios-cc-panel-open' : ''} fixed inset-0 z-90 flex flex-col justify-between px-4 pt-[max(env(safe-area-inset-top),3.25rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] select-none overflow-y-auto overflow-x-hidden scrollbar-hide focus:outline-none`}
 					onTouchStart={handleTouchStart}
 					onTouchMove={handleTouchMove}
 					onTouchEnd={handleTouchEnd}

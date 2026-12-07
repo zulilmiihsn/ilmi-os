@@ -115,7 +115,7 @@ function HomeScreenPages({
 				</div>
 
 				{/* Page 1 */}
-				<div className="ios-app-grid-page w-screen h-full px-4">
+				<div style={{ contain: 'layout style' }} className="ios-app-grid-page w-screen h-full px-4">
 					<SortableContext items={page1Items} strategy={rectSortingStrategy}>
 						<div className="grid grid-cols-4 gap-5">
 							{page1Items.map(id => (

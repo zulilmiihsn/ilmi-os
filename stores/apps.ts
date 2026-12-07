@@ -173,7 +173,7 @@ const defaultApps: AppMetadata[] = [
 		platform: 'both',
 		showInDock: false,
 		showOnDesktop: true,
-		defaultSize: { width: 760, height: 540 },
+		defaultSize: { width: 800, height: 590 },
 	},
 	{
 		id: 'files',

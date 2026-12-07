@@ -108,7 +108,7 @@ function AppIcon({
 							width={64}
 							height={64}
 							draggable={false}
-							className="w-16 h-16 rounded-[22.5%] overflow-hidden drop-shadow-lg select-none"
+							className="w-16 h-16 rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.3)] select-none"
 							style={{ width: 'auto', height: 'auto' }}
 							unoptimized
 						/>
@@ -121,20 +121,20 @@ function AppIcon({
 					<>
 						{app.id === 'calendar' ? (
 							<>
-								<LiveCalendarIcon className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] overflow-hidden" />
+								<LiveCalendarIcon className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.28)]" />
 								<span
 									style={{ fontSize: '11.5px', letterSpacing: '-0.01em', maxWidth: '78px' }}
-									className="font-medium text-white drop-shadow-md text-center leading-tight truncate"
+									className="font-medium text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)] text-center leading-tight truncate"
 								>
 									{app.name}
 								</span>
 							</>
 						) : app.id === 'clock' ? (
 							<>
-								<LiveClockIcon className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] overflow-hidden" />
+								<LiveClockIcon className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.28)]" />
 								<span
 									style={{ fontSize: '11.5px', letterSpacing: '-0.01em', maxWidth: '78px' }}
-									className="font-medium text-white drop-shadow-md text-center leading-tight truncate"
+									className="font-medium text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)] text-center leading-tight truncate"
 								>
 									{app.name}
 								</span>
@@ -147,13 +147,13 @@ function AppIcon({
 									width={64}
 									height={64}
 									draggable={false}
-									className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] overflow-hidden drop-shadow-lg select-none"
+									className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.28)] select-none"
 									style={{ width: '100%', height: 'auto' }}
 									unoptimized
 								/>
 								<span
 									style={{ fontSize: '11.5px', letterSpacing: '-0.01em', maxWidth: '78px' }}
-									className="font-medium text-white drop-shadow-md text-center leading-tight truncate"
+									className="font-medium text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)] text-center leading-tight truncate"
 								>
 									{app.name}
 								</span>
@@ -161,11 +161,11 @@ function AppIcon({
 						) : (
 							<>
 								<div className="ios-app-box w-full aspect-square rounded-[22.5%] flex items-center justify-center mb-1.5 max-w-[64px] mx-auto">
-									<AppWindow aria-hidden="true" size={30} className="text-white drop-shadow-lg" />
+									<AppWindow aria-hidden="true" size={30} className="text-white" />
 								</div>
 								<span
 									style={{ fontSize: '11.5px', letterSpacing: '-0.01em', maxWidth: '78px' }}
-									className="font-medium text-white drop-shadow-md text-center leading-tight truncate"
+									className="font-medium text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)] text-center leading-tight truncate"
 								>
 									{app.name}
 								</span>

@@ -19,8 +19,8 @@
 
 .ios-app-box {
 	background: rgba(255, 255, 255, 0.15);
-	backdrop-filter: blur(20px) saturate(180%);
 	-webkit-backdrop-filter: blur(20px) saturate(180%);
+	backdrop-filter: blur(20px) saturate(180%);
 	border-radius: 20px;
 	border: 1px solid rgba(255, 255, 255, 0.2);
 	box-shadow:
@@ -103,25 +103,23 @@
 	}
 }
 
-/* iOS App Open / Close Animations */
+/* iOS App Open / Close Animations (GPU-only transform + opacity — zero border-radius repaint) */
 @keyframes ios-app-open {
 	0% {
 		opacity: 0;
-		transform: scale(0.28);
-		border-radius: 38px;
+		transform: scale3d(0.76, 0.76, 1);
 	}
-	28% {
+	32% {
 		opacity: 1;
 	}
 	100% {
 		opacity: 1;
-		transform: scale(1);
-		border-radius: 0px;
+		transform: scale3d(1, 1, 1);
 	}
 }
 
 .ios-app-opening {
-	animation: ios-app-open 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation: ios-app-open 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 	will-change: transform, opacity;
 }
 
@@ -136,8 +134,8 @@
 
 .ios-widget-box {
 	background: rgba(255, 255, 255, 0.15);
-	backdrop-filter: blur(12px) saturate(150%);
 	-webkit-backdrop-filter: blur(12px) saturate(150%);
+	backdrop-filter: blur(12px) saturate(150%);
 	border-radius: 20px;
 	border: 1px solid rgba(255, 255, 255, 0.2);
 }

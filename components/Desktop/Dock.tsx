@@ -19,10 +19,10 @@ import { requestFinderNavigation } from '../Apps/Finder/finderNavigation';
 import { LiveCalendarIcon, LiveClockIcon } from '../Mobile/LiveAppIcon';
 import LaunchpadOverlay, { getMacosDisplayName } from './LaunchpadOverlay';
 
-// Configuration for dock physics
+// Configuration for dock physics (GPU transform-only magnification — zero layout reflow)
 const BASE_SIZE = 48; // Base size of icons in px
-const MAX_SCALE = 1.6; // Maximum scale factor (1.6x)
-const INFLUENCE_RADIUS = 150; // Distance of effect in px
+const MAX_SCALE = 1.48; // Maximum scale factor (pure GPU transform)
+const INFLUENCE_RADIUS = 140; // Distance of effect in px
 
 type DockContextMenuState =
 	| {
@@ -409,8 +409,8 @@ function Dock() {
 		});
 	}, []);
 
-	// Physics Animation Logic (caches resting icon centers on mouseenter to avoid
-	// 15x forced synchronous getBoundingClientRect() reflows per pointer frame)
+	// Pure GPU-composited Dock magnification: keeps fixed 48x48 layout boxes (0 layout
+	// reflows per frame) and applies translate3d + scale on the compositor thread.
 	useEffect(() => {
 		const dock = dockRef.current;
 		if (!dock) return;
@@ -424,11 +424,15 @@ function Dock() {
 				const rect = icon.getBoundingClientRect();
 				next.push({ icon, centerX: rect.left + rect.width / 2 });
 			});
+			next.sort((a, b) => a.centerX - b.centerX);
 			cachedCenters = next;
 		};
 
 		const handleMouseEnter = () => {
 			refreshCenters();
+			iconRefs.current.forEach(icon => {
+				icon.style.willChange = 'transform';
+			});
 		};
 
 		const handleMouseMove = (e: MouseEvent) => {
@@ -439,11 +443,16 @@ function Dock() {
 			rafId = requestAnimationFrame(() => {
 				rafId = 0;
 				const list = cachedCenters;
-				if (!list) return;
+				if (!list || list.length === 0) return;
 
+				const scales = new Array<number>(list.length);
+				let totalExtra = 0;
 				for (let i = 0; i < list.length; i++) {
 					const entry = list[i];
-					if (!entry) continue;
+					if (!entry) {
+						scales[i] = 1;
+						continue;
+					}
 					const distance = Math.abs(mouseX - entry.centerX);
 					let scale = 1;
 					if (distance < INFLUENCE_RADIUS) {
@@ -451,10 +460,28 @@ function Dock() {
 						const eased = Math.sin((closeness * Math.PI) / 2);
 						scale = 1 + (MAX_SCALE - 1) * eased;
 					}
-					const next = `${Math.round(BASE_SIZE * scale)}px`;
-					if (entry.icon.style.width !== next) {
-						entry.icon.style.width = next;
-						entry.icon.style.height = next;
+					scales[i] = scale;
+					totalExtra += (scale - 1) * BASE_SIZE * 0.45;
+				}
+
+				let accExtra = 0;
+				const halfTotal = totalExtra / 2;
+				for (let i = 0; i < list.length; i++) {
+					const entry = list[i];
+					const scale = scales[i] ?? 1;
+					if (!entry) continue;
+					const extra = (scale - 1) * BASE_SIZE * 0.45;
+					const shiftX = Math.round((accExtra + extra / 2 - halfTotal) * 10) / 10;
+					const liftY = Math.round(-(scale - 1) * 14 * 10) / 10;
+					accExtra += extra;
+
+					const nextTransform =
+						scale > 1.005 || Math.abs(shiftX) > 0.2
+							? `translate3d(${shiftX}px, ${liftY}px, 0) scale(${scale.toFixed(3)})`
+							: 'translate3d(0, 0, 0) scale(1)';
+					if (entry.icon.style.transform !== nextTransform) {
+						entry.icon.style.transform = nextTransform;
+						entry.icon.style.zIndex = scale > 1.05 ? String(Math.round(scale * 10)) : '';
 					}
 				}
 			});
@@ -467,13 +494,11 @@ function Dock() {
 			}
 			cachedCenters = null;
 
-			// Reset all to base size (smooth return via .macos-dock:not(:hover) .dock-item)
+			// Smooth GPU return via .macos-dock:not(:hover) .dock-item
 			iconRefs.current.forEach(icon => {
-				const base = `${BASE_SIZE}px`;
-				if (icon.style.width !== base) {
-					icon.style.width = base;
-					icon.style.height = base;
-				}
+				icon.style.transform = '';
+				icon.style.zIndex = '';
+				icon.style.willChange = '';
 			});
 		};
 
@@ -482,7 +507,7 @@ function Dock() {
 		};
 
 		dock.addEventListener('mouseenter', handleMouseEnter);
-		dock.addEventListener('mousemove', handleMouseMove);
+		dock.addEventListener('mousemove', handleMouseMove, { passive: true });
 		dock.addEventListener('mouseleave', handleMouseLeave);
 		window.addEventListener('resize', handleResize);
 

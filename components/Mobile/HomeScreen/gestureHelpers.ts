@@ -4,7 +4,9 @@ export function applyAppDragTransform(container: HTMLDivElement, swipeUpPx: numb
 	const progress = Math.min(100, (swipeUpPx / window.innerHeight) * 100);
 	const scale = Math.max(0.76, 1 - progress * 0.0045);
 	container.style.transform = `translate3d(0, -${progress}%, 0) scale(${scale})`;
-	container.style.borderRadius = `${Math.min(44, progress * 1.4)}px`;
+	if (!container.style.borderRadius) {
+		container.style.borderRadius = '32px';
+	}
 	container.style.opacity = progress > 75 ? String(Math.max(0, 1 - (progress - 75) / 25)) : '1';
 }
 
@@ -36,33 +38,25 @@ function getControlCenterBackdrop(panel: HTMLDivElement): HTMLElement | null {
 }
 
 function setBackdropProgress(el: HTMLElement, progress: number): void {
+	// Drive GPU-composited opacity over a constant blur radius (zero per-frame blur re-rasterization).
 	const clamped = Math.max(0, Math.min(1, progress));
-	// Quantize to 2px blur steps so Chromium reuses cached blur passes instead of
-	// recompiling a new Gaussian kernel every 0.1px during finger drag.
-	const blurPx = clamped > 0.02 ? Math.max(2, Math.round(clamped * 16) * 2) : 0;
-	const satPct = 100 + Math.round(clamped * 8) * 10;
-	const value = blurPx > 0 ? `blur(${blurPx}px) saturate(${satPct}%)` : 'none';
-	if (el.dataset.lastFilter !== value) {
-		el.dataset.lastFilter = value;
-		el.style.backdropFilter = value;
-		(el.style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter =
-			value;
+	const style = el.style as CSSStyleDeclaration & { webkitBackdropFilter?: string };
+	if (clamped > 0.01 && (!style.backdropFilter || style.backdropFilter === 'none')) {
+		style.backdropFilter = 'blur(32px) saturate(180%)';
+		style.webkitBackdropFilter = 'blur(32px) saturate(180%)';
 	}
-	const bg = `rgba(12, 12, 18, ${(0.34 * clamped).toFixed(2)})`;
-	if (el.style.backgroundColor !== bg) {
-		el.style.backgroundColor = bg;
-	}
+	style.opacity = clamped.toFixed(3);
 }
 
 function clearBackdropInline(el: HTMLElement): void {
-	delete el.dataset.lastFilter;
-	el.style.transition = '';
-	el.style.opacity = '';
-	el.style.visibility = '';
-	el.style.pointerEvents = '';
-	el.style.backdropFilter = '';
-	(el.style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter = '';
-	el.style.backgroundColor = '';
+	const style = el.style as CSSStyleDeclaration & { webkitBackdropFilter?: string };
+	style.transition = '';
+	style.opacity = '';
+	style.visibility = '';
+	style.pointerEvents = '';
+	style.backdropFilter = '';
+	style.webkitBackdropFilter = '';
+	style.backgroundColor = '';
 }
 
 export function findAppIconElement(appId: string): HTMLElement | null {
@@ -89,21 +83,17 @@ export function trackTopPanelPull(panel: HTMLDivElement | null | undefined, clie
 	cancelTopPanelRelease(panel);
 	const backdrop = getControlCenterBackdrop(panel);
 	if (backdrop) {
-		// Authentic iOS 18 Control Center: true progressive lens blur (0px -> 32px) synced to finger,
-		// avoiding double-exposure ghosting from semi-transparent full-blur layers.
 		const pullDistance = Math.min(280, Math.max(180, window.innerHeight * 0.36));
 		const rawProgress = Math.max(0, Math.min(1, clientY / pullDistance));
 		const progress = 1 - Math.pow(1 - rawProgress, 1.35);
 
 		backdrop.style.visibility = 'visible';
 		backdrop.style.transition = 'none';
-		backdrop.style.opacity = '1';
 		setBackdropProgress(backdrop, progress);
 		backdrop.style.pointerEvents = 'auto';
 
 		const offsetY = -32 * (1 - progress);
 		const scale = 0.94 + 0.06 * progress;
-		panel.style.contentVisibility = 'visible';
 		panel.style.visibility = 'visible';
 		panel.style.transition = 'none';
 		panel.style.transform = `translate3d(0, ${offsetY}px, 0) scale(${scale})`;
@@ -113,7 +103,6 @@ export function trackTopPanelPull(panel: HTMLDivElement | null | undefined, clie
 	}
 
 	const translateY = Math.min(0, clientY - window.innerHeight);
-	panel.style.contentVisibility = 'visible';
 	panel.style.visibility = 'visible';
 	panel.style.transition = 'none';
 	panel.style.transform = `translate3d(0, ${translateY}px, 0)`;
@@ -134,13 +123,10 @@ export function releaseTopPanel(
 		triggerHaptic('light');
 		if (backdrop) {
 			backdrop.style.visibility = 'visible';
-			backdrop.style.opacity = '1';
-			backdrop.style.transition =
-				'backdrop-filter 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.28s ease';
+			backdrop.style.transition = 'opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1)';
 			setBackdropProgress(backdrop, 1);
 			backdrop.style.pointerEvents = 'auto';
 		}
-		panel.style.contentVisibility = 'visible';
 		panel.style.visibility = 'visible';
 		panel.style.transition =
 			'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
@@ -153,7 +139,6 @@ export function releaseTopPanel(
 				? isPanelCurrentlyOpen()
 				: panel.getAttribute('aria-hidden') !== 'true';
 			if (!stillOpen) return;
-			panel.style.contentVisibility = '';
 			panel.style.transition = '';
 			panel.style.transform = '';
 			panel.style.opacity = '';
@@ -166,10 +151,8 @@ export function releaseTopPanel(
 	}
 
 	if (backdrop) {
-		backdrop.style.transition =
-			'backdrop-filter 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.26s ease, opacity 0.26s ease';
+		backdrop.style.transition = 'opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
 		setBackdropProgress(backdrop, 0);
-		backdrop.style.opacity = '0';
 		backdrop.style.pointerEvents = 'none';
 	}
 	panel.style.transition =
@@ -185,7 +168,6 @@ export function releaseTopPanel(
 			? !isPanelCurrentlyOpen()
 			: panel.getAttribute('aria-hidden') === 'true';
 		if (!stillClosed) return;
-		panel.style.contentVisibility = '';
 		panel.style.transition = '';
 		panel.style.transform = backdrop ? '' : 'translate3d(0, -100%, 0)';
 		panel.style.opacity = backdrop ? '' : '0';

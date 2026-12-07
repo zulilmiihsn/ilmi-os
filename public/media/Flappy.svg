@@ -14,28 +14,33 @@
       <stop offset="0%" stop-color="#fde047"/>
       <stop offset="100%" stop-color="#f59e0b"/>
     </linearGradient>
+    <clipPath id="flp-clip">
+      <rect width="120" height="120" rx="26"/>
+    </clipPath>
   </defs>
-  <rect width="120" height="120" rx="26" fill="url(#flp-sky)"/>
-  <!-- Soft cloud accents -->
-  <ellipse cx="32" cy="30" rx="18" ry="8" fill="#ffffff" fill-opacity="0.45"/>
-  <ellipse cx="90" cy="40" rx="15" ry="6.5" fill="#ffffff" fill-opacity="0.35"/>
-  <!-- Stylized green pipe bottom-right -->
-  <rect x="78" y="82" width="22" height="38" fill="url(#flp-pipe)"/>
-  <rect x="74" y="75" width="30" height="10" rx="3" fill="url(#flp-pipe)" stroke="#14532d" stroke-width="1.5"/>
-  <!-- Ground band -->
-  <path d="M0 102 H120 V94 C120 108.359 108.359 120 94 120 H26 C11.641 120 0 108.359 0 94 Z" fill="#eab308"/>
-  <rect x="0" y="98" width="120" height="6" fill="#22c55e"/>
-  <!-- Crisp geometric Flappy Bird -->
-  <g transform="translate(52 56) rotate(-10)">
-    <ellipse cx="0" cy="0" rx="21" ry="17" fill="url(#flp-bird)" stroke="#78350f" stroke-width="2.4"/>
-    <!-- Belly -->
-    <ellipse cx="3" cy="6" rx="13" ry="8" fill="#fef9c3"/>
-    <!-- Wing -->
-    <ellipse cx="-8" cy="2" rx="10" ry="6.5" fill="#ffffff" stroke="#78350f" stroke-width="2"/>
-    <!-- Eye -->
-    <circle cx="9" cy="-5" r="5.5" fill="#ffffff" stroke="#78350f" stroke-width="1.8"/>
-    <circle cx="11" cy="-5" r="2.3" fill="#18181b"/>
-    <!-- Beak -->
-    <path d="M17 -2 L28 2 L17 7 Z" fill="#f97316" stroke="#78350f" stroke-width="1.8" stroke-linejoin="round"/>
+  <g clip-path="url(#flp-clip)">
+    <rect width="120" height="120" fill="url(#flp-sky)"/>
+    <!-- Soft cloud accents -->
+    <ellipse cx="32" cy="30" rx="18" ry="8" fill="#ffffff" fill-opacity="0.45"/>
+    <ellipse cx="90" cy="40" rx="15" ry="6.5" fill="#ffffff" fill-opacity="0.35"/>
+    <!-- Stylized green pipe bottom-right -->
+    <rect x="78" y="82" width="22" height="38" fill="url(#flp-pipe)"/>
+    <rect x="74" y="75" width="30" height="10" rx="3" fill="url(#flp-pipe)" stroke="#14532d" stroke-width="1.5"/>
+    <!-- Ground band -->
+    <rect x="0" y="102" width="120" height="18" fill="#eab308"/>
+    <rect x="0" y="98" width="120" height="6" fill="#22c55e"/>
+    <!-- Crisp geometric Flappy Bird -->
+    <g transform="translate(52 56) rotate(-10)">
+      <ellipse cx="0" cy="0" rx="21" ry="17" fill="url(#flp-bird)" stroke="#78350f" stroke-width="2.4"/>
+      <!-- Belly -->
+      <ellipse cx="3" cy="6" rx="13" ry="8" fill="#fef9c3"/>
+      <!-- Wing -->
+      <ellipse cx="-8" cy="2" rx="10" ry="6.5" fill="#ffffff" stroke="#78350f" stroke-width="2"/>
+      <!-- Eye -->
+      <circle cx="9" cy="-5" r="5.5" fill="#ffffff" stroke="#78350f" stroke-width="1.8"/>
+      <circle cx="11" cy="-5" r="2.3" fill="#18181b"/>
+      <!-- Beak -->
+      <path d="M17 -2 L28 2 L17 7 Z" fill="#f97316" stroke="#78350f" stroke-width="1.8" stroke-linejoin="round"/>
+    </g>
   </g>
 </svg>

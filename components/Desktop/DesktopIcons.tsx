@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import Image from 'next/image';
 import {
@@ -145,7 +145,7 @@ function MacFileIcon({ name }: { name: string }) {
 	);
 }
 
-export default function DesktopIcons({
+function DesktopIcons({
 	selectedId: controlledSelectedId,
 	onSelectId,
 }: DesktopIconsProps = {}) {
@@ -524,3 +524,5 @@ export default function DesktopIcons({
 		</>
 	);
 }
+
+export default memo(DesktopIcons);

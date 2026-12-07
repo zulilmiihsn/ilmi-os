@@ -28,7 +28,7 @@ const WindowAppBody = memo(function WindowAppBody({
 	appName: string | undefined;
 }) {
 	return (
-		<div className="absolute inset-0 overflow-auto macos-scrollbar">
+		<div className="absolute inset-0 overflow-hidden">
 			{Component ? (
 				<Component />
 			) : (
