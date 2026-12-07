@@ -88,9 +88,39 @@ export default function Maps() {
 		}
 	}, [cloudConfigured, refreshMapPins]);
 	const searchSeq = useRef(0);
+	const userInteractedRef = useRef(false);
 	const placesCorruptedRef = useRef(false);
 	const savedPlacesRef = useRef<SavedPlace[]>([]);
 	const recentPlacesRef = useRef<SavedPlace[]>([]);
+
+	// Default to the user's live geolocation on open; fall back cleanly to Samarinda (DEFAULT_CENTER).
+	useEffect(() => {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+		let cancelled = false;
+		navigator.geolocation.getCurrentPosition(
+			pos => {
+				if (cancelled) return;
+				const { latitude, longitude } = pos.coords;
+				if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+				const loc = { lat: latitude, lon: longitude };
+				setUserLocation(loc);
+				if (!userInteractedRef.current) {
+					setCenter(loc);
+					setZoom(14);
+				}
+			},
+			() => {
+				// Permission denied / unavailable -> stay on Samarinda fallback
+				if (cancelled || userInteractedRef.current) return;
+				setCenter({ lat: DEFAULT_CENTER.lat, lon: DEFAULT_CENTER.lon });
+				setZoom(DEFAULT_CENTER.zoom);
+			},
+			{ timeout: 5000, maximumAge: 60_000 }
+		);
+		return () => {
+			cancelled = true;
+		};
+	}, []);
 
 	useEffect(() => {
 		const res = loadMapsPlacesResult();
@@ -126,6 +156,7 @@ export default function Maps() {
 
 	const handleSelectPlace = useCallback(
 		(place: MapPlace) => {
+			userInteractedRef.current = true;
 			triggerHaptic('light');
 			setSelectedVisitorHandle(null);
 			setCheckInFeedback(null);
@@ -140,6 +171,7 @@ export default function Maps() {
 	);
 
 	const handleSelectVisitorPin = useCallback((pin: VisitorMapPin) => {
+		userInteractedRef.current = true;
 		triggerHaptic('light');
 		setSelectedPlace(null);
 		setShowDirections(false);
@@ -208,7 +240,13 @@ export default function Maps() {
 		persistPlaces(savedPlacesRef.current, []);
 	}, [persistPlaces]);
 
+	const handleMoveCenter = useCallback((next: { lat: number; lon: number }) => {
+		userInteractedRef.current = true;
+		setCenter(next);
+	}, []);
+
 	const handleLocateUser = useCallback(() => {
+		userInteractedRef.current = true;
 		triggerHaptic('light');
 		if (typeof navigator !== 'undefined' && navigator.geolocation) {
 			navigator.geolocation.getCurrentPosition(
@@ -310,7 +348,7 @@ export default function Maps() {
 				selectedVisitorHandle={selectedVisitorHandle}
 				onSelectVisitorPin={handleSelectVisitorPin}
 				showDirections={showDirections}
-				onMoveCenter={setCenter}
+				onMoveCenter={handleMoveCenter}
 				onChangeZoom={setZoom}
 			/>
 

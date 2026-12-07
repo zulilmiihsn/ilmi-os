@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	DEFAULT_CENTER,
 	computeVisibleTiles,
 	estimateDriveMinutes,
 	formatDistance,
@@ -67,5 +68,10 @@ describe('Maps Web Mercator math & Nominatim parsing', () => {
 			subtitle: 'Gambir, Central Jakarta, Indonesia',
 		});
 		expect(parseNominatimResults('invalid')).toEqual([]);
+	});
+
+	it('defaults fallback map center to Samarinda, East Kalimantan', () => {
+		expect(DEFAULT_CENTER.lat).toBeCloseTo(-0.5022, 3);
+		expect(DEFAULT_CENTER.lon).toBeCloseTo(117.1536, 3);
 	});
 });

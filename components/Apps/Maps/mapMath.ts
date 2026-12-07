@@ -17,9 +17,17 @@ export interface TileSpec {
 export const TILE_SIZE = 256;
 export const MIN_ZOOM = 2;
 export const MAX_ZOOM = 18;
-export const DEFAULT_CENTER = { lat: -6.1754, lon: 106.8272, zoom: 13 }; // Jakarta (Monas)
+export const DEFAULT_CENTER = { lat: -0.5022, lon: 117.1536, zoom: 13 }; // Samarinda, East Kalimantan
 
 export const CURATED_PLACES: MapPlace[] = [
+	{
+		id: 'samarinda',
+		name: 'Tepian Mahakam, Samarinda',
+		subtitle: 'Samarinda, East Kalimantan, Indonesia',
+		category: 'Waterfront',
+		lat: -0.5022,
+		lon: 117.1536,
+	},
 	{
 		id: 'monas',
 		name: 'Monas (National Monument)',
@@ -60,10 +68,10 @@ export const FAVORITE_PLACES: { kind: 'home' | 'work'; place: MapPlace }[] = [
 		place: {
 			id: 'fav-home',
 			name: 'Home',
-			subtitle: 'Menteng, Central Jakarta',
+			subtitle: 'Samarinda, East Kalimantan',
 			category: 'Favorite',
-			lat: -6.1944,
-			lon: 106.8355,
+			lat: -0.5022,
+			lon: 117.1536,
 		},
 	},
 	{
@@ -71,10 +79,10 @@ export const FAVORITE_PLACES: { kind: 'home' | 'work'; place: MapPlace }[] = [
 		place: {
 			id: 'fav-work',
 			name: 'Work',
-			subtitle: 'SCBD, South Jakarta',
+			subtitle: 'Samarinda Kota, East Kalimantan',
 			category: 'Favorite',
-			lat: -6.2246,
-			lon: 106.8095,
+			lat: -0.4948,
+			lon: 117.1436,
 		},
 	},
 ];
