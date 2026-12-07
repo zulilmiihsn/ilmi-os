@@ -823,7 +823,7 @@ export default function Weather() {
 											</span>
 										</div>
 
-										<div className="flex items-stretch gap-1 overflow-x-auto px-3 py-3">
+										<div className="flex items-stretch gap-1 overflow-x-auto scrollbar-hide px-3 py-3">
 											{activeWeather.hourly.slice(0, 12).map((item, idx) => {
 												const info = mapWmoCode(item.weatherCode, item.isDay);
 												return (

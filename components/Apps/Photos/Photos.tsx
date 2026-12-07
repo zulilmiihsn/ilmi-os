@@ -397,52 +397,56 @@ export default function Photos() {
 						currentDisplayPhotos.length > 0 ? 'pb-28' : 'pb-12'
 					}`}
 				>
-					{showSharedWall ? (
-						<SharedPhotosWall />
-					) : showAlbumsOverview ? (
-						<AlbumCardsGrid
-							albums={albums}
-							onSelectAlbum={album => {
-								triggerHaptic('light');
-								setSelectedAlbum(album.id);
-							}}
-						/>
-					) : (
-						<>
-							<PhotoGrid
-								photos={currentDisplayPhotos}
-								viewMode={activeTab === 'library' && selectedAlbum === null ? viewMode : 'all'}
-								onSelectPhoto={photo => {
+					<div
+						key={`${activeTab}-${selectedAlbum ?? 'root'}-${viewMode}`}
+						className="motion-fast-enter"
+					>
+						{showSharedWall ? (
+							<SharedPhotosWall />
+						) : showAlbumsOverview ? (
+							<AlbumCardsGrid
+								albums={albums}
+								onSelectAlbum={album => {
 									triggerHaptic('light');
-									setSelectedPhotoId(photo.id);
+									setSelectedAlbum(album.id);
 								}}
-								onOpenCamera={openCameraApp}
-								onTriggerImport={triggerImport}
-								emptyTitle={emptyCopy.title}
-								emptyDescription={emptyCopy.description}
-								showEmptyActions={emptyCopy.showActions}
 							/>
+						) : (
+							<>
+								<PhotoGrid
+									photos={currentDisplayPhotos}
+									viewMode={activeTab === 'library' && selectedAlbum === null ? viewMode : 'all'}
+									onSelectPhoto={photo => {
+										triggerHaptic('light');
+										setSelectedPhotoId(photo.id);
+									}}
+									onOpenCamera={openCameraApp}
+									onTriggerImport={triggerImport}
+									emptyTitle={emptyCopy.title}
+									emptyDescription={emptyCopy.description}
+									showEmptyActions={emptyCopy.showActions}
+								/>
 
-							{/* Authentic iOS 18 Collections stacked directly below the photo grid on mobile */}
-							{activeTab === 'library' && selectedAlbum === null && !mobileSearchOpen && (
-								<section
-									aria-label="Collections"
-									className="md:hidden mt-6 px-4 pt-5 border-t border-black/[0.06] dark:border-white/[0.1]"
-								>
-									<div className="flex items-center justify-between mb-3">
-										<h2 className="text-[20px] font-bold tracking-tight text-gray-900 dark:text-white">
-											Collections
-										</h2>
-										<span className="text-[13px] font-medium text-gray-500 dark:text-gray-400">
-											{albums.length} Albums
-										</span>
-									</div>
-									<div className="grid grid-cols-2 gap-3.5">
-										<button
-											type="button"
-											onClick={() => {
-												triggerHaptic('light');
-												setSelectedAlbum(null);
+								{/* Authentic iOS 18 Collections stacked directly below the photo grid on mobile */}
+								{activeTab === 'library' && selectedAlbum === null && !mobileSearchOpen && (
+									<section
+										aria-label="Collections"
+										className="md:hidden mt-6 px-4 pt-5 border-t border-black/[0.06] dark:border-white/[0.1]"
+									>
+										<div className="flex items-center justify-between mb-3">
+											<h2 className="text-[20px] font-bold tracking-tight text-gray-900 dark:text-white">
+												Collections
+											</h2>
+											<span className="text-[13px] font-medium text-gray-500 dark:text-gray-400">
+												{albums.length} Albums
+											</span>
+										</div>
+										<div className="grid grid-cols-2 gap-3.5">
+											<button
+												type="button"
+												onClick={() => {
+													triggerHaptic('light');
+													setSelectedAlbum(null);
 												setActiveTab('shared');
 											}}
 											className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue rounded-2xl active:scale-[0.97] transition-transform"
@@ -516,6 +520,7 @@ export default function Photos() {
 							)}
 						</>
 					)}
+					</div>
 				</div>
 
 				{/* Authentic iOS 18 Floating Frosted Pill (shown on mobile only when Library has photos) */}

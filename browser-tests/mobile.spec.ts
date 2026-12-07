@@ -198,34 +198,52 @@ test.describe('mobile shell', () => {
 		await page.getByRole('button', { name: 'Open Control Center' }).click();
 		const ccDialog = page.getByRole('dialog', { name: 'Control Center' });
 		await expect(ccDialog).toBeVisible({ timeout: 5000 });
-		const hasBackdropBlur = await page.evaluate(() => {
-			const els = Array.from(document.querySelectorAll('div[aria-hidden="true"]'));
-			return els.some(el => {
-				const style = getComputedStyle(el);
-				return (
-					style.visibility === 'visible' &&
-					(style.backdropFilter.includes('blur') ||
-						(style as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter?.includes(
-							'blur'
-						))
-				);
+		await expect
+			.poll(async () => {
+				return page.evaluate(() => {
+					const el = document.querySelector<HTMLElement>('[data-cc-backdrop="true"]');
+					if (!el) return null;
+					const style = getComputedStyle(el);
+					const bf =
+						style.backdropFilter ||
+						(style as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter ||
+						'';
+					return {
+						visibility: style.visibility,
+						opacity: Number(style.opacity),
+						hasBlur: bf.includes('blur'),
+						contentVisibility: style.contentVisibility,
+					};
+				});
+			})
+			.toEqual({
+				visibility: 'visible',
+				opacity: 1,
+				hasBlur: true,
+				contentVisibility: 'visible',
 			});
-		});
-		expect(hasBackdropBlur).toBe(true);
 
 		await ccDialog.getByRole('button', { name: 'Close Control Center' }).click();
 		await expect(ccDialog).toBeHidden({ timeout: 5000 });
 
-		// Notification Center dismisses single item and Clear All shows empty state
+		// Notification Center dismisses single item via swipe and Clear All shows empty state
 		await page.getByRole('button', { name: 'Open Notification Center' }).click();
 		const ncDialog = page.getByRole('dialog', { name: 'Notification Center' });
 		await expect(ncDialog).toBeVisible({ timeout: 5000 });
-		const dismissBtns = ncDialog.getByRole('button', { name: /^Dismiss notification:/ });
-		await expect(dismissBtns.first()).toBeVisible({ timeout: 5000 });
-		const beforeCount = await dismissBtns.count();
+		const notifCards = ncDialog.locator('[data-notification-id]');
+		await expect(notifCards.first()).toBeVisible({ timeout: 5000 });
+		const beforeCount = await notifCards.count();
 		expect(beforeCount).toBeGreaterThan(1);
-		await dismissBtns.first().click();
-		await expect(dismissBtns).toHaveCount(beforeCount - 1, { timeout: 3000 });
+		const cardBox = await notifCards.first().boundingBox();
+		expect(cardBox).not.toBeNull();
+		if (cardBox) {
+			const cy = cardBox.y + cardBox.height / 2;
+			await page.mouse.move(cardBox.x + cardBox.width - 20, cy);
+			await page.mouse.down();
+			await page.mouse.move(cardBox.x + 20, cy, { steps: 6 });
+			await page.mouse.up();
+		}
+		await expect(notifCards).toHaveCount(beforeCount - 1, { timeout: 3000 });
 
 		await ncDialog.getByRole('button', { name: 'Clear All' }).click();
 		await expect(ncDialog.getByText('No Older Notifications')).toBeVisible({ timeout: 3000 });

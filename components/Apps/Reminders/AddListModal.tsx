@@ -1,6 +1,6 @@
 'use client';
 
-import type { FormEvent, RefObject } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Check, List } from 'lucide-react';
 import { REMINDER_COLORS, REMINDER_COLOR_HEX, type ReminderColor } from './remindersStorage';
 
@@ -29,12 +29,30 @@ export function AddListModal({
 	onClose,
 	onSubmit,
 }: AddListModalProps) {
+	const [closing, setClosing] = useState(false);
+	const closeTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, []);
+
+	const requestClose = () => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 190);
+	};
+
 	return (
 		<div
-			className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px] p-4`}
 			onClick={e => {
 				if (e.target === e.currentTarget) {
-					onClose();
+					requestClose();
 				}
 			}}
 		>
@@ -43,7 +61,7 @@ export function AddListModal({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-list-dialog-title"
-				className={`w-full max-w-[320px] rounded-2xl p-5 shadow-2xl border ${
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-[320px] rounded-2xl p-5 shadow-2xl border ${
 					darkMode
 						? 'bg-[#252528] border-white/15 text-[#f5f5f7]'
 						: 'bg-white border-black/10 text-[#1d1d1f]'
@@ -132,7 +150,7 @@ export function AddListModal({
 					<div className="flex items-center justify-end gap-2 pt-2">
 						<button
 							type="button"
-							onClick={onClose}
+							onClick={requestClose}
 							className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
 								darkMode
 									? 'bg-white/[0.08] text-[#c7c7cc] hover:bg-white/[0.14]'

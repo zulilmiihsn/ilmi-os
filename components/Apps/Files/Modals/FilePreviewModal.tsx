@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { formatDate, formatFileSize } from '../../../../utils/fileSystem';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
@@ -15,10 +15,28 @@ interface FilePreviewModalProps {
 
 export default function FilePreviewModal({ item, onClose, darkMode }: FilePreviewModalProps) {
 	const rootRef = useRef<HTMLDivElement>(null);
+	const [closing, setClosing] = useState(false);
+	const closeTimerRef = useRef<number | null>(null);
 	useRestoreFocus(Boolean(item), rootRef);
 	useFocusTrap(Boolean(item), rootRef);
 
+	useEffect(() => {
+		setClosing(false);
+		return () => {
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, [item?.id]);
+
 	if (!item) return null;
+
+	const requestClose = () => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 190);
+	};
 
 	return (
 		<div
@@ -26,18 +44,18 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 			onKeyDown={e => {
 				if (e.key === 'Escape') {
 					e.stopPropagation();
-					onClose();
+					requestClose();
 				}
 			}}
-			onClick={onClose}
-			className="absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+			onClick={requestClose}
+			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4`}
 		>
 			<div
 				role="dialog"
 				aria-modal="true"
 				aria-label={item.name}
 				onClick={e => e.stopPropagation()}
-				className={`w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border ${
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border ${
 					darkMode
 						? 'bg-[#1c1c1e] border-white/10 text-white'
 						: 'bg-white border-black/10 text-black'
@@ -58,7 +76,7 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 					<button
 						type="button"
 						autoFocus
-						onClick={onClose}
+						onClick={requestClose}
 						aria-label="Close quick look"
 						className="p-1.5 rounded-full bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/20 transition-colors shrink-0"
 					>
@@ -83,7 +101,7 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 				>
 					<button
 						type="button"
-						onClick={onClose}
+						onClick={requestClose}
 						className="px-4 py-1.5 rounded-full bg-ios-blue text-white text-xs font-semibold active:scale-95 transition-transform"
 					>
 						Done

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Bell, X } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useNotificationsStore } from '../../../stores/notifications';
 import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
@@ -43,6 +43,11 @@ export default function DesktopNotificationCenter({
 	const [today, setToday] = useState(() => formatToday(new Date()));
 	const [dismissingIds, setDismissingIds] = useState<Set<string>>(() => new Set());
 	const [clearingAll, setClearingAll] = useState(false);
+	const [dragState, setDragState] = useState<{ id: string; dx: number } | null>(null);
+	const dragStartRef = useRef<{ id: string; x: number; y: number; locked: 'x' | 'y' | null } | null>(
+		null
+	);
+	const suppressClickIdRef = useRef<string | null>(null);
 	const timersRef = useRef<Set<number>>(new Set());
 
 	useEffect(() => {
@@ -126,7 +131,11 @@ export default function DesktopNotificationCenter({
 	const strokeOffset = RING_CIRCUMFERENCE * (1 - clampedBattery / 100);
 	const ringColor = batteryCharging ? '#34c759' : clampedBattery <= 20 ? '#ff3b30' : '#34c759';
 
-	const openApp = (appId: string) => {
+	const openApp = (appId: string, id?: string) => {
+		if (id && suppressClickIdRef.current === id) {
+			suppressClickIdRef.current = null;
+			return;
+		}
 		window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: appId }));
 		onClose();
 	};
@@ -138,7 +147,7 @@ export default function DesktopNotificationCenter({
 			role={isOpen ? 'dialog' : undefined}
 			aria-label="Notification Center"
 			aria-hidden={!isOpen}
-			className="fixed top-[28px] right-0 bottom-0 w-[392px] max-w-[100vw] pl-[36px] pr-[16px] pt-[10px] pb-[44px] z-[9990] flex flex-col gap-3 overflow-y-auto macos-scrollbar select-none focus:outline-none"
+			className="fixed top-[28px] right-0 bottom-0 w-[392px] max-w-[100vw] pl-[36px] pr-[16px] pt-[10px] pb-[44px] z-[9990] flex flex-col gap-3 overflow-y-auto overflow-x-hidden macos-scrollbar select-none focus:outline-none"
 			style={{
 				transform: isOpen ? 'translate3d(0, 0, 0)' : 'translate3d(420px, 0, 0)',
 				opacity: isOpen ? 1 : 0,
@@ -179,6 +188,8 @@ export default function DesktopNotificationCenter({
 					<div>
 						{notifications.map((item, idx) => {
 							const isExiting = clearingAll || dismissingIds.has(item.id);
+							const isDraggingThis = dragState?.id === item.id;
+							const dragDx = isDraggingThis ? dragState.dx : 0;
 							const staggerDelayMs = clearingAll ? Math.min(idx, 6) * 45 : 0;
 
 							return (
@@ -189,29 +200,82 @@ export default function DesktopNotificationCenter({
 										gridTemplateRows: isExiting ? '0fr' : '1fr',
 										marginBottom: isExiting ? 0 : idx === notifications.length - 1 ? 0 : 8,
 										transition:
-											'grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+											'grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 300ms cubic-bezier(0.22, 1, 0.36, 1)',
 										transitionDelay: `${staggerDelayMs}ms`,
 									}}
 								>
 									<div className={isExiting ? 'overflow-hidden min-h-0' : 'overflow-visible min-h-0'}>
 										<div
-											style={{
-												transform: isExiting
-													? 'translate3d(130px, 0, 0) scale(0.95)'
-													: 'translate3d(0, 0, 0) scale(1)',
-												opacity: isExiting ? 0 : 1,
-												pointerEvents: isExiting ? 'none' : 'auto',
-												transition:
-													'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
-												transitionDelay: `${staggerDelayMs}ms`,
+											data-notification-card={item.title}
+											onDragStart={e => e.preventDefault()}
+											onPointerDown={e => {
+												if (isExiting) return;
+												dragStartRef.current = {
+													id: item.id,
+													x: e.clientX,
+													y: e.clientY,
+													locked: null,
+												};
+												e.currentTarget.setPointerCapture(e.pointerId);
 											}}
-											className="group relative rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 text-gray-900 dark:text-white shadow-[0_8px_24px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.08)] hover:bg-white/82 dark:hover:bg-[#2a2a2e]/82 transition-colors"
+											onPointerMove={e => {
+												const start = dragStartRef.current;
+												if (!start || start.id !== item.id) return;
+												const dx = e.clientX - start.x;
+												const dy = e.clientY - start.y;
+												if (!start.locked && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+													start.locked = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+												}
+												if (start.locked === 'x') {
+													suppressClickIdRef.current = item.id;
+													// macOS Notification Center swipes smoothly to the right (subtle elastic resist left)
+													setDragState({ id: item.id, dx: dx > 0 ? dx : dx * 0.25 });
+												}
+											}}
+											onPointerUp={e => {
+												const start = dragStartRef.current;
+												if (!start || start.id !== item.id) return;
+												dragStartRef.current = null;
+												const dx = e.clientX - start.x;
+												setDragState(null);
+												if (start.locked === 'x' && dx >= 56) {
+													handleDismissOne(item.id);
+												}
+											}}
+											onPointerCancel={() => {
+												dragStartRef.current = null;
+												setDragState(null);
+											}}
+											style={{
+												transform: isDraggingThis
+													? `translate3d(${dragDx}px, 0, 0)`
+													: isExiting
+														? 'translate3d(160px, 0, 0) scale(0.95)'
+														: 'translate3d(0, 0, 0) scale(1)',
+												opacity: isDraggingThis
+													? Math.max(0.25, 1 - Math.abs(dragDx) / 210)
+													: isExiting
+														? 0
+														: 1,
+												pointerEvents: isExiting ? 'none' : 'auto',
+												transition: isDraggingThis
+													? 'none'
+													: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+												transitionDelay: isDraggingThis ? '0ms' : `${staggerDelayMs}ms`,
+											}}
+											className="relative rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 text-gray-900 dark:text-white shadow-[0_8px_24px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.08)] hover:bg-white/82 dark:hover:bg-[#2a2a2e]/82 transition-colors touch-pan-y cursor-grab active:cursor-grabbing"
 										>
 											<button
 												type="button"
 												tabIndex={isOpen && !isExiting ? 0 : -1}
 												aria-label={`Open ${item.appName}: ${item.title}`}
-												onClick={() => openApp(item.appId)}
+												onClick={() => openApp(item.appId, item.id)}
+												onKeyDown={e => {
+													if (e.key === 'Delete' || e.key === 'Backspace') {
+														e.preventDefault();
+														handleDismissOne(item.id);
+													}
+												}}
 												className="w-full text-left px-3 py-2.5 rounded-2xl cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
 											>
 												<div className="flex items-center gap-2.5">
@@ -222,14 +286,15 @@ export default function DesktopNotificationCenter({
 																alt={item.appName}
 																width={36}
 																height={36}
-																className="w-full h-full object-cover"
+																draggable={false}
+																className="w-full h-full object-cover pointer-events-none"
 																unoptimized
 															/>
 														) : (
 															<Bell aria-hidden="true" size={16} />
 														)}
 													</div>
-													<div className="min-w-0 flex-1 pr-4">
+													<div className="min-w-0 flex-1">
 														<div className="flex items-baseline justify-between gap-2">
 															<span className="text-[13px] font-semibold truncate">{item.title}</span>
 															<span className="text-[11px] text-gray-500 dark:text-gray-400 shrink-0">
@@ -241,15 +306,6 @@ export default function DesktopNotificationCenter({
 														</p>
 													</div>
 												</div>
-											</button>
-											<button
-												type="button"
-												tabIndex={isOpen && !isExiting ? 0 : -1}
-												aria-label={`Dismiss ${item.title}`}
-												onClick={() => handleDismissOne(item.id)}
-												className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/10 dark:bg-white/15 hover:bg-black/20 dark:hover:bg-white/25 opacity-0 group-hover:opacity-100 focus:opacity-100 active:scale-90 flex items-center justify-center transition-all"
-											>
-												<X aria-hidden="true" size={11} />
 											</button>
 										</div>
 									</div>

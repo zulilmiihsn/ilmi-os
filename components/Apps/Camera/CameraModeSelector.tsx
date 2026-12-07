@@ -25,10 +25,10 @@ export const CameraModeSelector: React.FC<CameraModeSelectorProps> = ({ mode, se
 							triggerHaptic('light');
 							setMode(m);
 						}}
-						className={`text-[11px] uppercase tracking-[0.08em] transition-colors duration-150 active:scale-95 ${
+						className={`text-[11px] uppercase tracking-[0.08em] transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
 							mode === m
-								? 'text-[#ffd60a] font-semibold'
-								: 'text-white/75 font-medium hover:text-white'
+								? 'text-[#ffd60a] font-semibold scale-105'
+								: 'text-white/75 font-medium hover:text-white scale-100'
 						}`}
 						aria-label={`Switch to ${m} mode`}
 						role="tab"

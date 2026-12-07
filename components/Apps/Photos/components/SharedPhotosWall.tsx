@@ -86,7 +86,7 @@ export default function SharedPhotosWall() {
 				</div>
 			)}
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+			<div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3.5">
 				{sharedPhotos.map(photo => {
 					const me = myHandle.toLowerCase();
 					const isLiked = photo.likes.some(h => h.toLowerCase() === me);
@@ -94,7 +94,7 @@ export default function SharedPhotosWall() {
 					return (
 						<article
 							key={photo.id}
-							className="rounded-2xl overflow-hidden border border-black/8 dark:border-white/10 bg-white dark:bg-[#1c1c1e] shadow-xs flex flex-col"
+							className="rounded-2xl overflow-hidden border border-black/8 dark:border-white/10 bg-white dark:bg-[#1c1c1e] shadow-xs flex flex-col min-w-0"
 						>
 							<div className="relative aspect-[4/3] bg-black/5 dark:bg-black/40 overflow-hidden">
 								<Image
@@ -106,27 +106,24 @@ export default function SharedPhotosWall() {
 								/>
 							</div>
 
-							<div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
-								<div>
-									<div className="flex items-center justify-between gap-2">
-										<span className="text-xs font-semibold truncate">
-											{photo.ownerName}{' '}
-											<span className="font-mono font-normal text-gray-500 dark:text-gray-400">
-												@{photo.ownerHandle}
-											</span>
-										</span>
-										<span className="text-[10px] text-gray-500 dark:text-gray-400 shrink-0">
-											{formatPhotoDateTime(photo.createdAt)}
-										</span>
-									</div>
+							<div className="p-3 space-y-2.5 flex-1 flex flex-col justify-between min-w-0">
+								<div className="min-w-0">
+									<p className="text-[12.5px] font-semibold text-gray-900 dark:text-white truncate">
+										{photo.ownerName}
+									</p>
+									<p className="text-[10.5px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+										<span className="font-mono">@{photo.ownerHandle}</span>
+										{' · '}
+										{formatPhotoDateTime(photo.createdAt)}
+									</p>
 									{photo.caption && (
-										<p className="mt-1 text-xs text-gray-700 dark:text-gray-200 leading-snug break-words">
+										<p className="mt-1.5 text-xs text-gray-700 dark:text-gray-200 leading-snug break-words">
 											{photo.caption}
 										</p>
 									)}
 								</div>
 
-								<div className="pt-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between gap-1">
+								<div className="pt-2 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center justify-between gap-1.5 min-w-0">
 									<button
 										type="button"
 										onClick={() => {
@@ -135,7 +132,7 @@ export default function SharedPhotosWall() {
 										}}
 										aria-label={isLiked ? 'Unlike shared photo' : 'Like shared photo'}
 										aria-pressed={isLiked}
-										className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium transition-transform active:scale-95 ${
+										className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium shrink-0 transition-transform active:scale-95 ${
 											isLiked
 												? 'bg-ios-red/12 text-ios-red'
 												: 'text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10'
@@ -149,13 +146,13 @@ export default function SharedPhotosWall() {
 										<span className="tabular-nums">{photo.likes.length}</span>
 									</button>
 
-									<div className="flex items-center gap-1">
+									<div className="flex items-center gap-1 shrink-0">
 										<button
 											type="button"
 											onClick={() => handleSetWallpaper(photo)}
 											aria-label="Set shared photo as wallpaper"
 											title="Use as Wallpaper"
-											className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all"
+											className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all whitespace-nowrap"
 										>
 											{wallpaperId === photo.id ? (
 												<Check aria-hidden="true" size={12} className="text-ios-green" />
@@ -169,7 +166,7 @@ export default function SharedPhotosWall() {
 											onClick={() => handleSaveLocal(photo)}
 											aria-label="Save shared photo to library"
 											title="Save to Library"
-											className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-ios-blue hover:bg-ios-blue/10 active:scale-95 transition-all"
+											className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-ios-blue hover:bg-ios-blue/10 active:scale-95 transition-all whitespace-nowrap"
 										>
 											{savedId === photo.id ? (
 												<Check aria-hidden="true" size={12} className="text-ios-green" />

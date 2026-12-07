@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import {
 	AlertTriangle,
+	BedDouble,
 	Bell,
 	Briefcase,
 	CheckCircle2,
@@ -10,7 +11,6 @@ import {
 	Moon,
 	RefreshCw,
 	RotateCcw,
-	Sparkles,
 	Trash2,
 	Upload,
 	User,
@@ -63,7 +63,7 @@ const FOCUS_PROFILES: {
 		id: 'Sleep',
 		description: 'Minimize distractions for rest.',
 		iconColor: 'bg-[#30b0c7]',
-		icon: <Sparkles aria-hidden="true" size={14} />,
+		icon: <BedDouble aria-hidden="true" size={14} />,
 	},
 ];
 

@@ -54,7 +54,7 @@ export const FlappyLeaderboard: React.FC<FlappyLeaderboardProps> = ({
 	return (
 		<aside
 			aria-label="Live Leaderboard"
-			className="flex h-full flex-col bg-zinc-50/95 dark:bg-zinc-950/95 text-zinc-900 dark:text-zinc-100"
+			className="flex h-full flex-col bg-[#f2f2f7] dark:bg-[#1c1c1e] text-black dark:text-white font-sans"
 		>
 			{/* Header */}
 			<div className="flex items-center justify-between border-b border-black/8 dark:border-white/10 px-4 py-3">
@@ -113,7 +113,7 @@ export const FlappyLeaderboard: React.FC<FlappyLeaderboardProps> = ({
 					<p className="text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-medium">
 						Global Rank
 					</p>
-					<p className="text-[15px] font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+					<p className="text-[15px] font-semibold tabular-nums text-ios-blue">
 						{myRankIndex >= 0 ? `#${myRankIndex + 1}` : configured ? 'Unranked' : 'Offline'}
 					</p>
 				</div>
@@ -164,8 +164,8 @@ export const FlappyLeaderboard: React.FC<FlappyLeaderboardProps> = ({
 								key={entry.ownerHandle}
 								className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 border transition ${
 									isMe
-										? 'bg-sky-500/10 border-sky-500/35 dark:bg-sky-400/12 dark:border-sky-400/35'
-										: 'bg-white/80 dark:bg-zinc-900/70 border-black/5 dark:border-white/6'
+										? 'bg-ios-blue/10 border-ios-blue/35'
+										: 'bg-white/90 dark:bg-[#2c2c2e]/75 border-black/5 dark:border-white/6'
 								}`}
 							>
 								<div

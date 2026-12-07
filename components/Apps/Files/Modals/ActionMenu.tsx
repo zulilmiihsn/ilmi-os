@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
 
@@ -24,10 +24,14 @@ export default function ActionMenu({
 	darkMode,
 }: ActionMenuProps) {
 	const rootRef = useRef<HTMLDivElement>(null);
+	const firstBtnRef = useRef<HTMLButtonElement>(null);
 	useRestoreFocus(isOpen, rootRef);
 	useFocusTrap(isOpen, rootRef);
 
-	if (!isOpen) return null;
+	useEffect(() => {
+		if (!isOpen) return;
+		firstBtnRef.current?.focus();
+	}, [isOpen]);
 
 	const theme = {
 		actionMenuBg: darkMode ? 'bg-ios-dark-gray6/80' : 'bg-ios-gray6/80',
@@ -36,25 +40,39 @@ export default function ActionMenu({
 	return (
 		<>
 			{/* Backdrop */}
-			<div className="absolute inset-0 z-40" onClick={onClose} />
+			<div
+				aria-hidden="true"
+				className={`absolute inset-0 z-40 ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
+				onClick={onClose}
+			/>
 			{/* Dropdown Menu */}
 			<div
 				ref={rootRef}
-				role="dialog"
-				aria-modal="true"
-				aria-label="File actions"
+				role={isOpen ? 'dialog' : undefined}
+				aria-modal={isOpen ? true : undefined}
+				aria-label={isOpen ? 'File actions' : undefined}
+				aria-hidden={!isOpen}
 				onKeyDown={e => {
-					if (e.key === 'Escape') onClose();
+					if (isOpen && e.key === 'Escape') onClose();
 				}}
-				className="absolute top-14 right-4 z-50 max-w-[calc(100%-2rem)]"
+				style={{
+					opacity: isOpen ? 1 : 0,
+					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -6px, 0) scale(0.95)',
+					visibility: isOpen ? 'visible' : 'hidden',
+					pointerEvents: isOpen ? 'auto' : 'none',
+					transition:
+						'opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+						(isOpen ? '0s' : '200ms'),
+				}}
+				className="absolute top-14 right-4 z-50 max-w-[calc(100%-2rem)] origin-top-right"
 			>
 				<div
 					className={`${theme.actionMenuBg} backdrop-blur-xl rounded-2xl shadow-2xl overflow-hidden w-[240px] max-w-full border ${darkMode ? 'border-white/10' : 'border-black/10'}`}
-					style={{ willChange: 'backdrop-filter' }}
 				>
 					<button
+						ref={firstBtnRef}
 						type="button"
-						autoFocus
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onNewFolder}
 						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-white/20 transition-colors border-b ${darkMode ? 'text-white border-gray-700' : 'text-black border-gray-200'}`}
 					>
@@ -76,6 +94,7 @@ export default function ActionMenu({
 					</button>
 					<button
 						type="button"
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onUpload}
 						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-white/20 transition-colors border-b ${darkMode ? 'text-white border-gray-700' : 'text-black border-gray-200'}`}
 					>
@@ -97,6 +116,7 @@ export default function ActionMenu({
 					</button>
 					<button
 						type="button"
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onCycleSort}
 						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-white/20 transition-colors ${darkMode ? 'text-white' : 'text-black'}`}
 					>

@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Clock, RotateCw, Sparkles, Zap } from 'lucide-react';
+import { Clock, RotateCw, Zap } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
+import { CameraFiltersIcon } from './CameraFiltersIcon';
 import { FilterType } from './types';
 
 interface CameraTopControlsProps {
@@ -96,8 +97,7 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 					aria-label="Cycle camera filter"
 					aria-pressed={currentFilter !== 'none'}
 				>
-					<Sparkles
-						aria-hidden="true"
+					<CameraFiltersIcon
 						size={17}
 						className={currentFilter !== 'none' ? 'text-[#ffd60a]' : 'text-white/90 hover:text-white'}
 					/>

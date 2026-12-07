@@ -123,21 +123,39 @@ export default function Camera() {
 					rotateCamera={rotateCamera}
 				/>
 
-				{/* Active Filter Badge Pill */}
-				{(currentFilter !== 'none' || overlay !== 'none') && !isRecording && (
-					<div className="absolute top-[64px] md:top-[68px] @xl:top-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex items-center gap-1.5">
-						{currentFilter !== 'none' && (
-							<span className="px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-semibold tracking-wide text-[#ffd60a]">
-								{FILTER_LABELS[currentFilter]}
-							</span>
-						)}
-						{overlay !== 'none' && (
-							<span className="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] font-medium tracking-wide text-white/90">
-								{CAMERA_OVERLAYS.find(o => o.id === overlay)?.label}
-							</span>
-						)}
-					</div>
-				)}
+				{/* Active Filter Badge Pill (smooth fade/scale in & out) */}
+				<div
+					aria-hidden={
+						!(
+							(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) &&
+							!isRecording
+						)
+					}
+					className="absolute top-[64px] md:top-[68px] @xl:top-5 left-1/2 z-20 pointer-events-none flex items-center gap-1.5 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+					style={{
+						opacity:
+							(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) &&
+							!isRecording
+								? 1
+								: 0,
+						transform:
+							(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) &&
+							!isRecording
+								? 'translate3d(-50%, 0, 0) scale(1)'
+								: 'translate3d(-50%, -6px, 0) scale(0.95)',
+					}}
+				>
+					{currentFilter !== 'none' && (
+						<span className="px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-semibold tracking-wide text-[#ffd60a]">
+							{FILTER_LABELS[currentFilter]}
+						</span>
+					)}
+					{overlay !== 'none' && overlay !== 'polaroid' && (
+						<span className="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] font-medium tracking-wide text-white/90">
+							{CAMERA_OVERLAYS.find(o => o.id === overlay)?.label}
+						</span>
+					)}
+				</div>
 
 				{/* Flash Effect Overlay */}
 				{isFlashing && (
@@ -206,62 +224,98 @@ export default function Camera() {
 									autoPlay
 									playsInline
 									muted
-									className="transition-all duration-300"
+									className="transition-[filter,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
 									style={getVideoStyle(mode, rotation, currentFilter, zoom, hdrEnabled)}
 								/>
 
-								{/* Subtle Live Viewfinder Overlay Preview */}
-								{(overlay === 'date' ||
-									(overlay === 'none' && (currentFilter === 'ccd' || currentFilter === 'disposable'))) && (
-									<div className="pointer-events-none absolute bottom-12 @xl:bottom-4 right-4 z-15 font-mono text-[13px] font-bold tracking-wider text-[#ff9f1c] drop-shadow-[0_0_8px_rgba(255,115,0,0.85)]">
+								{/* Subtle Live Viewfinder Overlay Previews (always mounted for smooth fade/scale in & out) */}
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute bottom-12 @xl:bottom-4 right-4 z-15 font-mono text-[13px] font-bold tracking-wider text-[#ff9f1c] drop-shadow-[0_0_8px_rgba(255,115,0,0.85)] transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)]"
+									style={{
+										opacity:
+											overlay === 'date' ||
+											(overlay === 'none' &&
+												(currentFilter === 'ccd' || currentFilter === 'disposable'))
+												? 1
+												: 0,
+										transform:
+											overlay === 'date' ||
+											(overlay === 'none' &&
+												(currentFilter === 'ccd' || currentFilter === 'disposable'))
+												? 'translate3d(0, 0, 0)'
+												: 'translate3d(0, 6px, 0)',
+									}}
+								>
+									{formatDigicamDate()}
+								</div>
+
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute inset-4 z-15 flex flex-col justify-between font-mono text-[10px] text-white/85 transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)]"
+									style={{
+										opacity: overlay === 'viewfinder' ? 1 : 0,
+										transform: overlay === 'viewfinder' ? 'scale(1)' : 'scale(0.98)',
+									}}
+								>
+									<div className="flex justify-between">
+										<span className="border-t-2 border-l-2 border-white/80 pl-1.5 pt-1">
+											RAW · 4K 60
+										</span>
+										<span className="border-t-2 border-r-2 border-white/80 pr-1.5 pt-1">
+											AF-C
+										</span>
+									</div>
+									<div className="self-center w-5 h-5 relative opacity-80">
+										<span className="absolute inset-x-0 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#ffd60a]" />
+										<span className="absolute inset-y-0 left-1/2 w-[1.5px] -translate-x-1/2 bg-[#ffd60a]" />
+									</div>
+									<div className="flex justify-between">
+										<span className="border-b-2 border-l-2 border-white/80 pl-1.5 pb-1">
+											ISO 200
+										</span>
+										<span className="border-b-2 border-r-2 border-white/80 pr-1.5 pb-1">
+											iLmi OS CAM
+										</span>
+									</div>
+								</div>
+
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute inset-2.5 z-15 border-[8px] border-b-[32px] border-[#f8f7f3]/95 rounded-[4px] shadow-inner flex items-end justify-between px-2.5 transition-[opacity,transform] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]"
+									style={{
+										opacity: overlay === 'polaroid' ? 1 : 0,
+										transform: overlay === 'polaroid' ? 'scale(1)' : 'scale(0.975)',
+									}}
+								>
+									<span className="-mb-[25px] text-[10px] font-semibold text-zinc-800">
+										iLmi Instant
+									</span>
+									<span className="-mb-[25px] font-mono text-[9.5px] text-zinc-500">
 										{formatDigicamDate()}
-									</div>
-								)}
-
-								{overlay === 'viewfinder' && (
-									<div className="pointer-events-none absolute inset-4 z-15 flex flex-col justify-between font-mono text-[10px] text-white/85">
-										<div className="flex justify-between">
-											<span className="border-t-2 border-l-2 border-white/80 pl-1.5 pt-1">
-												RAW · 4K 60
-											</span>
-											<span className="border-t-2 border-r-2 border-white/80 pr-1.5 pt-1">
-												AF-C
-											</span>
-										</div>
-										<div className="self-center w-5 h-5 relative opacity-80">
-											<span className="absolute inset-x-0 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#ffd60a]" />
-											<span className="absolute inset-y-0 left-1/2 w-[1.5px] -translate-x-1/2 bg-[#ffd60a]" />
-										</div>
-										<div className="flex justify-between">
-											<span className="border-b-2 border-l-2 border-white/80 pl-1.5 pb-1">
-												ISO 200
-											</span>
-											<span className="border-b-2 border-r-2 border-white/80 pr-1.5 pb-1">
-												iLmi OS CAM
-											</span>
-										</div>
-									</div>
-								)}
-
-								{overlay === 'polaroid' && (
-									<div className="pointer-events-none absolute inset-3 z-15 border-[10px] border-b-[38px] border-[#f8f7f3]/90 rounded-[3px] shadow-inner flex items-end justify-between px-2">
-										<span className="-mb-7 text-[10px] font-semibold text-zinc-800">
-											iLmi Instant
-										</span>
-										<span className="-mb-7 font-mono text-[9px] text-zinc-500">
-											{formatDigicamDate()}
-										</span>
-									</div>
-								)}
+									</span>
+								</div>
 							</>
 						)}
 
-						{/* Mobile iOS Collapsible Filter & Frame Drawer (only when Sparkles toggled) */}
-						{showMobileDrawer && !error && (
+						{/* Mobile iOS Collapsible Filter & Frame Drawer (smooth open & close) */}
+						{!error && (
 							<div
-								role="region"
-								aria-label="Camera filters and frames"
+								role={showMobileDrawer ? 'region' : undefined}
+								aria-label={showMobileDrawer ? 'Camera filters and frames' : undefined}
+								aria-hidden={!showMobileDrawer}
 								className="@xl:hidden absolute bottom-14 inset-x-3 z-25 rounded-2xl bg-black/75 backdrop-blur-xl border border-white/15 p-2.5 space-y-2"
+								style={{
+									opacity: showMobileDrawer ? 1 : 0,
+									transform: showMobileDrawer
+										? 'translate3d(0, 0, 0) scale(1)'
+										: 'translate3d(0, 12px, 0) scale(0.96)',
+									visibility: showMobileDrawer ? 'visible' : 'hidden',
+									pointerEvents: showMobileDrawer ? 'auto' : 'none',
+									transition:
+										'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+										(showMobileDrawer ? '0s' : '240ms'),
+								}}
 							>
 								<div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
 									{FILTER_TYPES.map(filter => {
@@ -270,14 +324,15 @@ export default function Camera() {
 											<button
 												key={filter}
 												type="button"
+												tabIndex={showMobileDrawer ? 0 : -1}
 												onClick={() => {
 													triggerHaptic('light');
 													setCurrentFilter(filter);
 												}}
 												aria-pressed={active}
-												className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all active:scale-95 ${
+												className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all duration-180 active:scale-95 ${
 													active
-														? 'bg-[#ffd60a] text-black font-semibold'
+														? 'bg-white text-black font-semibold'
 														: 'bg-white/12 text-white/85'
 												}`}
 											>
@@ -298,12 +353,13 @@ export default function Camera() {
 											<button
 												key={item.id}
 												type="button"
+												tabIndex={showMobileDrawer ? 0 : -1}
 												onClick={() => {
 													triggerHaptic('light');
 													setOverlay(item.id);
 												}}
 												aria-pressed={active}
-												className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-all active:scale-95 ${
+												className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-all duration-180 active:scale-95 ${
 													active
 														? 'bg-white text-black font-semibold'
 														: 'bg-white/10 text-white/75'
@@ -317,12 +373,25 @@ export default function Camera() {
 							</div>
 						)}
 
-						{/* Strip Theme Selector Pill (only visible in STRIP mode) */}
-						{mode === 'STRIP' && !error && !showMobileDrawer && (
+						{/* Mobile Strip Theme Selector Pill (smooth crossfade with Filter Drawer) */}
+						{!error && (
 							<div
-								role="group"
-								aria-label="Photo strip theme"
-								className="absolute bottom-14 @xl:bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 max-w-[92%] overflow-x-auto no-scrollbar"
+								role={mode === 'STRIP' && !showMobileDrawer ? 'group' : undefined}
+								aria-label={mode === 'STRIP' && !showMobileDrawer ? 'Photo strip theme' : undefined}
+								aria-hidden={!(mode === 'STRIP' && !showMobileDrawer)}
+								className="@xl:hidden absolute bottom-14 left-1/2 z-20 flex items-center gap-1 p-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 max-w-[94%] overflow-x-auto no-scrollbar"
+								style={{
+									opacity: mode === 'STRIP' && !showMobileDrawer ? 1 : 0,
+									transform:
+										mode === 'STRIP' && !showMobileDrawer
+											? 'translate3d(-50%, 0, 0) scale(1)'
+											: 'translate3d(-50%, 10px, 0) scale(0.96)',
+									visibility: mode === 'STRIP' && !showMobileDrawer ? 'visible' : 'hidden',
+									pointerEvents: mode === 'STRIP' && !showMobileDrawer ? 'auto' : 'none',
+									transition:
+										'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+										(mode === 'STRIP' && !showMobileDrawer ? '0s' : '240ms'),
+								}}
 							>
 								{STRIP_THEMES.map(item => {
 									const active = stripTheme === item.id;
@@ -330,14 +399,15 @@ export default function Camera() {
 										<button
 											key={item.id}
 											type="button"
+											tabIndex={mode === 'STRIP' && !showMobileDrawer ? 0 : -1}
 											onClick={() => {
 												triggerHaptic('light');
 												setStripTheme(item.id);
 											}}
 											aria-pressed={active}
-											className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all active:scale-95 ${
+											className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-all duration-180 active:scale-95 ${
 												active
-													? 'bg-[#ffd60a] text-black font-semibold'
+													? 'bg-white text-black font-semibold'
 													: 'text-white/80 hover:text-white'
 											}`}
 										>
@@ -406,6 +476,8 @@ export default function Camera() {
 					setCurrentFilter={setCurrentFilter}
 					overlay={overlay}
 					setOverlay={setOverlay}
+					stripTheme={stripTheme}
+					setStripTheme={setStripTheme}
 					showEffects={showEffects}
 					toggleEffects={toggleEffects}
 					hasMultipleCameras={hasMultipleCameras}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
 	ChevronDown,
@@ -60,8 +60,25 @@ export default function NowPlayingModal({
 	onCycleRepeat,
 }: NowPlayingModalProps) {
 	const modalRef = useRef<HTMLDivElement>(null);
+	const [closing, setClosing] = useState(false);
+	const closeTimerRef = useRef<number | null>(null);
 	useRestoreFocus(true, modalRef);
 	useFocusTrap(true, modalRef);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, []);
+
+	const requestClose = () => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 210);
+	};
 
 	return (
 		<div
@@ -70,12 +87,16 @@ export default function NowPlayingModal({
 			aria-modal="true"
 			aria-label={`Now playing: ${current.title}`}
 			onKeyDown={e => {
-				if (e.key === 'Escape') onClose();
+				if (e.key === 'Escape') requestClose();
 			}}
-			className="absolute inset-0 z-50 flex flex-col overflow-hidden text-white bg-[#121216]"
+			className={`${closing ? 'motion-smooth-sheet-exit pointer-events-none' : 'motion-smooth-sheet'} absolute inset-0 z-50 flex flex-col overflow-hidden text-white bg-[#121216]`}
 		>
 			{/* Dynamic blurred artwork / gradient mesh backdrop */}
-			<div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
+			<div
+				key={current.id}
+				aria-hidden="true"
+				className="motion-smooth-fade absolute inset-0 pointer-events-none overflow-hidden"
+			>
 				{current.artworkUrl ? (
 					<Image
 						src={current.artworkUrl}
@@ -105,7 +126,7 @@ export default function NowPlayingModal({
 			{/* Header */}
 			<div className="relative z-10 pt-2 px-4 shrink-0 flex items-center justify-between">
 				<button
-					onClick={onClose}
+					onClick={requestClose}
 					aria-label="Close player"
 					autoFocus
 					className="relative p-2 text-white/80 hover:text-white active:opacity-50 transition-opacity after:absolute after:-inset-2 after:content-['']"

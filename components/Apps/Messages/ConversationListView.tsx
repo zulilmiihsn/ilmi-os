@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronRight, Globe, Search, SquarePen, Trash2, X } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
-import { QuickHandleBar } from './QuickHandleBar';
 import {
 	avatarGradient,
 	formatMessageTime,
@@ -145,52 +144,66 @@ export function ConversationListView({
 						</button>
 					)}
 				</div>
-				<QuickHandleBar />
 			</div>
 
 			<div className="flex-1 overflow-y-auto pb-8 @xl:px-2 @xl:py-1.5 @xl:pb-3">
 				{!query && !isEditing && onOpenLounge && (
-					<div className="px-4 pt-2 pb-1 @xl:px-0 @xl:pt-0 @xl:pb-1.5">
+					<div className="relative @xl:mb-1">
 						<button
 							type="button"
 							onClick={onOpenLounge}
 							aria-label="iLmi Lounge"
-							className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl @xl:rounded-lg text-left transition-colors active:scale-[0.99] ${
+							aria-current={isLoungeSelected ? 'true' : undefined}
+							className={`w-full flex items-center gap-2.5 pl-2.5 pr-4 min-h-[72px] py-2 text-left transition-colors duration-150 @xl:rounded-[10px] @xl:min-h-[60px] @xl:px-2 @xl:py-2 ${
 								isLoungeSelected
 									? 'bg-ios-blue text-white'
-									: 'bg-ios-blue/10 dark:bg-ios-blue/15 hover:bg-ios-blue/15 dark:hover:bg-ios-blue/20 text-black dark:text-white'
+									: 'active:bg-black/5 dark:active:bg-white/10 @xl:hover:bg-black/[0.04] dark:@xl:hover:bg-white/[0.06] text-black dark:text-white'
 							}`}
 						>
 							<span
 								aria-hidden="true"
-								className={`w-9 h-9 @xl:w-8 @xl:h-8 rounded-full flex items-center justify-center shrink-0 ${
+								className="w-3 @xl:w-2.5 shrink-0 flex items-center justify-center"
+							>
+								{loungeUnread > 0 && !isLoungeSelected && (
+									<span className="w-2.5 h-2.5 @xl:w-2 @xl:h-2 rounded-full bg-ios-blue" />
+								)}
+							</span>
+							<span
+								aria-hidden="true"
+								className={`w-[46px] h-[46px] @xl:w-9 @xl:h-9 rounded-full flex items-center justify-center shrink-0 ${
 									isLoungeSelected
 										? 'bg-white/20 text-white'
 										: 'bg-gradient-to-br from-[#5ac8fa] to-[#007aff] text-white'
 								}`}
 							>
-								<Globe size={16} />
+								<Globe size={17} />
 							</span>
-							<div className="min-w-0 flex-1">
-								<div className="flex items-center justify-between gap-2">
-									<span className="text-[14px] @xl:text-[13px] font-semibold truncate">
+							<span className="flex-1 min-w-0">
+								<span className="flex items-center justify-between gap-2 mb-0.5">
+									<span className="text-[16px] @xl:text-[13px] font-semibold truncate">
 										iLmi Lounge
 									</span>
-									{loungeUnread > 0 && !isLoungeSelected && (
-										<span className="px-1.5 py-0.5 rounded-full bg-ios-blue text-white text-[10px] font-bold leading-none shrink-0">
-											{loungeUnread}
-										</span>
-									)}
-								</div>
-								<p
-									className={`text-[12px] @xl:text-[11px] truncate ${
+									<span
+										className={`text-[12px] @xl:text-[11px] shrink-0 ${
+											isLoungeSelected ? 'text-white/80' : 'text-[#8e8e93]'
+										}`}
+									>
+										{onlineCount + 1} online
+									</span>
+								</span>
+								<span
+									className={`block text-[14px] @xl:text-[12px] truncate ${
 										isLoungeSelected ? 'text-white/85' : 'text-[#8e8e93]'
 									}`}
 								>
-									Public chat · {onlineCount + 1} online
-								</p>
-							</div>
+									Public room
+								</span>
+							</span>
 						</button>
+						<div
+							aria-hidden="true"
+							className="h-[0.5px] bg-black/[0.08] dark:bg-white/[0.1] ml-[72px] @xl:mx-2 @xl:mt-1"
+						/>
 					</div>
 				)}
 				{visible.length === 0 ? (
@@ -267,7 +280,9 @@ export function ConversationListView({
 														c.read ? 'font-semibold' : 'font-bold'
 													}`}
 												>
-													{c.name}
+													{c.name.endsWith('@ilmi.os')
+														? `@${c.name.slice(0, -'@ilmi.os'.length)}`
+														: c.name}
 												</span>
 												<span
 													className={`inline-flex items-center gap-1 text-[13px] @xl:text-[11px] shrink-0 transition-opacity @xl:group-hover/row:opacity-0 @xl:group-focus-within/row:opacity-0 ${

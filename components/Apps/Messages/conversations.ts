@@ -234,17 +234,18 @@ export function filterConversations(convos: Conversation[], query: string): Conv
 	);
 }
 
-/** "9:41 AM" today, "Yesterday", else M/D/YY. Never NaN. */
+/** "9:41 AM" today, "Yesterday", else M/D/YY (compact like native Apple Messages). Never NaN. */
 export function formatMessageTime(iso: string, now = new Date()): string {
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return '';
 	const dayKey = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
-	const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-	if (dayKey(d) === dayKey(now)) return time;
+	if (dayKey(d) === dayKey(now)) {
+		return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+	}
 	const yesterday = new Date(now);
 	yesterday.setDate(now.getDate() - 1);
-	if (dayKey(d) === dayKey(yesterday)) return `Yesterday ${time}`;
-	return `${d.toLocaleDateString([], { month: 'numeric', day: 'numeric', year: '2-digit' })} ${time}`;
+	if (dayKey(d) === dayKey(yesterday)) return 'Yesterday';
+	return d.toLocaleDateString([], { month: 'numeric', day: 'numeric', year: '2-digit' });
 }
 
 /** Day divider label: "Today", "Yesterday", else "Sep 22, 2026". */

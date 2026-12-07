@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	LOCK_HEIGHT,
+	LOCK_WIDTH,
+	STORY_HEIGHT,
+	STORY_WIDTH,
 	computeContainRect,
 	computeCoverCrop,
 	formatDefaultLockTime,
@@ -40,5 +44,10 @@ describe('socialStudioUtils', () => {
 		const out = formatDefaultLockTime(new Date('2026-12-07T09:05:00'));
 		expect(out.timeText).toBe('09:05');
 		expect(out.dateText).toContain('December');
+	});
+
+	it('uses authentic 9:19.5 iPhone lock screen dimensions and 9:16 story dimensions', () => {
+		expect(LOCK_WIDTH / LOCK_HEIGHT).toBeCloseTo(9 / 19.5, 3);
+		expect(STORY_WIDTH / STORY_HEIGHT).toBeCloseTo(9 / 16, 3);
 	});
 });

@@ -1,16 +1,16 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import {
 	Camera as CameraIcon,
 	Film,
 	Image as ImageIcon,
 	RefreshCw,
-	Sparkles,
 	Video as VideoIcon,
 } from 'lucide-react';
 import { triggerHaptic } from '../../../utils/haptic';
+import { CameraFiltersIcon } from './CameraFiltersIcon';
 import { getCssFilter } from './cameraFilters';
 import {
 	CAMERA_OVERLAYS,
@@ -19,6 +19,8 @@ import {
 	FILTER_LABELS,
 	FILTER_TYPES,
 	FilterType,
+	STRIP_THEMES,
+	StripTheme,
 } from './types';
 
 interface PhotoBoothControlsProps {
@@ -30,6 +32,8 @@ interface PhotoBoothControlsProps {
 	setCurrentFilter: (filter: FilterType) => void;
 	overlay: CameraOverlayType;
 	setOverlay: (overlay: CameraOverlayType) => void;
+	stripTheme: StripTheme;
+	setStripTheme: (theme: StripTheme) => void;
 	showEffects: boolean;
 	toggleEffects: () => void;
 	hasMultipleCameras: boolean;
@@ -46,6 +50,8 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 	setCurrentFilter,
 	overlay,
 	setOverlay,
+	stripTheme,
+	setStripTheme,
 	showEffects,
 	toggleEffects,
 	hasMultipleCameras,
@@ -54,63 +60,48 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 }) => {
 	const isVideoMode = mode === 'VIDEO' || mode === 'SLO-MO';
 	const isStripMode = mode === 'STRIP';
+	const [effectsTab, setEffectsTab] = useState<'filters' | 'frames' | 'strip'>('filters');
+	const activeEffectsTab = !isStripMode && effectsTab === 'strip' ? 'filters' : effectsTab;
 
 	return (
 		<>
-			{/* Collapsible Desktop Effects Filter & Frame Strip */}
-			{showEffects && (
-				<div
-					role="region"
-					aria-label="Photo Booth effects"
-					className="hidden @xl:flex flex-col shrink-0 gap-2 px-5 py-2.5 bg-[#18181a] border-t border-white/10"
-				>
-					<div className="flex items-center justify-center gap-1.5 flex-wrap">
-						{FILTER_TYPES.map(filter => {
-							const active = currentFilter === filter;
-							return (
-								<button
-									key={filter}
-									type="button"
-									onClick={() => {
-										triggerHaptic('light');
-										setCurrentFilter(filter);
-									}}
-									aria-pressed={active}
-									className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all active:scale-95 ${
-										active
-											? 'bg-white/15 border-white/35 text-white shadow-xs'
-											: 'bg-white/[0.04] border-white/10 text-white/75 hover:bg-white/10 hover:text-white'
-									}`}
-								>
-									<span
-										aria-hidden="true"
-										className="w-3.5 h-3.5 rounded-sm shrink-0 bg-gradient-to-br from-[#d4a373] via-[#6b9080] to-[#3d5a80] border border-white/20"
-										style={{ filter: getCssFilter(filter) }}
-									/>
-									<span>{FILTER_LABELS[filter]}</span>
-								</button>
-							);
-						})}
-					</div>
-					<div className="flex items-center justify-center gap-1.5">
-						<span className="text-[10px] uppercase tracking-wider text-white/45 mr-1">
-							Frame
-						</span>
-						{CAMERA_OVERLAYS.map(item => {
-							const active = overlay === item.id;
+			{/* Smooth Tier-1 Fast glide for minimal 4-Strip theme bar */}
+			<div
+				aria-hidden={!(isStripMode && !showEffects)}
+				className="hidden @xl:grid shrink-0 overflow-hidden"
+				style={{
+					gridTemplateRows: isStripMode && !showEffects ? '1fr' : '0fr',
+					opacity: isStripMode && !showEffects ? 1 : 0,
+					visibility: isStripMode && !showEffects ? 'visible' : 'hidden',
+					pointerEvents: isStripMode && !showEffects ? 'auto' : 'none',
+					transition:
+						'grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+						(isStripMode && !showEffects ? '0s' : '220ms'),
+				}}
+			>
+				<div className="min-h-0 overflow-hidden">
+					<div
+						role="group"
+						aria-label="Photo strip theme"
+						className="flex items-center justify-center gap-1.5 px-4 py-1.5 bg-[#18181a] border-t border-white/10"
+					>
+						<span className="text-[10.5px] font-medium text-white/45 mr-1">Strip</span>
+						{STRIP_THEMES.map(item => {
+							const active = stripTheme === item.id;
 							return (
 								<button
 									key={item.id}
 									type="button"
+									tabIndex={isStripMode && !showEffects ? 0 : -1}
 									onClick={() => {
 										triggerHaptic('light');
-										setOverlay(item.id);
+										setStripTheme(item.id);
 									}}
 									aria-pressed={active}
-									className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-all active:scale-95 ${
+									className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-150 active:scale-95 ${
 										active
-											? 'bg-[#ffd60a]/20 border-[#ffd60a]/60 text-[#ffd60a]'
-											: 'bg-white/[0.04] border-white/10 text-white/70 hover:text-white'
+											? 'bg-white/20 text-white shadow-xs'
+											: 'text-white/60 hover:bg-white/[0.07] hover:text-white/90'
 									}`}
 								>
 									{item.label}
@@ -119,7 +110,163 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 						})}
 					</div>
 				</div>
-			)}
+			</div>
+
+			{/* Smooth Tier-1 Fast glide for unified macOS Photo Booth Effects Tray (stays mounted for smooth close) */}
+			<div
+				aria-hidden={!showEffects}
+				className="hidden @xl:grid shrink-0 overflow-hidden"
+				style={{
+					gridTemplateRows: showEffects ? '1fr' : '0fr',
+					opacity: showEffects ? 1 : 0,
+					visibility: showEffects ? 'visible' : 'hidden',
+					pointerEvents: showEffects ? 'auto' : 'none',
+					transition:
+						'grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+						(showEffects ? '0s' : '240ms'),
+				}}
+			>
+				<div className="min-h-0 overflow-hidden">
+					<div
+						role={showEffects ? 'region' : undefined}
+						aria-label={showEffects ? 'Photo Booth effects' : undefined}
+						className="flex items-center gap-3 px-4 py-2 bg-[#18181a] border-t border-white/10"
+					>
+						<div
+							role="tablist"
+							aria-label="Effects category"
+							className="inline-flex shrink-0 items-center p-0.5 rounded-lg bg-white/[0.07] border border-white/[0.08] text-[11px]"
+						>
+							<button
+								type="button"
+								role="tab"
+								tabIndex={showEffects ? 0 : -1}
+								aria-selected={activeEffectsTab === 'filters'}
+								onClick={() => setEffectsTab('filters')}
+								className={`px-2.5 py-1 rounded-md font-medium transition-all duration-180 ${
+									activeEffectsTab === 'filters'
+										? 'bg-white/20 text-white'
+										: 'text-white/55 hover:text-white/85'
+								}`}
+							>
+								Filters
+							</button>
+							<button
+								type="button"
+								role="tab"
+								tabIndex={showEffects ? 0 : -1}
+								aria-selected={activeEffectsTab === 'frames'}
+								onClick={() => setEffectsTab('frames')}
+								className={`px-2.5 py-1 rounded-md font-medium transition-all duration-180 ${
+									activeEffectsTab === 'frames'
+										? 'bg-white/20 text-white'
+										: 'text-white/55 hover:text-white/85'
+								}`}
+							>
+								Frames
+							</button>
+							{isStripMode && (
+								<button
+									type="button"
+									role="tab"
+									tabIndex={showEffects ? 0 : -1}
+									aria-selected={activeEffectsTab === 'strip'}
+									onClick={() => setEffectsTab('strip')}
+									className={`px-2.5 py-1 rounded-md font-medium transition-all duration-180 ${
+										activeEffectsTab === 'strip'
+											? 'bg-white/20 text-white'
+											: 'text-white/55 hover:text-white/85'
+									}`}
+								>
+									Strip
+								</button>
+							)}
+						</div>
+
+						<div
+							key={activeEffectsTab}
+							className="motion-fast-enter flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar"
+						>
+							{activeEffectsTab === 'filters' &&
+								FILTER_TYPES.map(filter => {
+									const active = currentFilter === filter;
+									return (
+										<button
+											key={filter}
+											type="button"
+											tabIndex={showEffects ? 0 : -1}
+											onClick={() => {
+												triggerHaptic('light');
+												setCurrentFilter(filter);
+											}}
+											aria-pressed={active}
+											className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-180 active:scale-95 ${
+												active
+													? 'bg-white/20 text-white ring-1 ring-white/25'
+													: 'bg-white/[0.04] text-white/70 hover:bg-white/10 hover:text-white'
+											}`}
+										>
+											<span
+												aria-hidden="true"
+												className="w-3 h-3 rounded-[3px] shrink-0 bg-gradient-to-br from-[#d4a373] via-[#6b9080] to-[#3d5a80] border border-white/20"
+												style={{ filter: getCssFilter(filter) }}
+											/>
+											<span>{FILTER_LABELS[filter]}</span>
+										</button>
+									);
+								})}
+
+							{activeEffectsTab === 'frames' &&
+								CAMERA_OVERLAYS.map(item => {
+									const active = overlay === item.id;
+									return (
+										<button
+											key={item.id}
+											type="button"
+											tabIndex={showEffects ? 0 : -1}
+											onClick={() => {
+												triggerHaptic('light');
+												setOverlay(item.id);
+											}}
+											aria-pressed={active}
+											className={`shrink-0 px-3 py-1 rounded-md text-[11px] font-medium transition-all duration-180 active:scale-95 ${
+												active
+													? 'bg-white/20 text-white ring-1 ring-white/25'
+													: 'bg-white/[0.04] text-white/70 hover:bg-white/10 hover:text-white'
+											}`}
+										>
+											{item.label}
+										</button>
+									);
+								})}
+
+							{activeEffectsTab === 'strip' &&
+								STRIP_THEMES.map(item => {
+									const active = stripTheme === item.id;
+									return (
+										<button
+											key={item.id}
+											type="button"
+											tabIndex={showEffects ? 0 : -1}
+											onClick={() => {
+												triggerHaptic('light');
+												setStripTheme(item.id);
+											}}
+											aria-pressed={active}
+											className={`shrink-0 px-3 py-1 rounded-md text-[11px] font-medium transition-all duration-180 active:scale-95 ${
+												active
+													? 'bg-white/20 text-white ring-1 ring-white/25'
+													: 'bg-white/[0.04] text-white/70 hover:bg-white/10 hover:text-white'
+											}`}
+										>
+											{item.label}
+										</button>
+									);
+								})}
+						</div>
+					</div>
+				</div>
+			</div>
 
 			{/* Authentic macOS Photo Booth Bottom Bar */}
 			<div className="hidden @xl:flex h-[68px] shrink-0 items-center justify-between px-6 bg-[#1c1c1e] border-t border-white/10">
@@ -246,7 +393,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 								: 'bg-white/[0.08] border-white/12 text-white/85 hover:bg-white/15'
 						}`}
 					>
-						<Sparkles aria-hidden="true" size={13} />
+						<CameraFiltersIcon size={14} />
 						<span>Effects</span>
 						{currentFilter !== 'none' && (
 							<span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#e5b324]" />

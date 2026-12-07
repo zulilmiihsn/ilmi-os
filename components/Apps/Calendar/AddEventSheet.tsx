@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface AddEventSheetProps {
 	sheetRef: React.RefObject<HTMLDivElement>;
@@ -21,32 +21,56 @@ export function AddEventSheet({
 	onClose,
 	onAdd,
 }: AddEventSheetProps) {
+	const [closing, setClosing] = useState(false);
+	const closeTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, []);
+
+	const requestClose = () => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 190);
+	};
+
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') {
 				event.stopPropagation();
-				onClose();
+				if (!closing) {
+					setClosing(true);
+					closeTimerRef.current = window.setTimeout(() => {
+						closeTimerRef.current = null;
+						onClose();
+					}, 190);
+				}
 			}
 		};
 		document.addEventListener('keydown', handleKeyDown);
 		return () => document.removeEventListener('keydown', handleKeyDown);
-	}, [onClose]);
+	}, [closing, onClose]);
 
 	return (
 		<div
-			className="absolute inset-0 z-50 flex items-center justify-center bg-black/30"
-			onClick={onClose}
+			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[2px]`}
+			onClick={requestClose}
 		>
 			<div
 				ref={sheetRef}
 				onKeyDown={e => {
-					if (e.key === 'Escape') onClose();
+					if (e.key === 'Escape') requestClose();
 				}}
 				onClick={e => e.stopPropagation()}
 				role="dialog"
 				aria-modal="true"
 				aria-label="Add event"
-				className="w-72 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/5 dark:border-white/10 shadow-2xl overflow-hidden"
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-72 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/5 dark:border-white/10 shadow-2xl overflow-hidden`}
 			>
 				<div className="px-4 py-3 border-b border-black/5 dark:border-white/10">
 					<h2 className="text-base font-semibold text-center">New Event</h2>
@@ -83,7 +107,7 @@ export function AddEventSheet({
 				<div className="flex divide-x divide-black/5 dark:divide-white/10 border-t border-black/5 dark:border-white/10">
 					<button
 						type="button"
-						onClick={onClose}
+						onClick={requestClose}
 						className="flex-1 py-3 text-sm text-ios-red font-medium active:bg-black/5 dark:active:bg-white/10 transition-colors"
 					>
 						Cancel

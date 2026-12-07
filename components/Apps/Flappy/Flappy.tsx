@@ -354,10 +354,10 @@ export const Flappy: React.FC = () => {
 			tabIndex={0}
 			onKeyDown={handleKeyDown}
 			aria-label="Flappy iLmi game"
-			className="flappy-app relative flex h-full w-full flex-col md:flex-row overflow-hidden bg-slate-950 text-white outline-none select-none"
+			className="flappy-app relative flex h-full w-full flex-col md:flex-row overflow-hidden bg-[#141416] text-white outline-none select-none font-sans"
 		>
 			{/* Playable Arcade Stage */}
-			<div className="relative flex-1 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 to-slate-950 overflow-hidden min-h-0">
+			<div className="relative flex-1 flex flex-col items-center justify-center bg-[#0d0d10] overflow-hidden min-h-0">
 				{/* Top Floating HUD */}
 				<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-3">
 					<div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 px-3 py-1 text-[12px] font-semibold">
@@ -435,7 +435,7 @@ export const Flappy: React.FC = () => {
 
 						{/* Ready Start Overlay */}
 						{phase === 'ready' && (
-							<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between py-16 px-6 text-center">
+							<div className="motion-fast-enter pointer-events-none absolute inset-0 flex flex-col items-center justify-between py-16 px-6 text-center">
 								<div className="space-y-1.5">
 									<span className="inline-block rounded-full bg-black/35 backdrop-blur-sm px-3 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-amber-200">
 										iLmi Arcade
@@ -455,14 +455,14 @@ export const Flappy: React.FC = () => {
 						{phase === 'paused' && (
 							<div
 								onPointerDown={e => e.stopPropagation()}
-								className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-5"
+								className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-sm p-5"
 							>
-								<div className="w-full max-w-[240px] rounded-2xl border border-white/15 bg-zinc-900/95 p-5 text-center space-y-3 shadow-2xl">
+								<div className="motion-smooth-sheet w-full max-w-[240px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3 shadow-2xl">
 									<h2 className="text-[18px] font-bold">Paused</h2>
 									<button
 										type="button"
 										onClick={togglePause}
-										className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
+										className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ios-blue hover:brightness-110 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
 									>
 										<Play className="w-4 h-4" aria-hidden="true" />
 										Resume
@@ -483,9 +483,9 @@ export const Flappy: React.FC = () => {
 						{phase === 'gameover' && (
 							<div
 								onPointerDown={e => e.stopPropagation()}
-								className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/55 backdrop-blur-[3px] p-4"
+								className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-[3px] p-4"
 							>
-								<div className="w-full max-w-[270px] rounded-2xl border border-white/15 bg-zinc-900/95 p-5 text-center space-y-3.5 shadow-2xl">
+								<div className="motion-smooth-sheet w-full max-w-[270px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3.5 shadow-2xl">
 									<div className="space-y-1">
 										<p className="text-[11px] font-semibold uppercase tracking-widest text-rose-400">
 											Game Over
@@ -528,7 +528,7 @@ export const Flappy: React.FC = () => {
 										<button
 											type="button"
 											onClick={restartGame}
-											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 hover:bg-sky-400 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
+											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ios-blue hover:brightness-110 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
 										>
 											<RotateCcw className="w-4 h-4" aria-hidden="true" />
 											Play Again
@@ -583,7 +583,7 @@ export const Flappy: React.FC = () => {
 					role="dialog"
 					aria-modal="true"
 					aria-label="Live Leaderboard"
-					className="md:hidden absolute inset-0 z-40 flex flex-col bg-zinc-50 dark:bg-zinc-950"
+					className="motion-smooth-sheet md:hidden absolute inset-0 z-40 flex flex-col bg-[#f2f2f7] dark:bg-[#1c1c1e]"
 				>
 					<div className="flex justify-end px-3 pt-2 pb-1 bg-zinc-50 dark:bg-zinc-950 border-b border-black/8 dark:border-white/10">
 						<button

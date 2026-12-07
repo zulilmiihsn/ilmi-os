@@ -226,14 +226,8 @@ test.describe('communications apps (Messages & Phone)', () => {
 		await handleInput.press('Enter');
 		await expect(settings.getByText('Address set to zul-dev@ilmi.os.')).toBeVisible();
 
-		// Messages displays the custom handle, supports inline handle edit + iLmi Lounge, and reports honest unconfigured error.
+		// Messages supports iLmi Lounge and reports honest unconfigured error (handle managed in Settings).
 		const messages = await openMessages(page);
-		await expect(messages.getByText('zul-dev@ilmi.os')).toBeVisible();
-		await messages.getByRole('button', { name: /Change handle zul-dev@ilmi\.os/i }).click();
-		const inlineHandle = messages.getByLabel('Edit @ilmi.os handle');
-		await inlineHandle.fill('zul-live');
-		await inlineHandle.press('Enter');
-		await expect(messages.getByText('zul-live@ilmi.os')).toBeVisible();
 
 		await messages.getByRole('button', { name: 'iLmi Lounge' }).click();
 		await expect(messages.getByText('Welcome to iLmi Lounge')).toBeVisible();
@@ -246,14 +240,14 @@ test.describe('communications apps (Messages & Phone)', () => {
 		await messages.getByRole('button', { name: 'Send message' }).click();
 		await expect(messages.getByRole('alert')).toContainText('NEXT_PUBLIC_SUPABASE_URL');
 
-		// Mail Compose reflects updated inline handle and preserves draft when live relay is unconfigured.
+		// Mail Compose reflects updated handle from Settings and preserves draft when live relay is unconfigured.
 		await page.getByRole('button', { name: 'Launch Mail' }).click();
 		const mail = page.locator('.mail-app');
 		await expect(mail).toBeVisible({ timeout: 10000 });
 		await mail.getByRole('button', { name: 'Compose Email' }).first().click();
 		const dialog = mail.getByRole('dialog', { name: 'New Message' });
 		await expect(dialog).toBeVisible();
-		await expect(dialog.getByText('zul-live@ilmi.os')).toBeVisible();
+		await expect(dialog.getByText('zul-dev@ilmi.os')).toBeVisible();
 		await dialog.getByLabel('To').fill('friend@ilmi.os');
 		await dialog.getByLabel('Subject').fill('Live test');
 		await dialog.getByLabel('Message body').fill('Draft stays intact');

@@ -431,7 +431,7 @@ export default function ActivityMonitor() {
 						role="tablist"
 						aria-label="Activity Monitor views"
 						onKeyDown={handleTabKeyDown}
-						className="inline-flex items-center rounded-lg bg-black/[0.06] dark:bg-white/[0.08] p-0.5 min-w-0 max-w-full overflow-x-auto macos-scrollbar"
+						className="inline-flex items-center rounded-lg bg-black/[0.06] dark:bg-white/[0.08] p-0.5 min-w-0 max-w-full overflow-x-auto scrollbar-hide"
 					>
 						{TABS.map(tab => {
 							const isSelected = activeTab === tab.id;

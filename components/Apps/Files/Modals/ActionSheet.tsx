@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
 
@@ -22,10 +22,14 @@ export default function ActionSheet({
 	darkMode,
 }: ActionSheetProps) {
 	const rootRef = useRef<HTMLDivElement>(null);
+	const firstBtnRef = useRef<HTMLButtonElement>(null);
 	useRestoreFocus(isOpen, rootRef);
 	useFocusTrap(isOpen, rootRef);
 
-	if (!isOpen) return null;
+	useEffect(() => {
+		if (!isOpen) return;
+		firstBtnRef.current?.focus();
+	}, [isOpen]);
 
 	const theme = {
 		text: darkMode ? 'text-white' : 'text-black',
@@ -34,16 +38,29 @@ export default function ActionSheet({
 	return (
 		<div
 			ref={rootRef}
+			aria-hidden={!isOpen}
 			onKeyDown={e => {
-				if (e.key === 'Escape') onClose();
+				if (isOpen && e.key === 'Escape') onClose();
 			}}
-			className="absolute inset-0 backdrop-blur-sm bg-black/30 flex items-end justify-center z-50"
+			style={{
+				opacity: isOpen ? 1 : 0,
+				visibility: isOpen ? 'visible' : 'hidden',
+				pointerEvents: isOpen ? 'auto' : 'none',
+				transition:
+					'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+					(isOpen ? '0s' : '260ms'),
+			}}
+			className="absolute inset-0 backdrop-blur-sm bg-black/30 flex items-end justify-center z-50 overflow-hidden"
 			onClick={onClose}
 		>
 			<div
-				role="dialog"
-				aria-modal="true"
-				aria-label={`Actions for ${itemName}`}
+				role={isOpen ? 'dialog' : undefined}
+				aria-modal={isOpen ? true : undefined}
+				aria-label={isOpen ? `Actions for ${itemName}` : undefined}
+				style={{
+					transform: isOpen ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)',
+					transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+				}}
 				className={`${darkMode ? 'bg-ios-dark-gray6/95 border-ios-dark-separator' : 'bg-white/95 border-ios-separator/50'} backdrop-blur-md rounded-t-2xl w-full max-w-[min(28rem,100%)] max-h-[85%] overflow-y-auto pb-safe shadow-2xl transition-colors`}
 				onClick={e => e.stopPropagation()}
 			>
@@ -56,8 +73,9 @@ export default function ActionSheet({
 					className={`divide-y ${darkMode ? 'divide-ios-dark-separator' : 'divide-ios-separator/50'}`}
 				>
 					<button
+						ref={firstBtnRef}
 						type="button"
-						autoFocus
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onRename}
 						className="w-full py-4 text-center text-ios-blue font-medium active:bg-ios-gray6/10 transition-colors"
 					>
@@ -65,6 +83,7 @@ export default function ActionSheet({
 					</button>
 					<button
 						type="button"
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onDelete}
 						className="w-full py-4 text-center text-ios-red font-medium active:bg-ios-gray6/10 transition-colors"
 					>
@@ -74,6 +93,7 @@ export default function ActionSheet({
 				<div className={`h-2 ${darkMode ? 'bg-ios-dark-gray5' : 'bg-ios-gray6/50'}`} />
 				<button
 					type="button"
+					tabIndex={isOpen ? 0 : -1}
 					onClick={onClose}
 					className="w-full py-4 text-center text-ios-blue font-semibold active:bg-ios-gray6/10 transition-colors"
 				>

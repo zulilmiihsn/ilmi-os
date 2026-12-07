@@ -5,22 +5,29 @@ import { Lock, Wifi } from 'lucide-react';
 import { useControlCenterStore } from '../../../stores/controlCenter';
 
 interface BatteryPopoverProps {
+	isOpen: boolean;
 	batteryLevel: number;
 	batteryCharging: boolean;
 	onClose: () => void;
 }
 
-export function BatteryPopover({ batteryLevel, batteryCharging, onClose }: BatteryPopoverProps) {
+export function BatteryPopover({
+	isOpen,
+	batteryLevel,
+	batteryCharging,
+	onClose,
+}: BatteryPopoverProps) {
 	const lowPowerMode = useControlCenterStore(state => state.lowPowerMode);
 	const toggleLowPowerMode = useControlCenterStore(state => state.toggleLowPowerMode);
 
 	useEffect(() => {
+		if (!isOpen) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') onClose();
 		};
 		window.addEventListener('keydown', onKey);
 		return () => window.removeEventListener('keydown', onKey);
-	}, [onClose]);
+	}, [isOpen, onClose]);
 
 	const openSettings = () => {
 		window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: 'settings' }));
@@ -29,10 +36,20 @@ export function BatteryPopover({ batteryLevel, batteryCharging, onClose }: Batte
 
 	return (
 		<div
-			role="dialog"
-			aria-label="Battery"
+			role={isOpen ? 'dialog' : undefined}
+			aria-label={isOpen ? 'Battery' : undefined}
+			aria-hidden={!isOpen}
 			onMouseDown={e => e.stopPropagation()}
-			className="absolute top-full right-0 mt-1.5 w-[270px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-50 origin-top-right animate-in fade-in zoom-in-95 duration-150"
+			style={{
+				opacity: isOpen ? 1 : 0,
+				transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -6px, 0) scale(0.95)',
+				visibility: isOpen ? 'visible' : 'hidden',
+				pointerEvents: isOpen ? 'auto' : 'none',
+				transition:
+					'opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+					(isOpen ? '0s' : '200ms'),
+			}}
+			className="absolute top-full right-0 mt-1.5 w-[270px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-50 origin-top-right"
 		>
 			<div className="flex items-center justify-between">
 				<span className="text-[13px] font-semibold">Battery</span>
@@ -50,6 +67,7 @@ export function BatteryPopover({ batteryLevel, batteryCharging, onClose }: Batte
 				<span className="text-[12.5px] font-medium">Low Power Mode</span>
 				<button
 					type="button"
+					tabIndex={isOpen ? 0 : -1}
 					role="switch"
 					aria-checked={lowPowerMode}
 					aria-label="Toggle Low Power Mode"
@@ -70,6 +88,7 @@ export function BatteryPopover({ batteryLevel, batteryCharging, onClose }: Batte
 
 			<button
 				type="button"
+				tabIndex={isOpen ? 0 : -1}
 				onClick={openSettings}
 				className="w-full text-left px-2 py-1 -mx-2 rounded-[6px] text-[12.5px] hover:bg-ios-blue hover:text-white transition-colors cursor-default"
 			>
@@ -82,21 +101,23 @@ export function BatteryPopover({ batteryLevel, batteryCharging, onClose }: Batte
 const OTHER_NETWORKS = ['CoffeeShop_5G', 'Studio_Guest'] as const;
 
 interface WifiPopoverProps {
+	isOpen: boolean;
 	onClose: () => void;
 }
 
-export function WifiPopover({ onClose }: WifiPopoverProps) {
+export function WifiPopover({ isOpen, onClose }: WifiPopoverProps) {
 	const wifiEnabled = useControlCenterStore(state => state.wifi);
 	const toggleWifi = useControlCenterStore(state => state.toggleWifi);
 	const [activeNetwork, setActiveNetwork] = useState<string>('iLmi Home 5G');
 
 	useEffect(() => {
+		if (!isOpen) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') onClose();
 		};
 		window.addEventListener('keydown', onKey);
 		return () => window.removeEventListener('keydown', onKey);
-	}, [onClose]);
+	}, [isOpen, onClose]);
 
 	const openSettings = () => {
 		window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: 'settings' }));
@@ -107,15 +128,26 @@ export function WifiPopover({ onClose }: WifiPopoverProps) {
 
 	return (
 		<div
-			role="dialog"
-			aria-label="Wi-Fi"
+			role={isOpen ? 'dialog' : undefined}
+			aria-label={isOpen ? 'Wi-Fi' : undefined}
+			aria-hidden={!isOpen}
 			onMouseDown={e => e.stopPropagation()}
-			className="absolute top-full right-0 mt-1.5 w-[280px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-50 origin-top-right animate-in fade-in zoom-in-95 duration-150"
+			style={{
+				opacity: isOpen ? 1 : 0,
+				transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -6px, 0) scale(0.95)',
+				visibility: isOpen ? 'visible' : 'hidden',
+				pointerEvents: isOpen ? 'auto' : 'none',
+				transition:
+					'opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+					(isOpen ? '0s' : '200ms'),
+			}}
+			className="absolute top-full right-0 mt-1.5 w-[280px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-50 origin-top-right"
 		>
 			<div className="flex items-center justify-between">
 				<span className="text-[13px] font-semibold">Wi-Fi</span>
 				<button
 					type="button"
+					tabIndex={isOpen ? 0 : -1}
 					role="switch"
 					aria-checked={wifiEnabled}
 					aria-label="Toggle Wi-Fi"
@@ -157,6 +189,7 @@ export function WifiPopover({ onClose }: WifiPopoverProps) {
 							<button
 								key={net}
 								type="button"
+								tabIndex={isOpen ? 0 : -1}
 								onClick={() => setActiveNetwork(net)}
 								className="w-full flex items-center justify-between px-1.5 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-default"
 							>
@@ -185,6 +218,7 @@ export function WifiPopover({ onClose }: WifiPopoverProps) {
 
 			<button
 				type="button"
+				tabIndex={isOpen ? 0 : -1}
 				onClick={openSettings}
 				className="w-full text-left px-2 py-1 -mx-2 rounded-[6px] text-[12.5px] hover:bg-ios-blue hover:text-white transition-colors cursor-default"
 			>

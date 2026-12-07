@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type RefObject, type SetStateAction } from 'react';
 import { AlertCircle, Check } from 'lucide-react';
 import {
 	AVATAR_PALETTES,
@@ -78,6 +78,24 @@ export function ContactEditorSheet({
 	onClose,
 	onSubmit,
 }: ContactEditorSheetProps) {
+	const [closing, setClosing] = useState(false);
+	const closeTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, []);
+
+	const requestClose = () => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 190);
+	};
+
 	const inputClass = `w-full px-3.5 py-2.5 text-[15px] bg-transparent outline-none ${
 		darkMode
 			? 'text-white placeholder-[#636366]'
@@ -86,9 +104,9 @@ export function ContactEditorSheet({
 
 	return (
 		<div
-			className="absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/50 backdrop-blur-xs p-0 @xl:p-4"
+			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/50 backdrop-blur-xs p-0 @xl:p-4`}
 			onMouseDown={e => {
-				if (e.target === e.currentTarget) onClose();
+				if (e.target === e.currentTarget) requestClose();
 			}}
 		>
 			<div
@@ -96,7 +114,7 @@ export function ContactEditorSheet({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="contact-dialog-title"
-				className={`w-full @xl:max-w-lg max-h-[90%] flex flex-col rounded-t-[20px] @xl:rounded-[16px] shadow-2xl overflow-hidden ${
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:max-w-lg max-h-[90%] flex flex-col rounded-t-[20px] @xl:rounded-[16px] shadow-2xl overflow-hidden ${
 					darkMode ? 'bg-[#1c1c1e] text-white' : 'bg-[#f2f2f7] text-[#1c1c1e]'
 				}`}
 			>
@@ -108,7 +126,7 @@ export function ContactEditorSheet({
 				>
 					<button
 						type="button"
-						onClick={onClose}
+						onClick={requestClose}
 						className="text-[16px] text-ios-blue hover:opacity-80 active:scale-[0.98] transition"
 					>
 						Cancel

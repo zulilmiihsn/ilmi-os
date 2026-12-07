@@ -124,13 +124,12 @@ export default function SystemTray({
 						)}
 					</svg>
 				</button>
-				{activeTrayPopover === 'battery' && (
-					<BatteryPopover
-						batteryLevel={batteryFillWidth}
-						batteryCharging={batteryCharging}
-						onClose={onCloseTrayPopover}
-					/>
-				)}
+				<BatteryPopover
+					isOpen={activeTrayPopover === 'battery'}
+					batteryLevel={batteryFillWidth}
+					batteryCharging={batteryCharging}
+					onClose={onCloseTrayPopover}
+				/>
 			</div>
 
 			{/* 2. Wi-Fi */}
@@ -168,7 +167,7 @@ export default function SystemTray({
 						<circle cx="9" cy="10.55" r="1.85" fill="currentColor" />
 					</svg>
 				</button>
-				{activeTrayPopover === 'wifi' && <WifiPopover onClose={onCloseTrayPopover} />}
+				<WifiPopover isOpen={activeTrayPopover === 'wifi'} onClose={onCloseTrayPopover} />
 			</div>
 
 			{/* 3. Spotlight Search */}

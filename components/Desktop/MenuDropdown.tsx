@@ -84,13 +84,23 @@ export default function MenuDropdown({
 		};
 	}, [isOpen]);
 
-	if (!isOpen) return null;
-
 	return (
 		<div
 			ref={menuRef}
-			role="menu"
-			className="absolute top-full left-0 mt-1 min-w-[220px] py-1.5 z-50 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] overflow-hidden origin-top-left transform animate-in fade-in zoom-in-95 duration-150"
+			role={isOpen ? 'menu' : undefined}
+			aria-hidden={!isOpen}
+			className={`absolute top-full left-0 mt-1 min-w-[220px] py-1.5 z-50 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] overflow-hidden origin-top-left ${
+				isOpen ? 'animate-in fade-in zoom-in-95 duration-150' : ''
+			}`}
+			style={{
+				opacity: isOpen ? 1 : 0,
+				transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -4px, 0) scale(0.96)',
+				visibility: isOpen ? 'visible' : 'hidden',
+				pointerEvents: isOpen ? 'auto' : 'none',
+				transition:
+					'opacity 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 170ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+					(isOpen ? '0s' : '170ms'),
+			}}
 		>
 			{items.map((item, index) => {
 				if (item.type === 'separator') {
@@ -115,6 +125,7 @@ export default function MenuDropdown({
 								onClose();
 							}
 						}}
+						tabIndex={isOpen ? 0 : -1}
 						disabled={item.disabled}
 						style={{ width: 'calc(100% - 8px)' }}
 					>

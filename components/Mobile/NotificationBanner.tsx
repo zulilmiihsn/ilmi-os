@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Bell, X } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useNotificationsStore, type NotificationItem } from '../../stores/notifications';
 import { triggerHaptic } from '../../utils/haptic';
 
@@ -14,7 +14,12 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 	const activeBanner = useNotificationsStore(state => state.activeBanner);
 	const dismissBanner = useNotificationsStore(state => state.dismissBanner);
 	const hydrateNotifications = useNotificationsStore(state => state.hydrateNotifications);
-	const startYRef = useRef<number | null>(null);
+
+	const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+	const draggedRef = useRef(false);
+	const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+	const [isDragging, setIsDragging] = useState(false);
+	const [exitDir, setExitDir] = useState<'up' | 'right' | 'left'>('up');
 	const [renderedBanner, setRenderedBanner] = useState<NotificationItem | null>(null);
 	const [visible, setVisible] = useState(false);
 
@@ -24,6 +29,9 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 
 	useEffect(() => {
 		if (activeBanner) {
+			setExitDir('up');
+			setDragOffset({ x: 0, y: 0 });
+			setIsDragging(false);
 			setRenderedBanner(activeBanner);
 			const raf = requestAnimationFrame(() => setVisible(true));
 			return () => cancelAnimationFrame(raf);
@@ -32,7 +40,8 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 		setVisible(false);
 		const timer = window.setTimeout(() => {
 			setRenderedBanner(null);
-		}, 240);
+			setDragOffset({ x: 0, y: 0 });
+		}, 320);
 		return () => window.clearTimeout(timer);
 	}, [activeBanner, renderedBanner]);
 
@@ -44,6 +53,10 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 		!renderedBanner.appIcon.startsWith('//');
 
 	const handleOpen = () => {
+		if (draggedRef.current) {
+			draggedRef.current = false;
+			return;
+		}
 		const appId = renderedBanner.appId;
 		triggerHaptic('light');
 		dismissBanner();
@@ -54,40 +67,99 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 		}
 	};
 
+	const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+		dragStartRef.current = { x: e.clientX, y: e.clientY };
+		draggedRef.current = false;
+		setIsDragging(true);
+		e.currentTarget.setPointerCapture(e.pointerId);
+	};
+
+	const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+		const start = dragStartRef.current;
+		if (!start) return;
+		const dx = e.clientX - start.x;
+		const dy = e.clientY - start.y;
+		if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+			draggedRef.current = true;
+		}
+		// Allow smooth swipe up or horizontal swipe (dampen downward pull)
+		const clampedY = dy < 0 ? dy : dy * 0.18;
+		setDragOffset({ x: dx, y: clampedY });
+	};
+
+	const finishDrag = (e?: React.PointerEvent<HTMLDivElement>) => {
+		const start = dragStartRef.current;
+		if (!start) return;
+		dragStartRef.current = null;
+		setIsDragging(false);
+
+		const x = e ? e.clientX - start.x : dragOffset.x;
+		const rawY = e ? e.clientY - start.y : dragOffset.y;
+		const y = rawY < 0 ? rawY : rawY * 0.18;
+		if (y < -28) {
+			setExitDir('up');
+			triggerHaptic('light');
+			dismissBanner();
+			return;
+		}
+		if (x > 64) {
+			setExitDir('right');
+			triggerHaptic('light');
+			dismissBanner();
+			return;
+		}
+		if (x < -64) {
+			setExitDir('left');
+			triggerHaptic('light');
+			dismissBanner();
+			return;
+		}
+		setDragOffset({ x: 0, y: 0 });
+	};
+
+	const hiddenTransform =
+		exitDir === 'right'
+			? 'translate3d(calc(-50% + 140px), 0, 0) scale(0.95)'
+			: exitDir === 'left'
+				? 'translate3d(calc(-50% - 140px), 0, 0) scale(0.95)'
+				: 'translate3d(-50%, -28px, 0) scale(0.95)';
+
+	const activeTransform = isDragging
+		? `translate3d(calc(-50% + ${dragOffset.x}px), ${dragOffset.y}px, 0) scale(1)`
+		: 'translate3d(-50%, 0, 0) scale(1)';
+
+	const dragFade = isDragging
+		? Math.max(0.25, 1 - Math.max(Math.abs(dragOffset.x) / 220, Math.max(0, -dragOffset.y) / 110))
+		: 1;
+
 	return (
 		<div
 			role="status"
 			aria-live="polite"
 			style={{
-				transform: visible
-					? 'translate3d(-50%, 0, 0) scale(1)'
-					: 'translate3d(-50%, -22px, 0) scale(0.95)',
-				opacity: visible ? 1 : 0,
+				transform: visible ? activeTransform : hiddenTransform,
+				opacity: visible ? dragFade : 0,
 				pointerEvents: visible ? 'auto' : 'none',
-				transition:
-					'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
+				transition: isDragging
+					? 'none'
+					: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)',
 			}}
-			className="fixed top-[max(env(safe-area-inset-top),2.9rem)] left-1/2 w-[min(368px,calc(100vw-1.5rem))] z-[10050]"
+			className="fixed top-[max(env(safe-area-inset-top),2.9rem)] left-1/2 w-[min(368px,calc(100vw-1.5rem))] z-[10050] touch-none select-none cursor-grab active:cursor-grabbing"
+			onDragStart={e => e.preventDefault()}
 			onKeyDown={e => {
 				if (e.key === 'Escape') dismissBanner();
 			}}
-			onTouchStart={e => {
-				startYRef.current = e.touches[0]?.clientY ?? null;
-			}}
-			onTouchEnd={e => {
-				const endY = e.changedTouches[0]?.clientY ?? null;
-				if (startYRef.current !== null && endY !== null && startYRef.current - endY > 24) {
-					dismissBanner();
-				}
-				startYRef.current = null;
-			}}
+			onPointerDown={handlePointerDown}
+			onPointerMove={handlePointerMove}
+			onPointerUp={e => finishDrag(e)}
+			onPointerCancel={() => finishDrag()}
 		>
-			<div className="flex items-center gap-2 px-3.5 py-3 rounded-[22px] bg-white/95 dark:bg-[#242426]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.22)] active:scale-[0.98] transition-transform">
+			<div className="flex flex-col items-center px-3.5 pt-3 pb-2 rounded-[22px] bg-white/95 dark:bg-[#242426]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.22)]">
 				<button
 					type="button"
 					onClick={handleOpen}
 					aria-label={`Open ${renderedBanner.appName}: ${renderedBanner.title}`}
-					className="flex-1 min-w-0 flex items-center gap-3 text-left bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue rounded-[14px]"
+					className="w-full min-w-0 flex items-center gap-3 text-left bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue rounded-[14px]"
 				>
 					<div className="w-[38px] h-[38px] relative rounded-[9px] overflow-hidden bg-black/10 dark:bg-white/15 flex items-center justify-center shrink-0">
 						{hasSafeAppIcon ? (
@@ -96,7 +168,8 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 								alt={renderedBanner.appName}
 								width={38}
 								height={38}
-								className="w-full h-full object-cover"
+								draggable={false}
+								className="w-full h-full object-cover pointer-events-none"
 								unoptimized
 							/>
 						) : (
@@ -117,14 +190,11 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 						</p>
 					</div>
 				</button>
-				<button
-					type="button"
-					onClick={dismissBanner}
-					aria-label="Dismiss notification banner"
-					className="w-6 h-6 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 flex items-center justify-center text-black/55 dark:text-white/70 shrink-0 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
-				>
-					<X aria-hidden="true" size={12} />
-				</button>
+				{/* Subtle iOS banner swipe grabber pill */}
+				<span
+					aria-hidden="true"
+					className="mt-1.5 h-[3px] w-9 rounded-full bg-black/15 dark:bg-white/20"
+				/>
 			</div>
 		</div>
 	);

@@ -233,7 +233,7 @@ test.describe('desktop shell', () => {
 		await expect(lockDialog).toBeHidden({ timeout: 5000 });
 	});
 
-	test('Notification Center dismisses single notifications and Clear All with slide-out animation', async ({
+	test('Notification Center dismisses single notifications via swipe and Clear All with slide-out animation', async ({
 		page,
 	}) => {
 		await page.goto('/');
@@ -242,12 +242,25 @@ test.describe('desktop shell', () => {
 		await page.locator('.macos-menubar button[aria-label="Notification Center"]').click();
 		const panel = page.getByRole('dialog', { name: 'Notification Center' });
 		await expect(panel).toBeVisible({ timeout: 5000 });
+		await page.waitForTimeout(400);
 
-		const dismissBtn = panel.getByRole('button', { name: /^Dismiss / }).first();
-		await expect(dismissBtn).toBeAttached();
-		const firstTitle = (await dismissBtn.getAttribute('aria-label'))?.replace(/^Dismiss /, '') ?? '';
-		await dismissBtn.click({ force: true });
-		await expect(panel.getByRole('button', { name: `Dismiss ${firstTitle}` })).toHaveCount(0, {
+		const firstCard = panel.locator('[data-notification-card]').first();
+		await expect(firstCard).toBeVisible();
+		// Wait until slide-in animation settles inside the 1440px viewport
+		await expect
+			.poll(async () => (await firstCard.boundingBox())?.x ?? 9999, { timeout: 5000 })
+			.toBeLessThan(1200);
+		const firstTitle = (await firstCard.getAttribute('data-notification-card')) ?? '';
+		const box = await firstCard.boundingBox();
+		expect(box).not.toBeNull();
+		if (box) {
+			const sy = box.y + box.height / 2;
+			await page.mouse.move(box.x + 24, sy);
+			await page.mouse.down();
+			await page.mouse.move(box.x + 160, sy, { steps: 10 });
+			await page.mouse.up();
+		}
+		await expect(panel.locator(`[data-notification-card="${firstTitle}"]`)).toHaveCount(0, {
 			timeout: 3000,
 		});
 

@@ -18,11 +18,13 @@ export default function DeleteConfirmDialog({
 	darkMode,
 }: DeleteConfirmDialogProps) {
 	const rootRef = useRef<HTMLDivElement>(null);
+	const cancelBtnRef = useRef<HTMLButtonElement>(null);
 	useRestoreFocus(isOpen, rootRef);
 	useFocusTrap(isOpen, rootRef);
 
 	useEffect(() => {
 		if (!isOpen) return;
+		cancelBtnRef.current?.focus();
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
 				e.stopPropagation();
@@ -33,8 +35,6 @@ export default function DeleteConfirmDialog({
 		return () => document.removeEventListener('keydown', handleKeyDown);
 	}, [isOpen, onClose]);
 
-	if (!isOpen) return null;
-
 	const theme = {
 		modalBg: darkMode ? 'bg-ios-dark-gray6/80' : 'bg-ios-gray6/80',
 		text: darkMode ? 'text-white' : 'text-black',
@@ -44,12 +44,25 @@ export default function DeleteConfirmDialog({
 	return (
 		<div
 			ref={rootRef}
+			aria-hidden={!isOpen}
+			style={{
+				opacity: isOpen ? 1 : 0,
+				visibility: isOpen ? 'visible' : 'hidden',
+				pointerEvents: isOpen ? 'auto' : 'none',
+				transition:
+					'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+					(isOpen ? '0s' : '220ms'),
+			}}
 			className="absolute inset-0 backdrop-blur-sm bg-black/30 flex items-center justify-center z-50"
 		>
 			<div
-				role="alertdialog"
-				aria-modal="true"
-				aria-label="Delete Item"
+				role={isOpen ? 'alertdialog' : undefined}
+				aria-modal={isOpen ? true : undefined}
+				aria-label={isOpen ? 'Delete Item' : undefined}
+				style={{
+					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 8px, 0) scale(0.95)',
+					transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+				}}
 				className={`${theme.modalBg} backdrop-blur-md rounded-2xl w-72 p-0 shadow-2xl transition-colors`}
 			>
 				<div className="p-4 text-center">
@@ -60,8 +73,9 @@ export default function DeleteConfirmDialog({
 					className={`flex border-t ${darkMode ? 'border-ios-dark-separator' : 'border-ios-gray4/50'}`}
 				>
 					<button
+						ref={cancelBtnRef}
 						type="button"
-						autoFocus
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onClose}
 						className="flex-1 py-3 text-ios-blue font-medium active:bg-ios-gray6/10 transition-colors"
 					>
@@ -70,6 +84,7 @@ export default function DeleteConfirmDialog({
 					<div className={`w-px ${darkMode ? 'bg-ios-dark-separator' : 'bg-ios-gray4'}`} />
 					<button
 						type="button"
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onConfirm}
 						className="flex-1 py-3 text-ios-red font-semibold active:bg-ios-red/10 transition-colors"
 					>

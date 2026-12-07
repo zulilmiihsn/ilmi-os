@@ -21,8 +21,14 @@ export default function CityPickerModal({
 	onAddCity,
 }: CityPickerModalProps) {
 	const cityPickerRef = useRef<HTMLDivElement>(null);
+	const cancelBtnRef = useRef<HTMLButtonElement>(null);
 	useRestoreFocus(isOpen, cityPickerRef);
 	useFocusTrap(isOpen, cityPickerRef);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		cancelBtnRef.current?.focus();
+	}, [isOpen]);
 
 	useEffect(() => {
 		if (!isOpen) return;
@@ -36,19 +42,30 @@ export default function CityPickerModal({
 		return () => document.removeEventListener('keydown', handleKeyDown);
 	}, [isOpen, onClose]);
 
-	if (!isOpen) return null;
-
 	return (
 		<div
+			aria-hidden={!isOpen}
+			style={{
+				opacity: isOpen ? 1 : 0,
+				visibility: isOpen ? 'visible' : 'hidden',
+				pointerEvents: isOpen ? 'auto' : 'none',
+				transition:
+					'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+					(isOpen ? '0s' : '220ms'),
+			}}
 			className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 @xl:bg-black/30"
 			onClick={onClose}
 		>
 			<div
 				ref={cityPickerRef}
 				onClick={e => e.stopPropagation()}
-				role="dialog"
-				aria-modal="true"
-				aria-label="Add city"
+				role={isOpen ? 'dialog' : undefined}
+				aria-modal={isOpen ? true : undefined}
+				aria-label={isOpen ? 'Add city' : undefined}
+				style={{
+					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 10px, 0) scale(0.95)',
+					transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+				}}
 				className={`w-72 max-h-[70%] overflow-y-auto rounded-2xl bg-[#1c1c1e] text-white border border-white/12 shadow-2xl ${
 					darkMode
 						? '@xl:bg-[#1c1c1e] @xl:text-white @xl:border-white/10'
@@ -73,6 +90,7 @@ export default function CityPickerModal({
 							<button
 								key={choice.timezone}
 								type="button"
+								tabIndex={isOpen ? 0 : -1}
 								onClick={() => onAddCity(choice.timezone)}
 								className={`w-full px-4 py-3 flex items-center justify-between active:bg-white/10 transition-colors border-b last:border-b-0 border-white/12 ${
 									darkMode
@@ -93,8 +111,9 @@ export default function CityPickerModal({
 					})
 				)}
 				<button
+					ref={cancelBtnRef}
 					type="button"
-					autoFocus
+					tabIndex={isOpen ? 0 : -1}
 					onClick={onClose}
 					className={`w-full py-3 text-sm text-[#ff9f0a] font-semibold border-t border-white/12 active:bg-white/10 transition-colors ${
 						darkMode

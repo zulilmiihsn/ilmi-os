@@ -20,9 +20,15 @@ const CREDIT_ROWS: readonly { label: string; value: string; emphasize?: boolean 
 
 export default function AboutMacModal({ isOpen, onClose, onMoreInfo }: AboutMacModalProps) {
 	const dialogRef = useRef<HTMLDivElement>(null);
+	const moreInfoBtnRef = useRef<HTMLButtonElement>(null);
 
 	useFocusTrap(isOpen, dialogRef);
 	useRestoreFocus(isOpen, dialogRef);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		moreInfoBtnRef.current?.focus();
+	}, [isOpen]);
 
 	useEffect(() => {
 		if (!isOpen) return;
@@ -37,27 +43,39 @@ export default function AboutMacModal({ isOpen, onClose, onMoreInfo }: AboutMacM
 		return () => window.removeEventListener('keydown', onKeyDown, true);
 	}, [isOpen, onClose]);
 
-	if (!isOpen) return null;
-
 	return (
 		<div
-			style={{ zIndex: 10040 }}
+			aria-hidden={!isOpen}
+			style={{
+				zIndex: 10040,
+				opacity: isOpen ? 1 : 0,
+				visibility: isOpen ? 'visible' : 'hidden',
+				pointerEvents: isOpen ? 'auto' : 'none',
+				transition:
+					'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+					(isOpen ? '0s' : '220ms'),
+			}}
 			className="fixed inset-0 flex items-center justify-center p-4 bg-black/20"
 			onClick={onClose}
 		>
 			<div
 				ref={dialogRef}
-				role="dialog"
-				aria-modal="true"
-				aria-label="About This Mac"
+				role={isOpen ? 'dialog' : undefined}
+				aria-modal={isOpen ? true : undefined}
+				aria-label={isOpen ? 'About This Mac' : undefined}
 				onClick={e => e.stopPropagation()}
-				style={{ width: 348 }}
-				className="relative rounded-2xl bg-[#f5f5f7]/95 dark:bg-[#242426]/95 backdrop-blur-2xl text-neutral-900 dark:text-neutral-100 border border-black/10 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.34)] overflow-hidden animate-in fade-in zoom-in-95 duration-200 select-none"
+				style={{
+					width: 348,
+					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 8px, 0) scale(0.95)',
+					transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+				}}
+				className="relative rounded-2xl bg-[#f5f5f7]/95 dark:bg-[#242426]/95 backdrop-blur-2xl text-neutral-900 dark:text-neutral-100 border border-black/10 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.34)] overflow-hidden select-none"
 			>
 				{/* Authentic macOS About window top bar with red close button */}
 				<div className="flex items-center gap-2 px-3.5 pt-3 pb-1">
 					<button
 						type="button"
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onClose}
 						aria-label="Close About This Mac"
 						className="group w-3 h-3 rounded-full bg-[#ff5f57] border border-black/15 flex items-center justify-center active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
@@ -159,8 +177,9 @@ export default function AboutMacModal({ isOpen, onClose, onMoreInfo }: AboutMacM
 					</dl>
 
 					<button
+						ref={moreInfoBtnRef}
 						type="button"
-						autoFocus
+						tabIndex={isOpen ? 0 : -1}
 						onClick={onMoreInfo}
 						className="mt-5 px-4 py-1.5 rounded-md bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 active:scale-[0.98] border border-black/10 dark:border-white/10 text-[12px] font-medium text-neutral-800 dark:text-neutral-100 shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue"
 					>

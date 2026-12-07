@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { CalendarDays, Check, X } from 'lucide-react';
 import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
@@ -22,31 +22,54 @@ export function CalendarsSheet({
 	onClose,
 }: CalendarsSheetProps) {
 	const sheetRef = useRef<HTMLDivElement>(null);
+	const [closing, setClosing] = useState(false);
+	const closeTimerRef = useRef<number | null>(null);
 	useRestoreFocus(true, sheetRef);
 	useFocusTrap(true, sheetRef);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, []);
+
+	const requestClose = () => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 190);
+	};
 
 	useEffect(() => {
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
 				e.stopPropagation();
-				onClose();
+				if (!closing) {
+					setClosing(true);
+					closeTimerRef.current = window.setTimeout(() => {
+						closeTimerRef.current = null;
+						onClose();
+					}, 190);
+				}
 			}
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [onClose]);
+	}, [closing, onClose]);
 
 	return (
 		<div
-			className="absolute inset-0 z-30 flex items-end @xl:items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20 @xl:pb-4"
-			onClick={onClose}
+			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-30 flex items-end @xl:items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20 @xl:pb-4`}
+			onClick={requestClose}
 		>
 			<div
 				ref={sheetRef}
 				role="dialog"
 				aria-modal="true"
 				aria-label="Calendars"
-				className="w-full max-w-sm rounded-2xl p-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10"
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-sm rounded-2xl p-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10`}
 				onClick={e => e.stopPropagation()}
 			>
 				<div className="flex items-center justify-between mb-3">
@@ -54,7 +77,7 @@ export function CalendarsSheet({
 					<button
 						type="button"
 						autoFocus
-						onClick={onClose}
+						onClick={requestClose}
 						aria-label="Close calendars"
 						className="p-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
 					>
@@ -100,31 +123,54 @@ interface InboxSheetProps {
 
 export function InboxSheet({ events, onSelectDate, onClose }: InboxSheetProps) {
 	const sheetRef = useRef<HTMLDivElement>(null);
+	const [closing, setClosing] = useState(false);
+	const closeTimerRef = useRef<number | null>(null);
 	useRestoreFocus(true, sheetRef);
 	useFocusTrap(true, sheetRef);
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, []);
+
+	const requestClose = () => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 190);
+	};
 
 	useEffect(() => {
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
 				e.stopPropagation();
-				onClose();
+				if (!closing) {
+					setClosing(true);
+					closeTimerRef.current = window.setTimeout(() => {
+						closeTimerRef.current = null;
+						onClose();
+					}, 190);
+				}
 			}
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [onClose]);
+	}, [closing, onClose]);
 
 	return (
 		<div
-			className="absolute inset-0 z-30 flex items-end @xl:items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20 @xl:pb-4"
-			onClick={onClose}
+			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-30 flex items-end @xl:items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 pb-20 @xl:pb-4`}
+			onClick={requestClose}
 		>
 			<div
 				ref={sheetRef}
 				role="dialog"
 				aria-modal="true"
 				aria-label="Event Inbox"
-				className="w-full max-w-sm rounded-2xl p-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10 max-h-[60%] flex flex-col"
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-sm rounded-2xl p-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10 max-h-[60%] flex flex-col`}
 				onClick={e => e.stopPropagation()}
 			>
 				<div className="flex items-center justify-between mb-3 shrink-0">
@@ -132,7 +178,7 @@ export function InboxSheet({ events, onSelectDate, onClose }: InboxSheetProps) {
 					<button
 						type="button"
 						autoFocus
-						onClick={onClose}
+						onClick={requestClose}
 						aria-label="Close inbox"
 						className="p-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
 					>

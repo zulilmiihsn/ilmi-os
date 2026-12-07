@@ -1,5 +1,7 @@
 import type { FlappyMedal } from '../Flappy/flappyEngine';
 
+export const LOCK_WIDTH = 1080;
+export const LOCK_HEIGHT = 2340;
 export const STORY_WIDTH = 1080;
 export const STORY_HEIGHT = 1920;
 export const STICKER_SIZE = 900;
@@ -155,10 +157,10 @@ function drawDynamicIslandAndStatus(
 	w: number,
 	scale = 1
 ): void {
-	const islandW = 246 * scale;
-	const islandH = 66 * scale;
+	const islandW = 268 * scale;
+	const islandH = 70 * scale;
 	const islandX = x + (w - islandW) / 2;
-	const islandY = y + 26 * scale;
+	const islandY = y + 30 * scale;
 
 	ctx.save();
 	ctx.fillStyle = '#050507';
@@ -223,35 +225,50 @@ const NOTIF_ACCENT: Record<LockNotifApp, string> = {
 	'Flappy iLmi': '#f59e0b',
 };
 
-/** Feature #2: Render 1080x1920 9:16 authentic iOS Lock Screen Poster Card. */
+const NOTIF_ICON_PATH: Record<LockNotifApp, string> = {
+	Messages: '/media/Message.webp',
+	Mail: '/media/Mail.webp',
+	Calendar: '/media/Calendar.webp',
+	'Flappy iLmi': '/media/Flappy.svg',
+};
+
+async function tryLoadOptionalImage(src: string): Promise<HTMLImageElement | null> {
+	try {
+		return await loadImage(src);
+	} catch {
+		return null;
+	}
+}
+
+/** Feature #2: Render 1080x2340 (9:19.5) authentic modern iPhone Lock Screen Poster Card. */
 export async function renderLockScreenCard(
 	sourceUrl: string,
 	options: LockScreenOptions
 ): Promise<string> {
 	const img = await loadImage(sourceUrl);
 	const canvas = document.createElement('canvas');
-	canvas.width = STORY_WIDTH;
-	canvas.height = STORY_HEIGHT;
+	canvas.width = LOCK_WIDTH;
+	canvas.height = LOCK_HEIGHT;
 	const ctx = canvas.getContext('2d');
 	if (!ctx) throw new Error('Canvas 2D context unavailable.');
 
 	// Full-bleed wallpaper
-	drawCoverImage(ctx, img, 0, 0, STORY_WIDTH, STORY_HEIGHT);
+	drawCoverImage(ctx, img, 0, 0, LOCK_WIDTH, LOCK_HEIGHT);
 
 	// Top & bottom subtle readability scrims (iOS wallpaper legibility gradient)
-	const topGrad = ctx.createLinearGradient(0, 0, 0, 740);
+	const topGrad = ctx.createLinearGradient(0, 0, 0, 780);
 	topGrad.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
 	topGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 	ctx.fillStyle = topGrad;
-	ctx.fillRect(0, 0, STORY_WIDTH, 740);
+	ctx.fillRect(0, 0, LOCK_WIDTH, 780);
 
-	const botGrad = ctx.createLinearGradient(0, STORY_HEIGHT - 560, 0, STORY_HEIGHT);
+	const botGrad = ctx.createLinearGradient(0, LOCK_HEIGHT - 620, 0, LOCK_HEIGHT);
 	botGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
 	botGrad.addColorStop(1, 'rgba(0, 0, 0, 0.48)');
 	ctx.fillStyle = botGrad;
-	ctx.fillRect(0, STORY_HEIGHT - 560, STORY_WIDTH, 560);
+	ctx.fillRect(0, LOCK_HEIGHT - 620, LOCK_WIDTH, 620);
 
-	drawDynamicIslandAndStatus(ctx, 0, 0, STORY_WIDTH, 1);
+	drawDynamicIslandAndStatus(ctx, 0, 0, LOCK_WIDTH, 1);
 
 	// Date & Poster Clock
 	const safeDate = sanitizeStudioText(options.dateText, 40) || 'Monday, December 7';
@@ -264,43 +281,48 @@ export async function renderLockScreenCard(
 	ctx.shadowBlur = 24;
 	ctx.font = '600 44px -apple-system, BlinkMacSystemFont, sans-serif';
 	ctx.globalAlpha = 0.92;
-	ctx.fillText(safeDate, STORY_WIDTH / 2, 232);
+	ctx.fillText(safeDate, LOCK_WIDTH / 2, 278);
 
 	ctx.globalAlpha = 0.96;
 	ctx.font = getLockFontSpec(options.clockFont);
-	ctx.fillText(safeTime, STORY_WIDTH / 2, 434);
+	ctx.fillText(safeTime, LOCK_WIDTH / 2, 492);
 	ctx.restore();
 
 	// Custom Liquid Glass iOS Notification Card
 	if (options.showNotif) {
-		const cardX = 76;
-		const cardY = 1320;
-		const cardW = STORY_WIDTH - cardX * 2;
+		const appIconImg = await tryLoadOptionalImage(NOTIF_ICON_PATH[options.notifApp]);
+		const cardX = 60;
+		const cardY = LOCK_HEIGHT - 560;
+		const cardW = LOCK_WIDTH - cardX * 2;
 		const cardH = 224;
 		ctx.save();
-		ctx.fillStyle = 'rgba(26, 28, 34, 0.62)';
-		ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-		ctx.lineWidth = 2.5;
+		ctx.fillStyle = 'rgba(28, 28, 32, 0.68)';
+		ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+		ctx.lineWidth = 2;
 		ctx.beginPath();
 		ctx.roundRect(cardX, cardY, cardW, cardH, 44);
 		ctx.fill();
 		ctx.stroke();
 
-		// App icon badge
+		// Real iOS App Icon badge (squircle clipped)
 		const iconX = cardX + 34;
-		const iconY = cardY + 52;
-		ctx.fillStyle = NOTIF_ACCENT[options.notifApp];
-		ctx.beginPath();
-		ctx.roundRect(iconX, iconY, 92, 92, 22);
-		ctx.fill();
+		const iconY = cardY + 62;
+		const iconSize = 100;
+		if (appIconImg) {
+			ctx.save();
+			ctx.beginPath();
+			ctx.roundRect(iconX, iconY, iconSize, iconSize, 22);
+			ctx.clip();
+			drawCoverImage(ctx, appIconImg, iconX, iconY, iconSize, iconSize);
+			ctx.restore();
+		} else {
+			ctx.fillStyle = NOTIF_ACCENT[options.notifApp];
+			ctx.beginPath();
+			ctx.roundRect(iconX, iconY, iconSize, iconSize, 22);
+			ctx.fill();
+		}
 
-		ctx.fillStyle = '#ffffff';
-		ctx.font = '800 42px -apple-system, BlinkMacSystemFont, sans-serif';
-		ctx.textAlign = 'center';
-		ctx.textBaseline = 'middle';
-		ctx.fillText(options.notifApp.charAt(0), iconX + 46, iconY + 48);
-
-		const textX = iconX + 120;
+		const textX = iconX + iconSize + 26;
 		const title = sanitizeStudioText(options.notifTitle, 32) || options.notifApp;
 		const body = sanitizeStudioText(options.notifBody, 90) || 'Hey, check out iLmi OS!';
 		const timeLabel = sanitizeStudioText(options.notifTime, 14) || 'now';
@@ -342,31 +364,50 @@ export async function renderLockScreenCard(
 	}
 
 	// Bottom iconic iOS Flashlight & Camera glass buttons
+	const btnY = LOCK_HEIGHT - 190;
+	const leftBtnX = 162;
+	const rightBtnX = LOCK_WIDTH - 162;
 	ctx.save();
-	for (const bx of [154, STORY_WIDTH - 154]) {
+	for (const bx of [leftBtnX, rightBtnX]) {
 		ctx.fillStyle = 'rgba(20, 22, 28, 0.52)';
 		ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
 		ctx.lineWidth = 2;
 		ctx.beginPath();
-		ctx.arc(bx, STORY_HEIGHT - 160, 52, 0, Math.PI * 2);
+		ctx.arc(bx, btnY, 54, 0, Math.PI * 2);
 		ctx.fill();
 		ctx.stroke();
 	}
-	// Minimalist camera icon glyph on right button
+	// Authentic iOS Lock Screen Camera glyph on right button
 	ctx.fillStyle = '#ffffff';
 	ctx.beginPath();
-	ctx.roundRect(STORY_WIDTH - 178, STORY_HEIGHT - 174, 48, 32, 8);
+	ctx.roundRect(rightBtnX - 24, btnY - 12, 48, 32, 8);
 	ctx.fill();
-	ctx.fillStyle = '#18181b';
 	ctx.beginPath();
-	ctx.arc(STORY_WIDTH - 154, STORY_HEIGHT - 158, 9, 0, Math.PI * 2);
+	ctx.roundRect(rightBtnX - 12, btnY - 19, 24, 9, 4);
+	ctx.fill();
+	ctx.fillStyle = '#1c1c1e';
+	ctx.beginPath();
+	ctx.arc(rightBtnX, btnY + 4, 9, 0, Math.PI * 2);
 	ctx.fill();
 
-	// Minimalist torch glyph on left button
+	// Authentic iOS Lock Screen Flashlight glyph on left button (tapered head + body + switch dot)
 	ctx.fillStyle = '#ffffff';
 	ctx.beginPath();
-	ctx.roundRect(145, STORY_HEIGHT - 184, 18, 14, 3);
-	ctx.roundRect(148, STORY_HEIGHT - 168, 12, 34, 4);
+	ctx.roundRect(leftBtnX - 14, btnY - 27, 28, 7, 2);
+	ctx.fill();
+	ctx.beginPath();
+	ctx.moveTo(leftBtnX - 13, btnY - 18);
+	ctx.lineTo(leftBtnX + 13, btnY - 18);
+	ctx.lineTo(leftBtnX + 8, btnY - 8);
+	ctx.lineTo(leftBtnX - 8, btnY - 8);
+	ctx.closePath();
+	ctx.fill();
+	ctx.beginPath();
+	ctx.roundRect(leftBtnX - 8, btnY - 7, 16, 33, 4);
+	ctx.fill();
+	ctx.fillStyle = '#1c1c1e';
+	ctx.beginPath();
+	ctx.arc(leftBtnX, btnY + 5, 3, 0, Math.PI * 2);
 	ctx.fill();
 
 	// Subtle watermark & Home Indicator
@@ -374,12 +415,12 @@ export async function renderLockScreenCard(
 		ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
 		ctx.font = '600 24px -apple-system, BlinkMacSystemFont, sans-serif';
 		ctx.textAlign = 'center';
-		ctx.fillText('Made on iLmi OS', STORY_WIDTH / 2, STORY_HEIGHT - 96);
+		ctx.fillText('Made on iLmi OS', LOCK_WIDTH / 2, LOCK_HEIGHT - 104);
 	}
 
 	ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
 	ctx.beginPath();
-	ctx.roundRect((STORY_WIDTH - 360) / 2, STORY_HEIGHT - 38, 360, 12, 6);
+	ctx.roundRect((LOCK_WIDTH - 376) / 2, LOCK_HEIGHT - 40, 376, 12, 6);
 	ctx.fill();
 	ctx.restore();
 
@@ -411,12 +452,12 @@ export async function renderStoryMockupCard(
 	if (options.style === 'iphone') {
 		drawBlurredBackdrop(ctx, img, STORY_WIDTH, STORY_HEIGHT, 0.36);
 
-		// Centered iPhone 17 Pro Titanium Bezel
-		const phoneW = 760;
-		const phoneH = 1540;
+		// Centered iPhone 17 Pro Titanium Bezel (authentic 9:19.5 proportions)
+		const phoneW = 706;
+		const phoneH = 1530;
 		const phoneX = (STORY_WIDTH - phoneW) / 2;
-		const phoneY = 150;
-		const outerR = 114;
+		const phoneY = 148;
+		const outerR = 104;
 
 		ctx.save();
 		ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
@@ -440,14 +481,14 @@ export async function renderStoryMockupCard(
 		ctx.stroke();
 
 		// Inner display viewport
-		const pad = 26;
+		const pad = 22;
 		const scrX = phoneX + pad;
 		const scrY = phoneY + pad;
 		const scrW = phoneW - pad * 2;
 		const scrH = phoneH - pad * 2;
 		ctx.save();
 		ctx.beginPath();
-		ctx.roundRect(scrX, scrY, scrW, scrH, outerR - 22);
+		ctx.roundRect(scrX, scrY, scrW, scrH, outerR - 20);
 		ctx.clip();
 
 		// Dark background + contained or covered photo (cover if near portrait, contain for strips/wide)
@@ -469,7 +510,7 @@ export async function renderStoryMockupCard(
 			ctx.restore();
 		}
 
-		drawDynamicIslandAndStatus(ctx, scrX, scrY, scrW, 0.68);
+		drawDynamicIslandAndStatus(ctx, scrX, scrY, scrW, 0.63);
 
 		// Home indicator
 		ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -832,11 +873,11 @@ export function renderFlappyScoreStoryCard(options: FlappyStoryCardOptions): str
 	ctx.fillStyle = bg;
 	ctx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
 
-	// Titanium iPhone mockup card
-	const phoneW = 780;
-	const phoneH = 1480;
+	// Titanium iPhone mockup card (authentic 9:19.5 proportions)
+	const phoneW = 684;
+	const phoneH = 1482;
 	const phoneX = (STORY_WIDTH - phoneW) / 2;
-	const phoneY = 175;
+	const phoneY = 172;
 
 	ctx.save();
 	ctx.shadowColor = 'rgba(0,0,0,0.55)';
@@ -844,25 +885,25 @@ export function renderFlappyScoreStoryCard(options: FlappyStoryCardOptions): str
 	ctx.shadowOffsetY = 28;
 	ctx.fillStyle = '#1c1c20';
 	ctx.beginPath();
-	ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 108);
+	ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 100);
 	ctx.fill();
 	ctx.restore();
 
 	ctx.strokeStyle = 'rgba(255,255,255,0.26)';
 	ctx.lineWidth = 4;
 	ctx.beginPath();
-	ctx.roundRect(phoneX + 2, phoneY + 2, phoneW - 4, phoneH - 4, 108);
+	ctx.roundRect(phoneX + 2, phoneY + 2, phoneW - 4, phoneH - 4, 100);
 	ctx.stroke();
 
 	// Screen
-	const sx = phoneX + 26;
-	const sy = phoneY + 26;
-	const sw = phoneW - 52;
-	const sh = phoneH - 52;
+	const sx = phoneX + 22;
+	const sy = phoneY + 22;
+	const sw = phoneW - 44;
+	const sh = phoneH - 44;
 
 	ctx.save();
 	ctx.beginPath();
-	ctx.roundRect(sx, sy, sw, sh, 86);
+	ctx.roundRect(sx, sy, sw, sh, 80);
 	ctx.clip();
 
 	const scrGrad = ctx.createLinearGradient(0, sy, 0, sy + sh);
@@ -872,7 +913,7 @@ export function renderFlappyScoreStoryCard(options: FlappyStoryCardOptions): str
 	ctx.fillStyle = scrGrad;
 	ctx.fillRect(sx, sy, sw, sh);
 
-	drawDynamicIslandAndStatus(ctx, sx, sy, sw, 0.72);
+	drawDynamicIslandAndStatus(ctx, sx, sy, sw, 0.61);
 
 	ctx.textAlign = 'center';
 	ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -907,7 +948,7 @@ export function renderFlappyScoreStoryCard(options: FlappyStoryCardOptions): str
 	ctx.strokeStyle = 'rgba(255,255,255,0.22)';
 	ctx.lineWidth = 2;
 	ctx.beginPath();
-	ctx.roundRect(sx + 56, sy + 880, sw - 112, 230, 36);
+	ctx.roundRect(sx + 44, sy + 880, sw - 88, 230, 36);
 	ctx.fill();
 	ctx.stroke();
 
