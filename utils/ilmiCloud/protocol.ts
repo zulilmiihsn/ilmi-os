@@ -12,6 +12,8 @@ export const MAX_SHARED_NOTE_TITLE = 120;
 export const MAX_SHARED_NOTE_CONTENT = 20000;
 export const MAX_SHARED_PHOTO_CAPTION = 140;
 export const MAX_SHARED_PHOTO_DATA_CHARS = 180_000;
+export const MAX_MAP_CITY_LABEL = 60;
+export const MAX_MAP_PIN_NOTE = 100;
 
 export interface CloudIdentity {
 	handle: string;
@@ -93,6 +95,33 @@ export function isSafeSharedPhotoDataUrl(value: unknown): value is string {
 
 export function sanitizePhotoCaption(raw: string): string {
 	return raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim().slice(0, MAX_SHARED_PHOTO_CAPTION);
+}
+
+export interface VisitorMapPin {
+	ownerHandle: string;
+	ownerName: string;
+	cityLabel: string;
+	note: string;
+	lat: number;
+	lon: number;
+	updatedAt: string;
+	avatarUrl?: string;
+}
+
+/** Round coordinates to 2 decimals (~1.1 km) for privacy-safe city check-ins. */
+export function fuzzMapCoord(value: number): number {
+	return Math.round(value * 100) / 100;
+}
+
+export function sanitizeCityLabel(raw: string): string {
+	return (
+		raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim().slice(0, MAX_MAP_CITY_LABEL) ||
+		'Earth'
+	);
+}
+
+export function sanitizeMapPinNote(raw: string): string {
+	return raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim().slice(0, MAX_MAP_PIN_NOTE);
 }
 
 export interface SharePlayTrack {
@@ -470,6 +499,33 @@ export function decodeRecoveryKey(raw: string): CloudIdentity | null {
 	const tokenHash = cleaned.slice(lastDot + 1).toLowerCase();
 	const candidate: CloudIdentity = { handle, tokenHash };
 	return isValidCloudIdentity(candidate) ? candidate : null;
+}
+
+export const MAX_FLAPPY_SCORE = 999;
+
+export interface GameLeaderboardEntry {
+	gameId: string;
+	ownerHandle: string;
+	ownerName: string;
+	bestScore: number;
+	plays: number;
+	updatedAt: string;
+}
+
+export function isPlausibleFlappyScore(score: number, durationMs: number): boolean {
+	if (!Number.isInteger(score) || score < 1 || score > MAX_FLAPPY_SCORE) return false;
+	if (!Number.isFinite(durationMs) || durationMs < 0) return false;
+	if (score >= 3 && durationMs < score * 650) return false;
+	return true;
+}
+
+export function sortLeaderboardEntries(
+	entries: readonly GameLeaderboardEntry[]
+): GameLeaderboardEntry[] {
+	return [...entries].sort((a, b) => {
+		if (b.bestScore !== a.bestScore) return b.bestScore - a.bestScore;
+		return a.updatedAt.localeCompare(b.updatedAt);
+	});
 }
 
 /** Sliding-window client-side rate limiter to prevent accidental spam bursts. */

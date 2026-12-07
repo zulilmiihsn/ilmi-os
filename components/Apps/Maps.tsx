@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Layers, Minus, Navigation, Plus } from 'lucide-react';
 import { useSettingsStore } from '../../stores/settings';
+import { useCloudStore } from '../../stores/cloud';
+import type { VisitorMapPin } from '../../utils/ilmiCloud/protocol';
 import { triggerHaptic } from '../../utils/haptic';
 import {
 	DEFAULT_CENTER,
@@ -37,6 +39,54 @@ export default function Maps() {
 	const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
 	const [recentPlaces, setRecentPlaces] = useState<SavedPlace[]>([]);
 	const [storageError, setStorageError] = useState<string | null>(null);
+	const [selectedVisitorHandle, setSelectedVisitorHandle] = useState<string | null>(null);
+	const [checkingIn, setCheckingIn] = useState(false);
+	const [checkInFeedback, setCheckInFeedback] = useState<{
+		type: 'ok' | 'error';
+		text: string;
+	} | null>(null);
+
+	const cloudConfigured = useCloudStore(s => s.configured);
+	const myHandle = useCloudStore(s => s.handle);
+	const rawMapPins = useCloudStore(s => s.mapPins);
+	const onlinePeers = useCloudStore(s => s.onlinePeers);
+	const directory = useCloudStore(s => s.directory);
+	const refreshMapPins = useCloudStore(s => s.refreshMapPins);
+	const checkInMapPin = useCloudStore(s => s.checkInMapPin);
+	const removeMyMapPin = useCloudStore(s => s.removeMyMapPin);
+	const openMessagesTo = useCloudStore(s => s.openMessagesTo);
+	const openMailTo = useCloudStore(s => s.openMailTo);
+
+	const onlineHandles = useMemo(() => {
+		const set = new Set<string>(onlinePeers.map(p => p.handle.toLowerCase()));
+		if (myHandle) set.add(myHandle.toLowerCase());
+		return set;
+	}, [onlinePeers, myHandle]);
+
+	const visitorPins = useMemo(() => {
+		const avatarByHandle = new Map<string, string>();
+		for (const prof of directory) {
+			if (prof.avatarUrl) avatarByHandle.set(prof.handle.toLowerCase(), prof.avatarUrl);
+		}
+		return rawMapPins.map(pin => ({
+			...pin,
+			avatarUrl: avatarByHandle.get(pin.ownerHandle.toLowerCase()),
+		}));
+	}, [rawMapPins, directory]);
+
+	const selectedVisitor = useMemo(
+		() =>
+			selectedVisitorHandle
+				? (visitorPins.find(p => p.ownerHandle === selectedVisitorHandle) ?? null)
+				: null,
+		[visitorPins, selectedVisitorHandle]
+	);
+
+	useEffect(() => {
+		if (cloudConfigured) {
+			void refreshMapPins();
+		}
+	}, [cloudConfigured, refreshMapPins]);
 	const searchSeq = useRef(0);
 	const placesCorruptedRef = useRef(false);
 	const savedPlacesRef = useRef<SavedPlace[]>([]);
@@ -77,6 +127,8 @@ export default function Maps() {
 	const handleSelectPlace = useCallback(
 		(place: MapPlace) => {
 			triggerHaptic('light');
+			setSelectedVisitorHandle(null);
+			setCheckInFeedback(null);
 			setSelectedPlace(place);
 			setShowDirections(false);
 			setCenter({ lat: place.lat, lon: place.lon });
@@ -86,6 +138,61 @@ export default function Maps() {
 		},
 		[persistPlaces]
 	);
+
+	const handleSelectVisitorPin = useCallback((pin: VisitorMapPin) => {
+		triggerHaptic('light');
+		setSelectedPlace(null);
+		setShowDirections(false);
+		setCheckInFeedback(null);
+		setSelectedVisitorHandle(pin.ownerHandle);
+		setCenter({ lat: pin.lat, lon: pin.lon });
+		setZoom(z => Math.max(z, 11));
+	}, []);
+
+	const handleCheckInAt = useCallback(
+		async (cityLabel: string, note: string, lat: number, lon: number) => {
+			if (checkingIn) return;
+			setCheckingIn(true);
+			setCheckInFeedback(null);
+			try {
+				const res = await checkInMapPin(cityLabel, note, lat, lon);
+				if (!res.ok || !res.pin) {
+					setCheckInFeedback({ type: 'error', text: res.error ?? 'Could not drop visitor pin.' });
+					return;
+				}
+				triggerHaptic('medium');
+				setSelectedPlace(null);
+				setSelectedVisitorHandle(res.pin.ownerHandle);
+				setCheckInFeedback({
+					type: 'ok',
+					text: `Checked in near ${res.pin.cityLabel} (approx. city area).`,
+				});
+			} finally {
+				setCheckingIn(false);
+			}
+		},
+		[checkingIn, checkInMapPin]
+	);
+
+	const handleRemoveMyPin = useCallback(async () => {
+		const res = await removeMyMapPin();
+		if (!res.ok) {
+			setCheckInFeedback({ type: 'error', text: res.error ?? 'Could not remove pin.' });
+			return;
+		}
+		triggerHaptic('light');
+		setSelectedVisitorHandle(null);
+		setCheckInFeedback({ type: 'ok', text: 'Your visitor pin was removed.' });
+	}, [removeMyMapPin]);
+
+	const handleWorldView = useCallback(() => {
+		triggerHaptic('light');
+		setSelectedPlace(null);
+		setSelectedVisitorHandle(null);
+		setShowDirections(false);
+		setCenter({ lat: 5, lon: 112 });
+		setZoom(4);
+	}, []);
 
 	const handleToggleSavePlace = useCallback(
 		(place: MapPlace) => {
@@ -198,6 +305,10 @@ export default function Maps() {
 				userLocation={userLocation}
 				routeOrigin={origin}
 				selectedPlace={selectedPlace}
+				visitorPins={visitorPins}
+				onlineHandles={onlineHandles}
+				selectedVisitorHandle={selectedVisitorHandle}
+				onSelectVisitorPin={handleSelectVisitorPin}
 				showDirections={showDirections}
 				onMoveCenter={setCenter}
 				onChangeZoom={setZoom}
@@ -302,11 +413,28 @@ export default function Maps() {
 				savedPlaces={savedPlaces}
 				recentPlaces={recentPlaces}
 				selectedPlace={selectedPlace}
+				visitorPins={visitorPins}
+				onlineHandles={onlineHandles}
+				myHandle={myHandle}
+				selectedVisitor={selectedVisitor}
+				checkInFeedback={checkInFeedback}
+				checkingIn={checkingIn}
 				origin={origin}
 				showDirections={showDirections}
 				onSearchChange={handleSearchChange}
 				onSearchSubmit={handleSearchSubmit}
 				onSelectPlace={handleSelectPlace}
+				onSelectVisitorPin={handleSelectVisitorPin}
+				onClearVisitorPin={() => setSelectedVisitorHandle(null)}
+				onCheckInAt={(cityLabel, note, lat, lon) => {
+					void handleCheckInAt(cityLabel, note, lat, lon);
+				}}
+				onRemoveMyPin={() => {
+					void handleRemoveMyPin();
+				}}
+				onWorldView={handleWorldView}
+				onMessageVisitor={openMessagesTo}
+				onMailVisitor={openMailTo}
 				onToggleSavePlace={handleToggleSavePlace}
 				onClearRecents={handleClearRecents}
 				onClearSelection={() => {

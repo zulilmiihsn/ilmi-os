@@ -26,6 +26,7 @@ export type AppComponentName =
 	| 'Contacts'
 	| 'VoiceMemos'
 	| 'Compass'
+	| 'Flappy'
 	| 'placeholder';
 
 export interface DeviceInfo {

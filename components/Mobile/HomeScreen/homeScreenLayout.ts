@@ -59,7 +59,8 @@ export const getStatusBarColors = (appId: string | null, darkMode: boolean) => {
 		appId === 'camera' ||
 		appId === 'calculator' ||
 		appId === 'clock' ||
-		appId === 'compass'
+		appId === 'compass' ||
+		appId === 'flappy'
 	) {
 		return { backgroundColor: '#000000', textColor: '#ffffff' };
 	}

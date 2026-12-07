@@ -25,6 +25,7 @@ export const REGISTERED_COMPONENT_NAMES = [
 	'Contacts',
 	'VoiceMemos',
 	'Compass',
+	'Flappy',
 ] as const satisfies readonly Exclude<AppComponentName, 'placeholder'>[];
 
 const REGISTERED_NAMES = new Set<string>(REGISTERED_COMPONENT_NAMES);

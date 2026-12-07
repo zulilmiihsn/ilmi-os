@@ -6,13 +6,19 @@ import {
 	Briefcase,
 	Clock,
 	ExternalLink,
+	Globe,
 	House,
 	LoaderCircle,
+	Mail,
 	MapPin,
+	MessageCircle,
 	Navigation,
 	Search,
+	Trash2,
+	Users,
 	X,
 } from 'lucide-react';
+import { formatIlmiAddress, type VisitorMapPin } from '../../../utils/ilmiCloud/protocol';
 import {
 	CURATED_PLACES,
 	FAVORITE_PLACES,
@@ -33,11 +39,24 @@ interface MapsSheetProps {
 	savedPlaces: SavedPlace[];
 	recentPlaces: SavedPlace[];
 	selectedPlace: MapPlace | null;
+	visitorPins: readonly VisitorMapPin[];
+	onlineHandles: ReadonlySet<string>;
+	myHandle: string;
+	selectedVisitor: VisitorMapPin | null;
+	checkInFeedback: { type: 'ok' | 'error'; text: string } | null;
+	checkingIn: boolean;
 	origin: { lat: number; lon: number };
 	showDirections: boolean;
 	onSearchChange: (value: string) => void;
 	onSearchSubmit: (term: string) => void;
 	onSelectPlace: (place: MapPlace) => void;
+	onSelectVisitorPin: (pin: VisitorMapPin) => void;
+	onClearVisitorPin: () => void;
+	onCheckInAt: (cityLabel: string, note: string, lat: number, lon: number) => void;
+	onRemoveMyPin: () => void;
+	onWorldView: () => void;
+	onMessageVisitor: (address: string) => void;
+	onMailVisitor: (address: string) => void;
 	onToggleSavePlace: (place: MapPlace) => void;
 	onClearRecents: () => void;
 	onClearSelection: () => void;
@@ -54,17 +73,32 @@ export function MapsSheet({
 	savedPlaces,
 	recentPlaces,
 	selectedPlace,
+	visitorPins,
+	onlineHandles,
+	myHandle,
+	selectedVisitor,
+	checkInFeedback,
+	checkingIn,
 	origin,
 	showDirections,
 	onSearchChange,
 	onSearchSubmit,
 	onSelectPlace,
+	onSelectVisitorPin,
+	onClearVisitorPin,
+	onCheckInAt,
+	onRemoveMyPin,
+	onWorldView,
+	onMessageVisitor,
+	onMailVisitor,
 	onToggleSavePlace,
 	onClearRecents,
 	onClearSelection,
 	onToggleDirections,
 }: MapsSheetProps) {
 	const [collapsed, setCollapsed] = useState(false);
+	const [showCheckInForm, setShowCheckInForm] = useState(false);
+	const [checkInNote, setCheckInNote] = useState('');
 
 	const q = searchQuery.trim().toLowerCase();
 	const filteredFavorites = FAVORITE_PLACES.filter(
@@ -164,6 +198,93 @@ export function MapsSheet({
 						</div>
 					)}
 
+					{checkInFeedback && (
+						<div
+							role={checkInFeedback.type === 'error' ? 'alert' : 'status'}
+							className={`mb-3 px-3 py-2 text-xs rounded-xl ${
+								checkInFeedback.type === 'error'
+									? 'bg-red-500/15 text-red-600 dark:text-red-400'
+									: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+							}`}
+						>
+							{checkInFeedback.text}
+						</div>
+					)}
+
+					{/* Selected Visitor Pin Detail Card */}
+					{selectedVisitor && (
+						<div className="mb-3 p-3 rounded-2xl bg-ios-blue/10 dark:bg-ios-blue/15 border border-ios-blue/25 space-y-2.5">
+							<div className="flex items-start justify-between gap-2">
+								<div className="min-w-0">
+									<div className="flex items-center gap-1.5">
+										<span
+											aria-hidden="true"
+											className={`w-2 h-2 rounded-full shrink-0 ${
+												onlineHandles.has(selectedVisitor.ownerHandle.toLowerCase())
+													? 'bg-ios-green'
+													: 'bg-[#8e8e93]'
+											}`}
+										/>
+										<h2 className="text-sm font-semibold truncate">{selectedVisitor.ownerName}</h2>
+									</div>
+									<p className="text-[11px] font-mono text-gray-600 dark:text-gray-300 truncate">
+										{formatIlmiAddress(selectedVisitor.ownerHandle)} · {selectedVisitor.cityLabel}
+									</p>
+									{selectedVisitor.note && (
+										<p className="mt-1 text-xs leading-snug text-black/85 dark:text-white/90 break-words">
+											“{selectedVisitor.note}”
+										</p>
+									)}
+									<p className="text-[10px] text-ios-blue font-medium mt-1 tabular-nums">
+										{formatDistance(
+											haversineKm(origin.lat, origin.lon, selectedVisitor.lat, selectedVisitor.lon)
+										)}{' '}
+										away · Approx. city area
+									</p>
+								</div>
+								<button
+									type="button"
+									onClick={onClearVisitorPin}
+									aria-label="Close visitor pin"
+									className="w-7 h-7 rounded-full bg-black/10 dark:bg-white/15 flex items-center justify-center shrink-0"
+								>
+									<X aria-hidden="true" size={13} />
+								</button>
+							</div>
+							<div className="flex items-center gap-2">
+								{selectedVisitor.ownerHandle.toLowerCase() === myHandle.toLowerCase() ? (
+									<button
+										type="button"
+										onClick={onRemoveMyPin}
+										className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-red-500/15 text-ios-red flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+									>
+										<Trash2 aria-hidden="true" size={13} />
+										<span>Remove My Pin</span>
+									</button>
+								) : (
+									<>
+										<button
+											type="button"
+											onClick={() => onMessageVisitor(formatIlmiAddress(selectedVisitor.ownerHandle))}
+											className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-ios-blue text-white flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+										>
+											<MessageCircle aria-hidden="true" size={13} />
+											<span>Message</span>
+										</button>
+										<button
+											type="button"
+											onClick={() => onMailVisitor(formatIlmiAddress(selectedVisitor.ownerHandle))}
+											className="flex-1 py-2 px-3 rounded-xl text-xs font-medium bg-black/10 dark:bg-white/15 flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+										>
+											<Mail aria-hidden="true" size={13} />
+											<span>Mail</span>
+										</button>
+									</>
+								)}
+							</div>
+						</div>
+					)}
+
 					{/* Place Detail Card */}
 					{selectedPlace && (
 						<div className="mb-3 p-3 rounded-2xl bg-black/5 dark:bg-white/10 border border-black/5 dark:border-white/10 space-y-2.5">
@@ -231,6 +352,51 @@ export function MapsSheet({
 									<ExternalLink aria-hidden="true" size={12} />
 									Open
 								</a>
+							</div>
+							<div className="pt-1 border-t border-black/5 dark:border-white/10">
+								{showCheckInForm ? (
+									<form
+										onSubmit={e => {
+											e.preventDefault();
+											onCheckInAt(selectedPlace.name, checkInNote, selectedPlace.lat, selectedPlace.lon);
+											setCheckInNote('');
+											setShowCheckInForm(false);
+										}}
+										className="space-y-1.5"
+									>
+										<div className="flex items-center gap-1.5">
+											<input
+												type="text"
+												maxLength={100}
+												value={checkInNote}
+												onChange={e => setCheckInNote(e.target.value)}
+												placeholder={`Note from ${selectedPlace.name} (optional)`}
+												aria-label="Check-in note"
+												autoFocus
+												className="flex-1 px-2.5 py-1.5 rounded-lg bg-black/5 dark:bg-white/10 text-xs outline-none focus:ring-1 focus:ring-ios-blue min-w-0"
+											/>
+											<button
+												type="submit"
+												disabled={checkingIn}
+												className="px-3 py-1.5 rounded-lg bg-ios-blue text-white text-xs font-semibold active:scale-95 disabled:opacity-50 shrink-0"
+											>
+												{checkingIn ? '...' : 'Pin'}
+											</button>
+										</div>
+										<p className="text-[10px] text-gray-500 dark:text-gray-400">
+											Privacy: coordinates are rounded to ~1 km city area.
+										</p>
+									</form>
+								) : (
+									<button
+										type="button"
+										onClick={() => setShowCheckInForm(true)}
+										className="w-full py-1.5 px-2.5 rounded-xl text-xs font-medium text-ios-blue hover:bg-ios-blue/10 flex items-center justify-center gap-1.5 transition-colors active:scale-98"
+									>
+										<MapPin aria-hidden="true" size={12} />
+										<span>Check In Here as Visitor Pin</span>
+									</button>
+								)}
 							</div>
 						</div>
 					)}
@@ -371,6 +537,52 @@ export function MapsSheet({
 							</div>
 						</div>
 					)}
+
+					{/* Live Visitor Check-Ins Section */}
+					<div className="mb-3 space-y-1.5">
+						<div className="flex items-center justify-between px-1">
+							<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider inline-flex items-center gap-1">
+								<Users aria-hidden="true" size={11} />
+								<span>Visitors ({visitorPins.length})</span>
+							</h3>
+							<button
+								type="button"
+								onClick={onWorldView}
+								aria-label="World view"
+								className="inline-flex items-center gap-1 text-[11px] font-medium text-ios-blue hover:underline"
+							>
+								<Globe aria-hidden="true" size={11} />
+								<span>World View</span>
+							</button>
+						</div>
+						{visitorPins.length === 0 ? (
+							<p className="text-[11px] text-gray-500 dark:text-gray-400 px-1">
+								Search any city and tap Check In Here to drop your visitor pin on the map.
+							</p>
+						) : (
+							<div className="flex items-center gap-1.5 flex-wrap">
+								{visitorPins.slice(0, 10).map(pin => (
+									<button
+										key={pin.ownerHandle}
+										type="button"
+										onClick={() => onSelectVisitorPin(pin)}
+										className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/5 dark:bg-white/10 hover:bg-ios-blue/15 hover:text-ios-blue active:scale-95 transition-all"
+									>
+										<span
+											aria-hidden="true"
+											className={`w-1.5 h-1.5 rounded-full ${
+												onlineHandles.has(pin.ownerHandle.toLowerCase())
+													? 'bg-ios-green'
+													: 'bg-[#8e8e93]/60'
+											}`}
+										/>
+										<span>@{pin.ownerHandle}</span>
+										<span className="opacity-65 truncate max-w-[80px]">{pin.cityLabel}</span>
+									</button>
+								))}
+							</div>
+						)}
+					</div>
 
 					{/* Curated Guides */}
 					{filteredCurated.length > 0 && (

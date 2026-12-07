@@ -1,13 +1,17 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import {
 	ClientRateLimiter,
+	fuzzMapCoord,
 	getCloudConfig,
+	isPlausibleFlappyScore,
 	isSafeAvatarDataUrl,
 	isSafeSharedPhotoDataUrl,
 	isTapbackKind,
 	parseSharePlaySession,
+	sanitizeCityLabel,
 	sanitizeMailBody,
 	sanitizeMailSubject,
+	sanitizeMapPinNote,
 	sanitizeMessageBody,
 	sanitizePhotoCaption,
 	sanitizeSharedNoteContent,
@@ -16,6 +20,7 @@ import {
 	type CloudIdentity,
 	type CloudMailRecord,
 	type CloudMessageRecord,
+	type GameLeaderboardEntry,
 	type LoungeMessageRecord,
 	type MessageReaction,
 	type OnlinePeer,
@@ -23,6 +28,7 @@ import {
 	type SharedNoteRecord,
 	type SharedPhotoRecord,
 	type TapbackKind,
+	type VisitorMapPin,
 } from './protocol';
 
 let clientPromise: Promise<SupabaseClient | null> | null = null;
@@ -33,6 +39,7 @@ const reactionRateLimiter = new ClientRateLimiter(30, 60_000);
 const sharedNoteCreateRateLimiter = new ClientRateLimiter(10, 60_000);
 const sharedNoteUpdateRateLimiter = new ClientRateLimiter(40, 60_000);
 const sharedPhotoRateLimiter = new ClientRateLimiter(5, 60_000);
+const gameScoreRateLimiter = new ClientRateLimiter(12, 60_000);
 
 async function getSupabaseClient(): Promise<SupabaseClient | null> {
 	const config = getCloudConfig();
@@ -732,6 +739,168 @@ export async function deleteCloudSharedPhotoRpc(
 	return { ok: true };
 }
 
+function mapVisitorPinRow(row: Record<string, unknown>): VisitorMapPin | null {
+	if (
+		typeof row.owner_handle !== 'string' ||
+		typeof row.owner_name !== 'string' ||
+		typeof row.city_label !== 'string' ||
+		typeof row.note !== 'string' ||
+		typeof row.lat !== 'number' ||
+		!Number.isFinite(row.lat) ||
+		typeof row.lon !== 'number' ||
+		!Number.isFinite(row.lon) ||
+		typeof row.updated_at !== 'string'
+	) {
+		return null;
+	}
+	return {
+		ownerHandle: row.owner_handle,
+		ownerName: row.owner_name,
+		cityLabel: row.city_label,
+		note: row.note,
+		lat: row.lat,
+		lon: row.lon,
+		updatedAt: row.updated_at,
+	};
+}
+
+export async function fetchCloudMapPins(limit = 60): Promise<VisitorMapPin[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client
+		.from('ilmi_map_pins')
+		.select('owner_handle, owner_name, city_label, note, lat, lon, updated_at')
+		.order('updated_at', { ascending: false })
+		.limit(limit);
+	if (error || !Array.isArray(data)) return [];
+	return data
+		.map(item =>
+			item && typeof item === 'object' ? mapVisitorPinRow(item as Record<string, unknown>) : null
+		)
+		.filter((item): item is VisitorMapPin => item !== null);
+}
+
+export async function upsertCloudMapPinRpc(
+	identity: CloudIdentity,
+	displayName: string,
+	cityLabel: string,
+	note: string,
+	lat: number,
+	lon: number
+): Promise<{ ok: boolean; pin?: VisitorMapPin; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const safeLat = fuzzMapCoord(Math.max(-85, Math.min(85, lat)));
+	const safeLon = fuzzMapCoord(Math.max(-180, Math.min(180, lon)));
+
+	const { data, error } = await client.rpc('ilmi_upsert_map_pin', {
+		p_handle: identity.handle,
+		p_name: displayName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_city_label: sanitizeCityLabel(cityLabel),
+		p_note: sanitizeMapPinNote(note),
+		p_lat: safeLat,
+		p_lon: safeLon,
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not save check-in pin.' };
+	}
+	const pin = mapVisitorPinRow(data as Record<string, unknown>);
+	if (!pin) return { ok: false, error: 'Invalid server response.' };
+	return { ok: true, pin };
+}
+
+export async function deleteCloudMapPinRpc(
+	identity: CloudIdentity
+): Promise<{ ok: boolean; error?: string }> {
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+	const { error } = await client.rpc('ilmi_delete_map_pin', {
+		p_handle: identity.handle,
+		p_token_hash: identity.tokenHash,
+	});
+	if (error) return { ok: false, error: error.message };
+	return { ok: true };
+}
+
+function mapLeaderboardRow(row: Record<string, unknown>): GameLeaderboardEntry | null {
+	if (
+		typeof row.game_id !== 'string' ||
+		typeof row.owner_handle !== 'string' ||
+		typeof row.owner_name !== 'string' ||
+		typeof row.best_score !== 'number' ||
+		!Number.isFinite(row.best_score) ||
+		typeof row.plays !== 'number' ||
+		!Number.isFinite(row.plays) ||
+		typeof row.updated_at !== 'string'
+	) {
+		return null;
+	}
+	return {
+		gameId: row.game_id,
+		ownerHandle: row.owner_handle,
+		ownerName: row.owner_name,
+		bestScore: row.best_score,
+		plays: row.plays,
+		updatedAt: row.updated_at,
+	};
+}
+
+export async function fetchCloudLeaderboard(
+	gameId: 'flappy' = 'flappy',
+	limit = 25
+): Promise<GameLeaderboardEntry[]> {
+	const client = await getSupabaseClient();
+	if (!client) return [];
+	const { data, error } = await client
+		.from('ilmi_game_scores')
+		.select('game_id, owner_handle, owner_name, best_score, plays, updated_at')
+		.eq('game_id', gameId)
+		.order('best_score', { ascending: false })
+		.order('updated_at', { ascending: true })
+		.limit(limit);
+	if (error || !Array.isArray(data)) return [];
+	return data
+		.map(item =>
+			item && typeof item === 'object' ? mapLeaderboardRow(item as Record<string, unknown>) : null
+		)
+		.filter((item): item is GameLeaderboardEntry => item !== null);
+}
+
+export async function submitCloudGameScoreRpc(
+	identity: CloudIdentity,
+	displayName: string,
+	gameId: 'flappy',
+	score: number,
+	durationMs: number
+): Promise<{ ok: boolean; entry?: GameLeaderboardEntry; error?: string }> {
+	const cleanScore = Math.floor(score);
+	const cleanDuration = Math.floor(durationMs);
+	if (!isPlausibleFlappyScore(cleanScore, cleanDuration)) {
+		return { ok: false, error: 'Score did not pass validation.' };
+	}
+	if (!gameScoreRateLimiter.tryConsume()) {
+		return { ok: false, error: 'Submitting too fast — wait a moment.' };
+	}
+	const client = await getSupabaseClient();
+	if (!client) return { ok: false, error: 'Cloud relay is not configured.' };
+
+	const { data, error } = await client.rpc('ilmi_submit_game_score', {
+		p_handle: identity.handle,
+		p_name: displayName.trim().slice(0, 40) || identity.handle,
+		p_token_hash: identity.tokenHash,
+		p_game_id: gameId,
+		p_score: cleanScore,
+		p_duration_ms: cleanDuration,
+	});
+	if (error || !data || typeof data !== 'object') {
+		return { ok: false, error: error?.message ?? 'Could not save score.' };
+	}
+	const entry = mapLeaderboardRow(data as Record<string, unknown>);
+	if (!entry) return { ok: false, error: 'Invalid server response.' };
+	return { ok: true, entry };
+}
+
 export async function sendDmTypingPing(toHandle: string, fromHandle: string): Promise<void> {
 	const client = await getSupabaseClient();
 	if (!client) return;
@@ -749,6 +918,8 @@ export async function subscribeCloudRealtime(options: {
 	onSharedNotesPing: () => void;
 	onSharedNoteEditing: (noteId: string, fromHandle: string) => void;
 	onSharedPhotosPing: () => void;
+	onMapPinsPing: () => void;
+	onLeaderboardPing: () => void;
 	onSharePlaySync: (session: SharePlaySession) => void;
 	onSharePlayRequest: () => void;
 	onTyping: (threadKey: string, fromHandle: string) => void;
@@ -800,6 +971,12 @@ export async function subscribeCloudRealtime(options: {
 		})
 		.on('broadcast', { event: 'shared_photos_ping' }, () => {
 			options.onSharedPhotosPing();
+		})
+		.on('broadcast', { event: 'map_pins_ping' }, () => {
+			options.onMapPinsPing();
+		})
+		.on('broadcast', { event: 'leaderboard_ping' }, () => {
+			options.onLeaderboardPing();
 		})
 		.on('broadcast', { event: 'shared_note_editing' }, msg => {
 			const payload = msg.payload as Record<string, unknown> | undefined;

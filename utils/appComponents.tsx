@@ -134,6 +134,11 @@ const Compass = dynamic(() => import('../components/Apps/Compass/Compass'), {
 	ssr: false,
 });
 
+const Flappy = dynamic(() => import('../components/Apps/Flappy/Flappy'), {
+	loading: () => <LoadingComponent />,
+	ssr: false,
+});
+
 export const APP_COMPONENT_MAP: Record<Exclude<AppComponentName, 'placeholder'>, ComponentType> = {
 	Calculator,
 	Notes,
@@ -158,6 +163,7 @@ export const APP_COMPONENT_MAP: Record<Exclude<AppComponentName, 'placeholder'>,
 	Contacts,
 	VoiceMemos,
 	Compass,
+	Flappy,
 } as const;
 
 /**

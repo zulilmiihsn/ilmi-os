@@ -101,6 +101,7 @@ const APP_RESOURCE_PROFILES: Readonly<Record<string, ResourceProfile>> = {
 	clock: { baseCpu: 0.5, baseMemoryMb: 54, baseEnergy: 1.1 },
 	phone: { baseCpu: 0.7, baseMemoryMb: 68, baseEnergy: 1.5 },
 	'activity-monitor': { baseCpu: 2.1, baseMemoryMb: 86, baseEnergy: 4.2 },
+	flappy: { baseCpu: 5.2, baseMemoryMb: 132, baseEnergy: 11.8 },
 };
 
 const SYSTEM_DAEMON_SPECS: readonly {

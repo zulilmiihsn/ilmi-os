@@ -43,6 +43,7 @@ const SINGLE_WINDOW_AUTO_QUIT_APPS: ReadonlySet<string> = new Set([
 	'clock',
 	'weather',
 	'activity-monitor',
+	'flappy',
 ]);
 
 export function shouldTerminateAfterLastWindowClosed(appId: string): boolean {
@@ -270,6 +271,16 @@ const defaultApps: AppMetadata[] = [
 		platform: 'ios',
 		showInDock: false,
 		showOnDesktop: false,
+	},
+	{
+		id: 'flappy',
+		name: 'Flappy iLmi',
+		icon: '/media/Flappy.svg',
+		component: 'Flappy',
+		platform: 'both',
+		showInDock: false,
+		showOnDesktop: true,
+		defaultSize: { width: 780, height: 580 },
 	},
 ];
 

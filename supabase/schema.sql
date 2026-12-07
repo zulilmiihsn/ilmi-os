@@ -932,5 +932,213 @@ grant execute on function public.ilmi_publish_shared_photo(text, text, text, tex
 grant execute on function public.ilmi_toggle_shared_photo_like(text, text, uuid) to anon, authenticated;
 grant execute on function public.ilmi_delete_shared_photo(text, text, uuid) to anon, authenticated;
 
+-- 17. Live Visitor Map Pins (privacy-safe: coords strictly rounded to ~1.1km city precision)
+create table if not exists public.ilmi_map_pins (
+  owner_handle text primary key references public.ilmi_profiles(handle) on delete cascade,
+  owner_name text not null
+    check (char_length(owner_name) between 1 and 40),
+  city_label text not null
+    check (char_length(city_label) between 1 and 60),
+  note text not null default ''
+    check (char_length(note) <= 100),
+  lat double precision not null
+    check (lat between -85 and 85),
+  lon double precision not null
+    check (lon between -180 and 180),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_ilmi_map_pins_updated
+  on public.ilmi_map_pins (updated_at desc);
+
+alter table public.ilmi_map_pins enable row level security;
+
+drop policy if exists "Public can read ilmi map pins" on public.ilmi_map_pins;
+create policy "Public can read ilmi map pins"
+  on public.ilmi_map_pins for select
+  using (true);
+
+create or replace function public.ilmi_upsert_map_pin(
+  p_handle text,
+  p_name text,
+  p_token_hash text,
+  p_city_label text,
+  p_note text,
+  p_lat double precision,
+  p_lon double precision
+)
+returns public.ilmi_map_pins
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_lat double precision;
+  v_lon double precision;
+  v_row public.ilmi_map_pins;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  if p_lat is null or p_lon is null or p_lat < -85 or p_lat > 85 or p_lon < -180 or p_lon > 180 then
+    raise exception 'Invalid coordinates';
+  end if;
+
+  -- Round to 2 decimals (~1.1km) so exact home addresses are never stored.
+  v_lat := round(p_lat::numeric, 2)::double precision;
+  v_lon := round(p_lon::numeric, 2)::double precision;
+
+  insert into public.ilmi_map_pins (owner_handle, owner_name, city_label, note, lat, lon, updated_at)
+  values (
+    p_handle,
+    left(coalesce(nullif(trim(p_name), ''), p_handle), 40),
+    left(coalesce(nullif(trim(p_city_label), ''), 'Earth'), 60),
+    left(trim(coalesce(p_note, '')), 100),
+    v_lat,
+    v_lon,
+    now()
+  )
+  on conflict (owner_handle) do update
+    set owner_name = excluded.owner_name,
+        city_label = excluded.city_label,
+        note = excluded.note,
+        lat = excluded.lat,
+        lon = excluded.lon,
+        updated_at = now()
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+create or replace function public.ilmi_delete_map_pin(
+  p_handle text,
+  p_token_hash text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_deleted integer;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  delete from public.ilmi_map_pins
+  where owner_handle = p_handle;
+
+  get diagnostics v_deleted = row_count;
+  return v_deleted > 0;
+end;
+$$;
+
+grant execute on function public.ilmi_upsert_map_pin(text, text, text, text, text, double precision, double precision) to anon, authenticated;
+grant execute on function public.ilmi_delete_map_pin(text, text) to anon, authenticated;
+
+-- 18. Live Arcade Game Leaderboard (Flappy iLmi)
+create table if not exists public.ilmi_game_scores (
+  game_id text not null
+    check (game_id in ('flappy')),
+  owner_handle text not null references public.ilmi_profiles(handle) on delete cascade,
+  owner_name text not null
+    check (char_length(owner_name) between 1 and 40),
+  best_score integer not null
+    check (best_score between 0 and 999),
+  plays integer not null default 1
+    check (plays >= 1),
+  updated_at timestamptz not null default now(),
+  primary key (game_id, owner_handle)
+);
+
+create index if not exists idx_ilmi_game_scores_rank
+  on public.ilmi_game_scores (game_id, best_score desc, updated_at asc);
+
+alter table public.ilmi_game_scores enable row level security;
+
+drop policy if exists "Public can read ilmi game scores" on public.ilmi_game_scores;
+create policy "Public can read ilmi game scores"
+  on public.ilmi_game_scores for select
+  using (true);
+
+create or replace function public.ilmi_submit_game_score(
+  p_handle text,
+  p_name text,
+  p_token_hash text,
+  p_game_id text,
+  p_score integer,
+  p_duration_ms integer
+)
+returns public.ilmi_game_scores
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_row public.ilmi_game_scores;
+begin
+  select exists(
+    select 1 from public.ilmi_profile_secrets
+    where handle = p_handle and owner_token_hash = p_token_hash
+  ) into v_valid;
+
+  if not v_valid then
+    raise exception 'Unauthorized handle';
+  end if;
+
+  if p_game_id <> 'flappy' then
+    raise exception 'Unknown game';
+  end if;
+
+  if p_score is null or p_score < 1 or p_score > 999 then
+    raise exception 'Score out of range';
+  end if;
+
+  -- Basic duration sanity guard (~650ms min per pipe cleared once score >= 3)
+  if p_duration_ms is null or p_duration_ms < 0 or (p_score >= 3 and p_duration_ms < p_score * 650) then
+    raise exception 'Implausible score duration';
+  end if;
+
+  insert into public.ilmi_game_scores (game_id, owner_handle, owner_name, best_score, plays, updated_at)
+  values (
+    p_game_id,
+    p_handle,
+    left(coalesce(nullif(trim(p_name), ''), p_handle), 40),
+    p_score,
+    1,
+    now()
+  )
+  on conflict (game_id, owner_handle) do update
+    set owner_name = excluded.owner_name,
+        plays = ilmi_game_scores.plays + 1,
+        best_score = greatest(ilmi_game_scores.best_score, excluded.best_score),
+        updated_at = case
+          when excluded.best_score > ilmi_game_scores.best_score then now()
+          else ilmi_game_scores.updated_at
+        end
+  returning * into v_row;
+
+  return v_row;
+end;
+$$;
+
+grant execute on function public.ilmi_submit_game_score(text, text, text, text, integer, integer) to anon, authenticated;
+
 -- Reload PostgREST schema cache so newly created tables & RPCs are immediately callable
 notify pgrst, 'reload schema';

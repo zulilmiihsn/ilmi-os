@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { MapPin } from 'lucide-react';
+import type { VisitorMapPin } from '../../../utils/ilmiCloud/protocol';
 import {
 	TILE_SIZE,
 	clampZoom,
@@ -23,6 +24,10 @@ interface MapViewportProps {
 	userLocation: { lat: number; lon: number } | null;
 	routeOrigin: { lat: number; lon: number };
 	selectedPlace: MapPlace | null;
+	visitorPins?: readonly VisitorMapPin[];
+	onlineHandles?: ReadonlySet<string>;
+	selectedVisitorHandle?: string | null;
+	onSelectVisitorPin?: (pin: VisitorMapPin) => void;
 	showDirections: boolean;
 	onMoveCenter: (next: { lat: number; lon: number }) => void;
 	onChangeZoom: (nextZoom: number) => void;
@@ -37,6 +42,10 @@ export function MapViewport({
 	userLocation,
 	routeOrigin,
 	selectedPlace,
+	visitorPins = [],
+	onlineHandles,
+	selectedVisitorHandle = null,
+	onSelectVisitorPin,
 	showDirections,
 	onMoveCenter,
 	onChangeZoom,
@@ -122,6 +131,20 @@ export function MapViewport({
 					)
 				: null,
 		[selectedPlace, center.lat, center.lon, zoom, size.width, size.height]
+	);
+
+	const projectedVisitors = useMemo(
+		() =>
+			visitorPins
+				.map(pin => ({
+					pin,
+					pt: projectPoint(pin.lat, pin.lon, center.lat, center.lon, zoom, size.width, size.height),
+				}))
+				.filter(
+					({ pt }) =>
+						pt.x >= -64 && pt.x <= size.width + 64 && pt.y >= -64 && pt.y <= size.height + 64
+				),
+		[visitorPins, center.lat, center.lon, zoom, size.width, size.height]
 	);
 
 	const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -260,6 +283,53 @@ export function MapViewport({
 						<span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-ios-blue border-[3px] border-white shadow-lg" />
 					</div>
 				)}
+
+				{/* Live Visitor Check-In Pins (Find My style) */}
+				{projectedVisitors.map(({ pin, pt }) => {
+					const isSelected = selectedVisitorHandle === pin.ownerHandle;
+					const isOnline = onlineHandles?.has(pin.ownerHandle.toLowerCase()) ?? false;
+					const initial = (pin.ownerName.trim().charAt(0) || pin.ownerHandle.charAt(0) || '?').toUpperCase();
+					return (
+						<button
+							key={pin.ownerHandle}
+							type="button"
+							onPointerDown={e => e.stopPropagation()}
+							onClick={e => {
+								e.stopPropagation();
+								onSelectVisitorPin?.(pin);
+							}}
+							aria-label={`Visitor ${pin.ownerName} in ${pin.cityLabel}`}
+							style={{ left: pt.x, top: pt.y }}
+							className={`absolute -translate-x-1/2 -translate-y-full flex flex-col items-center cursor-pointer transition-transform active:scale-95 ${
+								isSelected ? 'z-30 scale-110' : 'z-15 hover:scale-105'
+							}`}
+						>
+							<span className="px-2 py-0.5 mb-1 rounded-full bg-white/95 dark:bg-[#1c1c1e]/95 text-black dark:text-white text-[10px] font-semibold shadow-md whitespace-nowrap border border-black/10 dark:border-white/15 inline-flex items-center gap-1">
+								<span
+									aria-hidden="true"
+									className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-ios-green' : 'bg-[#8e8e93]/60'}`}
+								/>
+								<span>@{pin.ownerHandle}</span>
+							</span>
+							<span
+								className={`w-8 h-8 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold text-white shadow-lg border-2 ${
+									isSelected ? 'border-ios-blue ring-2 ring-ios-blue/40' : 'border-white'
+								} bg-gradient-to-br from-[#0a84ff] to-[#3b5998]`}
+							>
+								{pin.avatarUrl ? (
+									// eslint-disable-next-line @next/next/no-img-element
+									<img
+										src={pin.avatarUrl}
+										alt={pin.ownerName}
+										className="w-full h-full object-cover"
+									/>
+								) : (
+									<span>{initial}</span>
+								)}
+							</span>
+						</button>
+					);
+				})}
 
 				{/* Apple Maps red teardrop pin */}
 				{selectedPlace && pinPt && (

@@ -13,10 +13,12 @@ import {
 	decodeRecoveryKey,
 	encodeRecoveryKey,
 	formatIlmiAddress,
+	fuzzMapCoord,
 	generateDefaultHandle,
 	generateTokenHash,
 	getCloudConfig,
 	isIlmiAddress,
+	isPlausibleFlappyScore,
 	isSafeAvatarDataUrl,
 	isTapbackKind,
 	isValidCloudIdentity,
@@ -25,11 +27,14 @@ import {
 	normalizeHandle,
 	parseIlmiAddress,
 	parseSharePlaySession,
+	sanitizeCityLabel,
 	sanitizeMailBody,
 	sanitizeMailSubject,
+	sanitizeMapPinNote,
 	sanitizeMessageBody,
 	sanitizeSharedNoteContent,
 	sanitizeSharedNoteTitle,
+	sortLeaderboardEntries,
 	saveCloudIdentity,
 	sortSharedNotes,
 } from './protocol';
@@ -252,5 +257,49 @@ describe('ilmiCloud protocol', () => {
 		expect(isSafeAvatarDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
 		expect(isSafeAvatarDataUrl('javascript:alert(1)')).toBe(false);
 		expect(isSafeAvatarDataUrl('data:image/png;base64,' + 'A'.repeat(50_000))).toBe(false);
+	});
+
+	it('fuzzes map coordinates to city precision and sanitizes check-in labels', () => {
+		expect(fuzzMapCoord(-0.502218)).toBe(-0.5);
+		expect(fuzzMapCoord(117.153642)).toBe(117.15);
+		expect(sanitizeCityLabel('  Samarinda\nCity  ')).toBe('Samarinda City');
+		expect(sanitizeCityLabel('   ')).toBe('Earth');
+		expect(sanitizeMapPinNote('Halo\u0000dari sini!').length).toBe(14);
+	});
+
+	it('validates flappy scores and sorts leaderboard entries deterministically', () => {
+		expect(isPlausibleFlappyScore(1, 900)).toBe(true);
+		expect(isPlausibleFlappyScore(10, 12_000)).toBe(true);
+		expect(isPlausibleFlappyScore(0, 5_000)).toBe(false);
+		expect(isPlausibleFlappyScore(10, 500)).toBe(false);
+		expect(isPlausibleFlappyScore(1200, 999_999)).toBe(false);
+
+		const sorted = sortLeaderboardEntries([
+			{
+				gameId: 'flappy',
+				ownerHandle: 'late',
+				ownerName: 'Late',
+				bestScore: 20,
+				plays: 2,
+				updatedAt: '2026-12-07T02:00:00.000Z',
+			},
+			{
+				gameId: 'flappy',
+				ownerHandle: 'champ',
+				ownerName: 'Champ',
+				bestScore: 42,
+				plays: 5,
+				updatedAt: '2026-12-07T03:00:00.000Z',
+			},
+			{
+				gameId: 'flappy',
+				ownerHandle: 'early',
+				ownerName: 'Early',
+				bestScore: 20,
+				plays: 1,
+				updatedAt: '2026-12-07T01:00:00.000Z',
+			},
+		]);
+		expect(sorted.map(e => e.ownerHandle)).toEqual(['champ', 'early', 'late']);
 	});
 });

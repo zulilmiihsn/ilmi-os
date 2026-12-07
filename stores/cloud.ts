@@ -11,11 +11,13 @@ import {
 	loadCloudIdentity,
 	normalizeHandle,
 	saveCloudIdentity,
+	sortLeaderboardEntries,
 	sortSharedNotes,
 	type CloudDirectoryProfile,
 	type CloudIdentity,
 	type CloudMailRecord,
 	type CloudMessageRecord,
+	type GameLeaderboardEntry,
 	type LoungeMessageRecord,
 	type MessageReaction,
 	type OnlinePeer,
@@ -24,16 +26,20 @@ import {
 	type SharedNoteRecord,
 	type SharedPhotoRecord,
 	type TapbackKind,
+	type VisitorMapPin,
 } from '../utils/ilmiCloud/protocol';
 import {
 	claimCloudHandle,
 	createCloudSharedNoteRpc,
+	deleteCloudMapPinRpc,
 	deleteCloudSharedNoteRpc,
 	deleteCloudSharedPhotoRpc,
 	fetchCloudContacts,
 	fetchCloudDirectory,
+	fetchCloudLeaderboard,
 	fetchCloudLoungeMessages,
 	fetchCloudMails,
+	fetchCloudMapPins,
 	fetchCloudMessages,
 	fetchCloudProfile,
 	fetchCloudReactions,
@@ -45,11 +51,13 @@ import {
 	sendCloudMailRpc,
 	sendCloudMessageRpc,
 	sendDmTypingPing,
+	submitCloudGameScoreRpc,
 	subscribeCloudRealtime,
 	toggleCloudReactionRpc,
 	toggleCloudSharedPhotoLikeRpc,
 	updateCloudProfileRpc,
 	updateCloudSharedNoteRpc,
+	upsertCloudMapPinRpc,
 	verifyCloudAccount,
 	type CloudSubscriptionHandle,
 } from '../utils/ilmiCloud/client';
@@ -87,6 +95,8 @@ interface CloudState {
 	sharedNotes: SharedNoteRecord[];
 	noteEditorsById: Record<string, string[]>;
 	sharedPhotos: SharedPhotoRecord[];
+	mapPins: VisitorMapPin[];
+	flappyLeaderboard: GameLeaderboardEntry[];
 	sharePlayJoined: boolean;
 	sharePlaySession: SharePlaySession | null;
 	reactionsByMessage: Record<string, MessageReaction[]>;
@@ -105,9 +115,22 @@ interface CloudState {
 	refreshLounge: () => Promise<void>;
 	refreshSharedNotes: () => Promise<void>;
 	refreshSharedPhotos: () => Promise<void>;
+	refreshMapPins: () => Promise<void>;
+	refreshFlappyLeaderboard: () => Promise<void>;
 	refreshDirectory: () => Promise<void>;
 	refreshReactions: (messageIds?: readonly string[]) => Promise<void>;
 	markLoungeRead: () => void;
+	checkInMapPin: (
+		cityLabel: string,
+		note: string,
+		lat: number,
+		lon: number
+	) => Promise<{ ok: boolean; pin?: VisitorMapPin; error?: string }>;
+	removeMyMapPin: () => Promise<{ ok: boolean; error?: string }>;
+	submitFlappyScore: (
+		score: number,
+		durationMs: number
+	) => Promise<{ ok: boolean; entry?: GameLeaderboardEntry; isNewBest?: boolean; error?: string }>;
 	publishSharedPhoto: (
 		imageData: string,
 		caption: string
@@ -284,6 +307,8 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 	sharedNotes: [],
 	noteEditorsById: {},
 	sharedPhotos: [],
+	mapPins: [],
+	flappyLeaderboard: [],
 	sharePlayJoined: false,
 	sharePlaySession: null,
 	reactionsByMessage: {},
@@ -335,6 +360,18 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 		if (!get().configured) return;
 		const photos = await fetchCloudSharedPhotos(30);
 		set({ sharedPhotos: photos });
+	},
+
+	refreshMapPins: async () => {
+		if (!get().configured) return;
+		const pins = await fetchCloudMapPins(60);
+		set({ mapPins: pins });
+	},
+
+	refreshFlappyLeaderboard: async () => {
+		if (!get().configured) return;
+		const entries = await fetchCloudLeaderboard('flappy', 25);
+		set({ flappyLeaderboard: sortLeaderboardEntries(entries) });
 	},
 
 	refreshDirectory: async () => {
@@ -507,6 +544,12 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 			},
 			onSharedPhotosPing: () => {
 				void get().refreshSharedPhotos();
+			},
+			onMapPinsPing: () => {
+				void get().refreshMapPins();
+			},
+			onLeaderboardPing: () => {
+				void get().refreshFlappyLeaderboard();
 			},
 			onSharedNoteEditing: (noteId, fromHandle) => {
 				const timerKey = `note:${noteId}:${fromHandle}`;
@@ -1115,6 +1158,98 @@ export const useCloudStore = create<CloudState>((set, get) => ({
 		}));
 		activeSub?.broadcastLobby('shared_photos_ping', { id: photoId });
 		return { ok: true };
+	},
+
+	checkInMapPin: async (cityLabel: string, note: string, lat: number, lon: number) => {
+		const state = get();
+		if (!state.configured) {
+			return {
+				ok: false,
+				error: 'Visitor Map Check-In requires NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in .env.local.',
+			};
+		}
+		if (state.status !== 'connected') {
+			await get().connect();
+		}
+		const fresh = get();
+		if (!fresh.handle || !fresh.tokenHash) {
+			return { ok: false, error: 'Cloud identity not initialized.' };
+		}
+		const res = await upsertCloudMapPinRpc(
+			{ handle: fresh.handle, tokenHash: fresh.tokenHash },
+			getCurrentDisplayName(fresh.handle),
+			cityLabel,
+			note,
+			lat,
+			lon
+		);
+		if (!res.ok || !res.pin) {
+			return { ok: false, error: res.error ?? 'Could not drop pin.' };
+		}
+		const pin = res.pin;
+		set(prev => ({
+			mapPins: [pin, ...prev.mapPins.filter(p => p.ownerHandle !== pin.ownerHandle)],
+		}));
+		activeSub?.broadcastLobby('map_pins_ping', { handle: pin.ownerHandle });
+		return { ok: true, pin };
+	},
+
+	removeMyMapPin: async () => {
+		const state = get();
+		if (!state.configured || !state.handle || !state.tokenHash) {
+			return { ok: false, error: 'Cloud relay is not configured.' };
+		}
+		const res = await deleteCloudMapPinRpc({ handle: state.handle, tokenHash: state.tokenHash });
+		if (!res.ok) return res;
+		const me = state.handle.toLowerCase();
+		set(prev => ({
+			mapPins: prev.mapPins.filter(p => p.ownerHandle.toLowerCase() !== me),
+		}));
+		activeSub?.broadcastLobby('map_pins_ping', { handle: state.handle });
+		return { ok: true };
+	},
+
+	submitFlappyScore: async (score: number, durationMs: number) => {
+		const state = get();
+		if (!state.configured) {
+			return { ok: false, error: 'Offline — score saved locally.' };
+		}
+		if (state.status !== 'connected') {
+			await get().connect();
+		}
+		const fresh = get();
+		if (!fresh.handle || !fresh.tokenHash) {
+			return { ok: false, error: 'Cloud identity not initialized.' };
+		}
+		const prevEntry = fresh.flappyLeaderboard.find(
+			e => e.ownerHandle.toLowerCase() === fresh.handle.toLowerCase()
+		);
+		const prevBest = prevEntry?.bestScore ?? 0;
+		const res = await submitCloudGameScoreRpc(
+			{ handle: fresh.handle, tokenHash: fresh.tokenHash },
+			getCurrentDisplayName(fresh.handle),
+			'flappy',
+			score,
+			durationMs
+		);
+		if (!res.ok || !res.entry) {
+			return { ok: false, error: res.error ?? 'Could not save score.' };
+		}
+		const entry = res.entry;
+		const isNewBest = entry.bestScore > prevBest;
+		set(prev => ({
+			flappyLeaderboard: sortLeaderboardEntries([
+				entry,
+				...prev.flappyLeaderboard.filter(e => e.ownerHandle !== entry.ownerHandle),
+			]).slice(0, 25),
+		}));
+		if (isNewBest) {
+			activeSub?.broadcastLobby('leaderboard_ping', {
+				handle: entry.ownerHandle,
+				score: entry.bestScore,
+			});
+		}
+		return { ok: true, entry, isNewBest };
 	},
 
 	joinSharePlay: () => {
