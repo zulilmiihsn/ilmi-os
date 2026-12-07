@@ -60,8 +60,15 @@ export default function Camera() {
 		setRotation(prev => (prev + 90) % 360);
 	}, []);
 
-	const { canvasRef, countdown, isFlashing, lastPhoto, isRecording, handleShutterClick } =
-		useCameraCapture({
+	const {
+		canvasRef,
+		countdown,
+		stripShotIndex,
+		isFlashing,
+		lastPhoto,
+		isRecording,
+		handleShutterClick,
+	} = useCameraCapture({
 			mode,
 			videoRef,
 			stream,
@@ -116,7 +123,12 @@ export default function Camera() {
 
 				{/* Countdown Overlay */}
 				{countdown !== null && (
-					<div className="absolute inset-0 z-40 flex items-center justify-center bg-black/50 pointer-events-none">
+					<div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/50 pointer-events-none gap-2">
+						{stripShotIndex !== null && (
+							<span className="px-3 py-1 rounded-full bg-black/70 border border-white/20 text-xs font-semibold tracking-wider uppercase text-[#ffd60a]">
+								Photo Booth · Shot {stripShotIndex} / 4
+							</span>
+						)}
 						<div className="text-9xl font-bold text-white animate-pulse">{countdown}</div>
 					</div>
 				)}

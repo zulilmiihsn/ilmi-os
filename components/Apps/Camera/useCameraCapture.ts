@@ -15,6 +15,7 @@ import { TIMING } from '../../../constants';
 import { useNotificationsStore } from '../../../stores/notifications';
 import type { CameraMode, FilterType, ZoomLevel } from './types';
 import { applyCanvasFilter } from './cameraFilters';
+import { STRIP_SHOT_COUNT, stitchPhotoStrip } from './photoStrip';
 
 interface UseCameraCaptureOptions {
 	mode: CameraMode;
@@ -67,6 +68,8 @@ export function useCameraCapture({
 	const [isFlashing, setIsFlashing] = useState(false);
 	const [lastPhoto, setLastPhoto] = useState<string | null>(null);
 	const [isRecording, setIsRecording] = useState(false);
+	const [stripShotIndex, setStripShotIndex] = useState<number | null>(null);
+	const stripCancelledRef = useRef(false);
 
 	useEffect(() => {
 		unmountedRef.current = false;
@@ -99,12 +102,121 @@ export function useCameraCapture({
 	}, []);
 
 	const cancelCountdown = useCallback(() => {
+		stripCancelledRef.current = true;
+		setStripShotIndex(null);
 		if (countdownRef.current) {
 			clearInterval(countdownRef.current);
 			countdownRef.current = null;
 		}
 		setCountdown(null);
 	}, []);
+
+	const captureFrameCanvas = useCallback((): HTMLCanvasElement | null => {
+		const video = videoRef.current;
+		if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return null;
+
+		let sourceWidth = video.videoWidth;
+		let sourceHeight = video.videoHeight;
+
+		if (mode === 'SQUARE') {
+			const size = Math.min(sourceWidth, sourceHeight);
+			sourceWidth = size;
+			sourceHeight = size;
+		} else if (mode === 'PANO') {
+			sourceHeight = Math.floor(sourceHeight / 2);
+		}
+
+		if (zoom > 1) {
+			sourceWidth = Math.max(1, Math.floor(sourceWidth / zoom));
+			sourceHeight = Math.max(1, Math.floor(sourceHeight / zoom));
+		}
+
+		const scaled = computeScaledDimensions(sourceWidth, sourceHeight, MAX_PHOTO_DIMENSION);
+		if (scaled.width === 0 || scaled.height === 0) return null;
+
+		const frame = document.createElement('canvas');
+		frame.width = scaled.width;
+		frame.height = scaled.height;
+		const ctx = frame.getContext('2d');
+		if (!ctx) return null;
+
+		ctx.save();
+		ctx.translate(scaled.width / 2, scaled.height / 2);
+		ctx.rotate((rotation * Math.PI) / 180);
+		ctx.translate(-scaled.width / 2, -scaled.height / 2);
+
+		const sx = (video.videoWidth - sourceWidth) / 2;
+		const sy = (video.videoHeight - sourceHeight) / 2;
+		ctx.drawImage(video, sx, sy, sourceWidth, sourceHeight, 0, 0, scaled.width, scaled.height);
+
+		if (currentFilter !== 'none' || hdrEnabled) {
+			applyCanvasFilter(ctx, scaled.width, scaled.height, currentFilter, hdrEnabled);
+		}
+		ctx.restore();
+		return frame;
+	}, [hdrEnabled, mode, rotation, currentFilter, zoom, videoRef]);
+
+	const triggerFlash = useCallback(() => {
+		setIsFlashing(true);
+		if (flashTimerRef.current !== null) {
+			clearTimeout(flashTimerRef.current);
+		}
+		flashTimerRef.current = setTimeout(() => {
+			flashTimerRef.current = null;
+			if (!unmountedRef.current) {
+				setIsFlashing(false);
+			}
+		}, TIMING.FLASH_DURATION);
+	}, []);
+
+	const captureStripSequence = useCallback(async () => {
+		if (stripShotIndex !== null || countdownRef.current) return;
+		stripCancelledRef.current = false;
+		const frames: HTMLCanvasElement[] = [];
+
+		const sleep = (ms: number) =>
+			new Promise<void>(resolve => {
+				window.setTimeout(resolve, ms);
+			});
+
+		try {
+			for (let shot = 1; shot <= STRIP_SHOT_COUNT; shot += 1) {
+				if (stripCancelledRef.current || unmountedRef.current) return;
+				setStripShotIndex(shot);
+				for (let sec = 3; sec >= 1; sec -= 1) {
+					if (stripCancelledRef.current || unmountedRef.current) return;
+					setCountdown(sec);
+					await sleep(750);
+				}
+				if (stripCancelledRef.current || unmountedRef.current) return;
+				setCountdown(null);
+				triggerFlash();
+				const frame = captureFrameCanvas();
+				if (frame) frames.push(frame);
+				await sleep(250);
+			}
+
+			if (stripCancelledRef.current || unmountedRef.current || frames.length === 0) return;
+			const stripData = stitchPhotoStrip(frames);
+			if (stripData && savePhotoToStorage(stripData, setError)) {
+				setLastPhoto(stripData);
+				useNotificationsStore.getState().addNotification({
+					appId: 'photos',
+					appName: 'Photos',
+					appIcon: '/media/Gallery.webp',
+					title: 'Photo Strip Saved',
+					message: '4-shot Photo Booth strip saved to your library.',
+					time: 'now',
+					unread: true,
+				});
+			}
+		} finally {
+			if (!unmountedRef.current) {
+				setCountdown(null);
+				setStripShotIndex(null);
+			}
+		}
+	}, [stripShotIndex, triggerFlash, captureFrameCanvas, setError]);
 
 	const capturePhoto = useCallback(() => {
 		if (flashEnabled) {
@@ -296,14 +408,17 @@ export function useCameraCapture({
 			} else {
 				startRecording();
 			}
+		} else if (mode === 'STRIP') {
+			void captureStripSequence();
 		} else {
 			takePhoto();
 		}
-	}, [mode, isRecording, stopRecording, startRecording, takePhoto]);
+	}, [mode, isRecording, stopRecording, startRecording, captureStripSequence, takePhoto]);
 
 	return {
 		canvasRef,
 		countdown,
+		stripShotIndex,
 		isFlashing,
 		lastPhoto,
 		isRecording,

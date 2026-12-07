@@ -4,6 +4,7 @@ import React from 'react';
 import Image from 'next/image';
 import {
 	Camera as CameraIcon,
+	Film,
 	Image as ImageIcon,
 	RefreshCw,
 	Sparkles,
@@ -41,6 +42,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 	flipCamera,
 }) => {
 	const isVideoMode = mode === 'VIDEO' || mode === 'SLO-MO';
+	const isStripMode = mode === 'STRIP';
 
 	return (
 		<>
@@ -92,19 +94,36 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 						<button
 							type="button"
 							role="tab"
-							aria-selected={!isVideoMode}
+							aria-selected={!isVideoMode && !isStripMode}
 							onClick={() => {
 								triggerHaptic('light');
 								setMode('PHOTO');
 							}}
 							className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition-all ${
-								!isVideoMode
+								!isVideoMode && !isStripMode
 									? 'bg-white/20 text-white shadow-xs'
 									: 'text-white/60 hover:text-white/90'
 							}`}
 						>
 							<CameraIcon aria-hidden="true" size={13} />
 							<span>Photo</span>
+						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={isStripMode}
+							onClick={() => {
+								triggerHaptic('light');
+								setMode('STRIP');
+							}}
+							className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition-all ${
+								isStripMode
+									? 'bg-white/20 text-white shadow-xs'
+									: 'text-white/60 hover:text-white/90'
+							}`}
+						>
+							<Film aria-hidden="true" size={13} />
+							<span>4-Strip</span>
 						</button>
 						<button
 							type="button"
