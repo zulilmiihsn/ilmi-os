@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { AppWindow, Search, X } from 'lucide-react';
 import { useAppsStore } from '../../stores/apps';
@@ -26,7 +26,7 @@ interface LaunchpadOverlayProps {
 const FOCUSABLE_SELECTOR =
 	'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export default function LaunchpadOverlay({
+function LaunchpadOverlay({
 	isOpen,
 	onClose,
 	onLaunchApp,
@@ -34,20 +34,26 @@ export default function LaunchpadOverlay({
 }: LaunchpadOverlayProps) {
 	const allApps = useAppsStore(state => state.apps);
 	const [query, setQuery] = useState('');
-	const [isMounted, setIsMounted] = useState(isOpen);
+	// Keep DOM warm after first open so subsequent opens skip re-mounting 20+ icons.
+	const [hasOpened, setHasOpened] = useState(isOpen);
 	const [isVisible, setIsVisible] = useState(false);
+	const [isHidden, setIsHidden] = useState(!isOpen);
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 	const previousFocusRef = useRef<Element | null>(null);
 	const wasOpenRef = useRef(false);
 
-	// Mount immediately on open, animate in on next frame; animate out then unmount on close.
+	// Mount on first open, animate in on next frame; fade out then hide (keep warm) on close.
 	useEffect(() => {
 		if (isOpen) {
-			setIsMounted(true);
+			setHasOpened(true);
+			setIsHidden(false);
 			let raf2 = 0;
 			const raf1 = requestAnimationFrame(() => {
-				raf2 = requestAnimationFrame(() => setIsVisible(true));
+				raf2 = requestAnimationFrame(() => {
+					setIsVisible(true);
+					searchInputRef.current?.focus({ preventScroll: true });
+				});
 			});
 			return () => {
 				cancelAnimationFrame(raf1);
@@ -59,12 +65,17 @@ export default function LaunchpadOverlay({
 			typeof window !== 'undefined' &&
 			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (reduced) {
-			setIsMounted(false);
+			setIsHidden(true);
 			return;
 		}
-		const timer = setTimeout(() => setIsMounted(false), 210);
+		const timer = setTimeout(() => setIsHidden(true), 210);
 		return () => clearTimeout(timer);
 	}, [isOpen]);
+
+	useEffect(() => {
+		const el = dialogRef.current;
+		if (el) el.inert = !isOpen;
+	}, [isOpen, hasOpened]);
 
 	const macosApps = useMemo(() => allApps.filter(isMacosApp), [allApps]);
 
@@ -86,10 +97,7 @@ export default function LaunchpadOverlay({
 			wasOpenRef.current = true;
 			previousFocusRef.current = document.activeElement;
 			setQuery('');
-			const rafId = requestAnimationFrame(() => {
-				searchInputRef.current?.focus();
-			});
-			return () => cancelAnimationFrame(rafId);
+			return;
 		}
 
 		if (wasOpenRef.current) {
@@ -141,7 +149,9 @@ export default function LaunchpadOverlay({
 		return () => document.removeEventListener('keydown', handleKeyDown, true);
 	}, [isOpen, onClose]);
 
-	if (!isMounted) return null;
+	if (!hasOpened && !isOpen) return null;
+
+	const effectivelyHidden = !isOpen && isHidden;
 
 	const handleBackdropClick = (event: React.MouseEvent<HTMLDivElement>) => {
 		if (event.target === event.currentTarget) {
@@ -167,29 +177,44 @@ export default function LaunchpadOverlay({
 			aria-modal={isOpen ? 'true' : undefined}
 			aria-label={isOpen ? 'Applications' : undefined}
 			aria-hidden={!isOpen}
-			className={`fixed inset-0 z-[9990] flex flex-col items-center bg-black/45 backdrop-blur-2xl px-6 sm:px-10 pt-14 pb-12 select-none transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-				isVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+			className={`fixed inset-0 z-[9990] flex flex-col items-center px-6 sm:px-10 pt-14 pb-12 select-none ${
+				isVisible ? 'pointer-events-auto' : 'pointer-events-none'
 			}`}
+			style={{
+				visibility: effectivelyHidden ? 'hidden' : 'visible',
+				contentVisibility: effectivelyHidden ? 'hidden' : 'visible',
+			}}
 			onClick={handleBackdropClick}
 			onContextMenu={e => {
 				e.preventDefault();
 				e.stopPropagation();
 			}}
 		>
+			{/* Single non-transformed blurred scrim (24px blur, zero nested blur) */}
+			<div
+				aria-hidden="true"
+				className={`absolute inset-0 bg-black/48 backdrop-blur-xl transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+					isVisible ? 'opacity-100' : 'opacity-0'
+				}`}
+				onClick={onClose}
+			/>
+
 			{/* Spatial macOS Launchpad zoom wrapper */}
 			<div
-				className="w-full flex-1 min-h-0 flex flex-col items-center will-change-[transform,opacity]"
+				className="relative z-10 w-full flex-1 min-h-0 flex flex-col items-center"
 				style={{
+					contain: 'layout style',
 					opacity: isVisible ? 1 : 0,
-					transform: isVisible ? 'scale(1)' : 'scale(1.07)',
+					transform: isVisible ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 0, 0) scale(1.04)',
+					willChange: effectivelyHidden ? 'auto' : 'transform, opacity',
 					transition:
-						'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+						'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
 				}}
 				onClick={handleBackdropClick}
 			>
-			{/* Centered macOS Launchpad glass search pill */}
+			{/* Centered macOS Launchpad glass search pill (no nested backdrop-filter) */}
 			<div className="w-full max-w-[280px] mb-10">
-				<div className="flex items-center gap-2 rounded-full bg-white/15 border border-white/25 px-3.5 py-2 shadow-lg backdrop-blur-xl transition-colors focus-within:bg-white/22 focus-within:border-white/45">
+				<div className="flex items-center gap-2 rounded-full bg-white/16 border border-white/25 px-3.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_24px_rgba(0,0,0,0.22)] transition-colors focus-within:bg-white/22 focus-within:border-white/45">
 					<Search aria-hidden="true" size={15} className="text-white/75 shrink-0" />
 					<input
 						ref={searchInputRef}
@@ -243,7 +268,7 @@ export default function LaunchpadOverlay({
 									}}
 									className="group flex flex-col items-center gap-2.5 w-24 rounded-2xl p-2 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
 								>
-									<span className="relative w-16 h-16 flex items-center justify-center drop-shadow-[0_8px_16px_rgba(0,0,0,0.38)]">
+									<span className="relative w-16 h-16 flex items-center justify-center">
 										{app.id === 'calendar' ? (
 											<LiveCalendarIcon className="w-full h-full rounded-[22.5%] overflow-hidden" />
 										) : app.id === 'clock' ? (
@@ -254,6 +279,8 @@ export default function LaunchpadOverlay({
 												alt=""
 												aria-hidden="true"
 												fill
+												loading="eager"
+												decoding="async"
 												className="object-contain"
 												unoptimized
 												sizes="64px"
@@ -264,7 +291,7 @@ export default function LaunchpadOverlay({
 											</span>
 										)}
 									</span>
-									<span className="text-[13px] font-medium text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)] text-center leading-tight line-clamp-2">
+									<span className="text-[13px] font-medium text-white/95 [text-shadow:0_1px_3px_rgba(0,0,0,0.75)] text-center leading-tight line-clamp-2">
 										{displayName}
 									</span>
 								</button>
@@ -281,3 +308,5 @@ export default function LaunchpadOverlay({
 		</div>
 	);
 }
+
+export default memo(LaunchpadOverlay);

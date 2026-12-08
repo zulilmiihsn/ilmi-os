@@ -273,16 +273,8 @@ function HomeScreen() {
 					onOpenControlCenter={handleOpenControlCenter}
 				/>
 
-				<div
-					style={{ contain: 'layout style' }}
-					className={`relative z-10 w-full h-full transition-[transform,opacity] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-						isControlCenterOpen
-							? 'scale-[0.95] opacity-85'
-							: currentApp || appToOpen
-								? 'scale-[1.04] opacity-75'
-								: 'scale-100 opacity-100'
-					}`}
-				>
+				{/* Keep HomeScreen free of opacity/scale backdrop roots so Dock & Battery widget backdrop-filter stays rock-steady */}
+				<div style={{ contain: 'layout style' }} className="relative z-10 w-full h-full">
 					<DndContext
 						sensors={sensors}
 						collisionDetection={pageAwareCollisionDetection}

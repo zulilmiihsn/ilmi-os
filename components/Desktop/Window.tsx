@@ -47,6 +47,7 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 	const [isClosing, setIsClosing] = useState(false);
 	const [isMinimizing, setIsMinimizing] = useState(false);
 	const [isOpening, setIsOpening] = useState(true);
+	const [isSettling, setIsSettling] = useState(true);
 	const [viewport, setViewport] = useState(() => ({
 		width: typeof window !== 'undefined' ? window.innerWidth : 1440,
 		height: typeof window !== 'undefined' ? window.innerHeight : 900,
@@ -59,7 +60,11 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 
 	useEffect(() => {
 		const onResize = () => {
-			setViewport({ width: window.innerWidth, height: window.innerHeight });
+			setViewport(prev =>
+				prev.width === window.innerWidth && prev.height === window.innerHeight
+					? prev
+					: { width: window.innerWidth, height: window.innerHeight }
+			);
 		};
 		onResize();
 		window.addEventListener('resize', onResize);
@@ -91,7 +96,7 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 	useEffect(() => {
 		if (!isOpening) return;
 		// Double rAF guarantees the browser paints at least one frame in the initial
-		// opening state (dock rect or 0.92 scale) before transitioning to full size.
+		// opening state (dock rect or 0.94 scale) before transitioning to full size.
 		let raf2 = 0;
 		const raf1 = requestAnimationFrame(() => {
 			raf2 = requestAnimationFrame(() => {
@@ -103,6 +108,12 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 			if (raf2) cancelAnimationFrame(raf2);
 		};
 	}, [isOpening]);
+
+	useEffect(() => {
+		if (!isSettling || isOpening || isRestoring) return;
+		const timer = setTimeout(() => setIsSettling(false), 320);
+		return () => clearTimeout(timer);
+	}, [isSettling, isOpening, isRestoring]);
 
 	const handleClose = useCallback(() => {
 		setIsClosing(true);
@@ -226,6 +237,7 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 			setIsMinimizing(false);
 			if (interactionRef.current.minimizeTarget) {
 				setIsRestoring(true);
+				setIsSettling(true);
 			}
 		}
 	}
@@ -250,8 +262,10 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 	const windowStyle: React.CSSProperties = { zIndex: windowState.zIndex, top: 0, left: 0 };
 	const fullPxWidth = Math.max(WINDOW.MIN_WIDTH, viewport.width);
 	const fullPxHeight = Math.max(WINDOW.MIN_HEIGHT, viewport.height - 28);
-	const restingWidth = windowState.isMaximized ? `${fullPxWidth}px` : `${windowState.width}px`;
-	const restingHeight = windowState.isMaximized ? `${fullPxHeight}px` : `${windowState.height}px`;
+	const restingPxWidth = windowState.isMaximized ? fullPxWidth : windowState.width;
+	const restingPxHeight = windowState.isMaximized ? fullPxHeight : windowState.height;
+	const restingWidth = `${restingPxWidth}px`;
+	const restingHeight = `${restingPxHeight}px`;
 	const restingTransform = windowState.isMaximized
 		? 'translate3d(0, 28px, 0)'
 		: `translate3d(${windowState.x}px, ${windowState.y}px, 0)`;
@@ -274,31 +288,41 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 		windowStyle.transformOrigin = 'top left';
 		windowStyle.opacity = 1;
 		windowStyle.transition =
-			'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
+			'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
 	} else if ((isMinimizing || isRestoring) && interactionRef.current.minimizeTarget) {
+		// Pure GPU scale+translate from resting box to Dock rect — zero width/height layout reflow.
 		const target = interactionRef.current.minimizeTarget;
-		windowStyle.width = `${target.width}px`;
-		windowStyle.height = `${target.height}px`;
-		windowStyle.transform = `translate3d(${target.x}px, ${target.y}px, 0)`;
+		const sx = Math.max(0.05, target.width / Math.max(1, restingPxWidth));
+		const sy = Math.max(0.05, target.height / Math.max(1, restingPxHeight));
+		windowStyle.width = restingWidth;
+		windowStyle.height = restingHeight;
+		windowStyle.transformOrigin = 'top left';
+		windowStyle.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(${sx}, ${sy})`;
 		windowStyle.opacity = 0;
 		windowStyle.transition = isRestoring
 			? 'none'
-			: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
+			: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease';
 	} else if (isOpening && windowState.originRect) {
-		windowStyle.width = `${windowState.originRect.width}px`;
-		windowStyle.height = `${windowState.originRect.height}px`;
-		windowStyle.transform = `translate3d(${windowState.originRect.x}px, ${windowState.originRect.y}px, 0)`;
+		// Pure GPU scale+translate from Dock icon to resting window — avoids 60fps reflow & @container thrashing.
+		const sx = Math.max(0.05, windowState.originRect.width / Math.max(1, restingPxWidth));
+		const sy = Math.max(0.05, windowState.originRect.height / Math.max(1, restingPxHeight));
+		windowStyle.width = restingWidth;
+		windowStyle.height = restingHeight;
+		windowStyle.transformOrigin = 'top left';
+		windowStyle.transform = `translate3d(${windowState.originRect.x}px, ${windowState.originRect.y}px, 0) scale(${sx}, ${sy})`;
 		windowStyle.opacity = 0;
 		windowStyle.transition = 'none';
 	} else if (isOpening) {
 		windowStyle.width = restingWidth;
 		windowStyle.height = restingHeight;
-		windowStyle.transform = `${restingTransform} scale(0.92)`;
+		windowStyle.transformOrigin = 'center center';
+		windowStyle.transform = `${restingTransform} scale(0.94)`;
 		windowStyle.opacity = 0;
 		windowStyle.transition = 'none';
 	} else {
 		windowStyle.width = restingWidth;
 		windowStyle.height = restingHeight;
+		windowStyle.transformOrigin = isClosing ? 'center center' : 'top left';
 		windowStyle.transform = isClosing ? `${restingTransform} scale(0.95)` : restingTransform;
 		windowStyle.opacity = isClosing ? 0 : 1;
 		windowStyle.transition =
@@ -306,14 +330,21 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 				? 'none'
 				: isClosing
 					? 'transform 180ms cubic-bezier(0.32, 0, 0.67, 0), opacity 160ms ease'
-					: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, border-radius 240ms ease';
+					: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, border-radius 220ms ease';
 	}
 
 	const isMaximizedFull =
 		windowState.isMaximized && !exposeTile && !isMinimizing && !isRestoring;
 
 	const isAnimatingTransform =
-		isDragging || isResizing || isOpening || isMinimizing || isRestoring || isClosing || Boolean(exposeTile);
+		isDragging ||
+		isResizing ||
+		isOpening ||
+		isSettling ||
+		isMinimizing ||
+		isRestoring ||
+		isClosing ||
+		Boolean(exposeTile);
 
 	const containerClasses = [
 		'fixed flex flex-col',
