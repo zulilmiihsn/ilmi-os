@@ -267,7 +267,7 @@ const defaultApps: AppMetadata[] = [
 	{
 		id: 'flappy',
 		name: 'Flappy iLmi',
-		icon: '/media/Flappy.svg',
+		icon: '/media/Flappy.svg?v=2',
 		component: 'Flappy',
 		platform: 'both',
 		showInDock: false,

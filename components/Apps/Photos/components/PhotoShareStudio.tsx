@@ -55,7 +55,7 @@ const NOTIF_APPS: { id: LockNotifApp; icon: string }[] = [
 	{ id: 'Messages', icon: '/media/Message.webp' },
 	{ id: 'Mail', icon: '/media/Mail.webp' },
 	{ id: 'Calendar', icon: '/media/Calendar.webp' },
-	{ id: 'Flappy iLmi', icon: '/media/Flappy.svg' },
+	{ id: 'Flappy iLmi', icon: '/media/Flappy.svg?v=2' },
 ];
 
 const STORY_STYLES: { id: StoryFrameStyle; label: string }[] = [

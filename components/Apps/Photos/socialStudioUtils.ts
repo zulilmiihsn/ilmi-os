@@ -228,7 +228,7 @@ const NOTIF_ICON_PATH: Record<LockNotifApp, string> = {
 	Messages: '/media/Message.webp',
 	Mail: '/media/Mail.webp',
 	Calendar: '/media/Calendar.webp',
-	'Flappy iLmi': '/media/Flappy.svg',
+	'Flappy iLmi': '/media/Flappy.svg?v=2',
 };
 
 async function tryLoadOptionalImage(src: string): Promise<HTMLImageElement | null> {
