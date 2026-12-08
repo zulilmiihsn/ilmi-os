@@ -156,7 +156,8 @@ export function collidesWithPipe(birdX: number, birdY: number, pipe: FlappyPipe)
 export function stepFlappyGame(
 	state: FlappyState,
 	rawDtSec: number,
-	randomFn: () => number = Math.random
+	randomFn: () => number = Math.random,
+	worldWidth: number = GAME_WIDTH
 ): FlappyStepResult {
 	const dt = Math.max(0, Math.min(0.05, rawDtSec));
 	if (dt === 0) return { state, scored: false, died: false };
@@ -239,11 +240,15 @@ export function stepFlappyGame(
 	}
 
 	let nextPipeId = state.nextPipeId;
+	const spawnEdge = Math.max(GAME_WIDTH, worldWidth);
 	const lastPipe = movedPipes[movedPipes.length - 1];
 	if (!lastPipe) {
-		movedPipes.push(spawnPipe(nextPipeId++, GAME_WIDTH + 90, nextScore, randomFn));
-	} else if (lastPipe.x <= GAME_WIDTH - PIPE_SPACING) {
-		movedPipes.push(spawnPipe(nextPipeId++, lastPipe.x + PIPE_SPACING, nextScore, randomFn));
+		movedPipes.push(spawnPipe(nextPipeId++, spawnEdge + 40, nextScore, randomFn));
+	}
+	while ((movedPipes[movedPipes.length - 1]?.x ?? 0) <= spawnEdge - PIPE_SPACING) {
+		const prevPipe = movedPipes[movedPipes.length - 1];
+		if (!prevPipe) break;
+		movedPipes.push(spawnPipe(nextPipeId++, prevPipe.x + PIPE_SPACING, nextScore, randomFn));
 	}
 
 	// Ground or pipe collision check

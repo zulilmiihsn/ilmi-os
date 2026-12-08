@@ -201,57 +201,55 @@ function drawPipeBody(
 export function renderFlappyFrame(
 	ctx: CanvasRenderingContext2D,
 	state: FlappyState,
-	particles: readonly FlappyParticle[]
+	particles: readonly FlappyParticle[],
+	viewWidth: number = GAME_WIDTH
 ): void {
+	const width = Math.max(1, viewWidth);
 	const theme = getSkyTheme(state.score);
 	const pal = SKY_PALETTES[theme];
 
-	// Sky gradient
+	// Sky gradient across full visible width
 	const skyGrad = ctx.createLinearGradient(0, 0, 0, PLAYABLE_HEIGHT);
 	skyGrad.addColorStop(0, pal.top);
 	skyGrad.addColorStop(0.55, pal.mid);
 	skyGrad.addColorStop(1, pal.bottom);
 	ctx.fillStyle = skyGrad;
-	ctx.fillRect(0, 0, GAME_WIDTH, PLAYABLE_HEIGHT);
+	ctx.fillRect(0, 0, width, PLAYABLE_HEIGHT);
 
-	// Stars at night
+	// Tiled stars at night
 	if (pal.stars) {
 		ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-		for (const star of STARS) {
-			ctx.beginPath();
-			ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
-			ctx.fill();
+		for (let tileX = 0; tileX < width; tileX += GAME_WIDTH) {
+			for (const star of STARS) {
+				ctx.beginPath();
+				ctx.arc(tileX + star.x, star.y, star.r, 0, Math.PI * 2);
+				ctx.fill();
+			}
 		}
 	}
 
-	// Parallax clouds
+	// Parallax clouds tiled seamlessly across full viewport width
 	const cloudShift = state.skyOffset;
-	drawCloud(
-		ctx,
-		((((60 - cloudShift) % (GAME_WIDTH + 90)) + GAME_WIDTH + 90) % (GAME_WIDTH + 90)) - 45,
-		86,
-		0.9,
-		pal.cloud
-	);
-	drawCloud(
-		ctx,
-		((((220 - cloudShift * 0.7) % (GAME_WIDTH + 90)) + GAME_WIDTH + 90) % (GAME_WIDTH + 90)) - 45,
-		134,
-		0.72,
-		pal.cloud
-	);
-	drawCloud(
-		ctx,
-		((((330 - cloudShift * 1.15) % (GAME_WIDTH + 90)) + GAME_WIDTH + 90) % (GAME_WIDTH + 90)) - 45,
-		62,
-		0.65,
-		pal.cloud
-	);
+	const cloudSpan = Math.max(GAME_WIDTH, width) + 90;
+	const cloudLayers = [
+		{ baseX: 60, y: 86, scale: 0.9, speed: 1 },
+		{ baseX: 220, y: 134, scale: 0.72, speed: 0.7 },
+		{ baseX: 330, y: 62, scale: 0.65, speed: 1.15 },
+	];
+	for (let tileX = 0; tileX < cloudSpan; tileX += GAME_WIDTH) {
+		for (const c of cloudLayers) {
+			const cx =
+				((((tileX + c.baseX - cloudShift * c.speed) % cloudSpan) + cloudSpan) % cloudSpan) - 45;
+			if (cx < width + 60) {
+				drawCloud(ctx, cx, c.y, c.scale, pal.cloud);
+			}
+		}
+	}
 
-	// Parallax distant skyline
+	// Parallax distant skyline tiled edge-to-edge
 	const cityShift = (state.skyOffset * 0.5) % GAME_WIDTH;
 	ctx.fillStyle = pal.cityFar;
-	for (const offset of [-cityShift, GAME_WIDTH - cityShift]) {
+	for (let offset = -cityShift; offset < width; offset += GAME_WIDTH) {
 		for (const b of SKYLINE_BLOCKS) {
 			ctx.fillRect(offset + b.x, PLAYABLE_HEIGHT - b.h, b.w, b.h);
 		}
@@ -266,15 +264,15 @@ export function renderFlappyFrame(
 		drawPipeBody(ctx, pipe.x, bottomY, PIPE_WIDTH, bottomHeight, false);
 	}
 
-	// Scrolling ground
+	// Scrolling ground across full width
 	ctx.fillStyle = '#e7c982';
-	ctx.fillRect(0, PLAYABLE_HEIGHT, GAME_WIDTH, GROUND_HEIGHT);
+	ctx.fillRect(0, PLAYABLE_HEIGHT, width, GROUND_HEIGHT);
 
 	// Grass rim + diagonal stripes
 	ctx.fillStyle = '#22c55e';
-	ctx.fillRect(0, PLAYABLE_HEIGHT, GAME_WIDTH, 16);
+	ctx.fillRect(0, PLAYABLE_HEIGHT, width, 16);
 	ctx.fillStyle = '#4ade80';
-	for (let x = -24; x < GAME_WIDTH + 24; x += 24) {
+	for (let x = -24; x < width + 24; x += 24) {
 		const sx = x - state.groundOffset;
 		ctx.beginPath();
 		ctx.moveTo(sx, PLAYABLE_HEIGHT + 16);
@@ -285,9 +283,9 @@ export function renderFlappyFrame(
 		ctx.fill();
 	}
 	ctx.fillStyle = '#15803d';
-	ctx.fillRect(0, PLAYABLE_HEIGHT + 15, GAME_WIDTH, 3);
+	ctx.fillRect(0, PLAYABLE_HEIGHT + 15, width, 3);
 	ctx.fillStyle = '#c4a259';
-	ctx.fillRect(0, PLAYABLE_HEIGHT + 24, GAME_WIDTH, 3);
+	ctx.fillRect(0, PLAYABLE_HEIGHT + 24, width, 3);
 
 	// Particles
 	for (const p of particles) {
@@ -363,6 +361,6 @@ export function renderFlappyFrame(
 	// Hit impact flash
 	if (state.flashAlpha > 0.01) {
 		ctx.fillStyle = `rgba(255, 255, 255, ${state.flashAlpha.toFixed(3)})`;
-		ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+		ctx.fillRect(0, 0, width, GAME_HEIGHT);
 	}
 }

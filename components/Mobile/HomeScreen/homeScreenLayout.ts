@@ -50,13 +50,13 @@ const IOS_GROUPED_LIGHT_APPS: ReadonlySet<string> = new Set([
 
 export const getStatusBarColors = (appId: string | null, darkMode: boolean) => {
 	if (!appId) return { backgroundColor: 'transparent', textColor: 'white' };
-	if (appId === 'weather' || appId === 'camera' || appId === 'compass') {
+	if (appId === 'weather' || appId === 'camera' || appId === 'compass' || appId === 'flappy') {
 		return { backgroundColor: 'transparent', textColor: '#ffffff' };
 	}
 	if (appId === 'maps') {
 		return { backgroundColor: 'transparent', textColor: darkMode ? '#ffffff' : '#000000' };
 	}
-	if (appId === 'terminal' || appId === 'calculator' || appId === 'clock' || appId === 'flappy') {
+	if (appId === 'terminal' || appId === 'calculator' || appId === 'clock') {
 		return { backgroundColor: '#000000', textColor: '#ffffff' };
 	}
 	if (!darkMode && IOS_GROUPED_LIGHT_APPS.has(appId)) {

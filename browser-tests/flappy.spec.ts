@@ -14,9 +14,20 @@ test.describe('Flappy iLmi arcade game', () => {
 
 		const flappy = page.locator('.flappy-app');
 		await expect(flappy).toBeVisible({ timeout: 10000 });
-		await expect(flappy.locator('canvas')).toBeVisible();
+		const canvas = flappy.locator('canvas');
+		await expect(canvas).toBeVisible();
 		await expect(flappy.getByRole('complementary', { name: 'Live Leaderboard' })).toBeVisible();
 		await expect(flappy.getByText('Tap or press Space to fly')).toBeVisible();
+
+		// Canvas fills full stage width & height without pillarbox gaps on desktop
+		const flappyBox = await flappy.boundingBox();
+		const canvasBox = await canvas.boundingBox();
+		expect(flappyBox).not.toBeNull();
+		expect(canvasBox).not.toBeNull();
+		if (flappyBox && canvasBox) {
+			expect(Math.abs(canvasBox.height - flappyBox.height)).toBeLessThanOrEqual(2);
+			expect(Math.abs(canvasBox.x - flappyBox.x)).toBeLessThanOrEqual(2);
+		}
 
 		// Mute sound for quiet headless run
 		await flappy.getByRole('button', { name: 'Mute sound effects' }).click();
@@ -37,5 +48,36 @@ test.describe('Flappy iLmi arcade game', () => {
 		await expect(flappy.getByText('Game Over')).toBeVisible({ timeout: 8000 });
 		await flappy.getByRole('button', { name: 'Play Again' }).click();
 		await expect(flappy.getByText('Tap or press Space to fly')).toBeVisible();
+	});
+});
+
+test.describe('Flappy iLmi mobile full-bleed', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+	test('fills entire iOS viewport edge-to-edge behind translucent status bar with no black bars', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
+
+		await page.locator('[data-app-id="flappy"]').first().click();
+		const flappy = page.locator('.flappy-app');
+		await expect(flappy).toBeVisible({ timeout: 10000 });
+		const canvas = flappy.locator('canvas');
+		await expect(canvas).toBeVisible();
+
+		await expect
+			.poll(async () => {
+				const box = await canvas.boundingBox();
+				return box
+					? {
+							x: Math.round(box.x),
+							y: Math.round(box.y),
+							w: Math.round(box.width),
+							h: Math.round(box.height),
+						}
+					: null;
+			})
+			.toEqual({ x: 0, y: 0, w: 390, h: 844 });
 	});
 });

@@ -100,4 +100,11 @@ describe('flappyEngine', () => {
 		expect(getSkyTheme(20)).toBe('night');
 		expect(getSkyTheme(30)).toBe('day');
 	});
+
+	it('spawns pipes cleanly past wider viewports without mid-screen pop-in', () => {
+		const started = applyFlap(createInitialFlappyState());
+		const step = stepFlappyGame(started, 0.03, () => 0.5, 720);
+		expect(step.state.pipes.length).toBe(1);
+		expect(step.state.pipes[0]?.x).toBeGreaterThanOrEqual(720);
+	});
 });
