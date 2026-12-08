@@ -19,6 +19,7 @@ import {
 } from './flappyEngine';
 
 import { sampleSkyPalette } from './flappyRenderer';
+import { selectBirdSpriteKey } from './flappySprites';
 
 describe('flappyEngine', () => {
 	it('starts in ready state and transitions to playing on first flap', () => {
@@ -147,5 +148,20 @@ describe('flappyEngine', () => {
 		expect(duskMid.starAlpha).toBeLessThan(night.starAlpha);
 		expect(night.moonAlpha).toBeGreaterThan(0.9);
 		expect(nextDay.top).toBe(day.top);
+	});
+
+	it('maps bird physics states to the matching illustrated sprite key', () => {
+		const base = createInitialFlappyState();
+		expect(selectBirdSpriteKey({ ...base, wingPhase: Math.PI / 2 })).toBe('flap_up');
+		expect(selectBirdSpriteKey({ ...base, wingPhase: 0 })).toBe('glide_mid');
+		expect(selectBirdSpriteKey({ ...base, wingPhase: -Math.PI / 2 })).toBe('flap_down');
+		expect(selectBirdSpriteKey({ ...base, phase: 'playing', birdVy: -350 })).toBe('ascending');
+		expect(selectBirdSpriteKey({ ...base, phase: 'playing', birdVy: 400 })).toBe('diving');
+		expect(selectBirdSpriteKey({ ...base, phase: 'gameover', birdY: 200, flashAlpha: 0.4 })).toBe(
+			'hit_collision'
+		);
+		expect(
+			selectBirdSpriteKey({ ...base, phase: 'gameover', birdY: PLAYABLE_HEIGHT, flashAlpha: 0 })
+		).toBe('game_over');
 	});
 });

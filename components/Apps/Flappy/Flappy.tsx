@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import {
 	Award,
 	Pause,
@@ -39,6 +40,7 @@ import {
 	type FlappyParticle,
 } from './flappyRenderer';
 import { playFlapSound, playHitSound, playNewBestSound, playScoreSound } from './flappySound';
+import { FLAPPY_SPRITE_URLS, loadFlappyBirdSprites } from './flappySprites';
 import { FlappyLeaderboard } from './FlappyLeaderboard';
 
 const RESTART_COOLDOWN_MS = 450;
@@ -294,6 +296,7 @@ export const Flappy: React.FC = () => {
 		};
 
 		syncCanvasSize();
+		const sprites = loadFlappyBirdSprites();
 		const observer =
 			typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncCanvasSize) : null;
 		observer?.observe(stage);
@@ -323,7 +326,7 @@ export const Flappy: React.FC = () => {
 				handleGameOver(step.state.score, step.state.elapsedMs);
 			}
 
-			renderFlappyFrame(ctx, gameRef.current, particlesRef.current, viewWidth);
+			renderFlappyFrame(ctx, gameRef.current, particlesRef.current, viewWidth, sprites);
 			rafId = requestAnimationFrame(loop);
 		};
 
@@ -523,7 +526,20 @@ export const Flappy: React.FC = () => {
 							className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-[3px] p-4"
 						>
 							<div className="motion-smooth-sheet w-full max-w-[270px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3.5 shadow-2xl">
-								<div className="space-y-1">
+								<div className="flex flex-col items-center gap-1">
+									<Image
+										src={
+											isNewRecord && score > 0
+												? FLAPPY_SPRITE_URLS.highscore_victory
+												: FLAPPY_SPRITE_URLS.game_over
+										}
+										alt=""
+										aria-hidden="true"
+										width={72}
+										height={62}
+										unoptimized
+										className="h-14 w-auto object-contain drop-shadow-md"
+									/>
 									<p className="text-[11px] font-semibold uppercase tracking-widest text-rose-400">
 										Game Over
 									</p>

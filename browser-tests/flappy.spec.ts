@@ -19,15 +19,18 @@ test.describe('Flappy iLmi arcade game', () => {
 		await expect(flappy.getByRole('complementary', { name: 'Live Leaderboard' })).toBeVisible();
 		await expect(flappy.getByText('Tap or press Space to fly')).toBeVisible();
 
-		// Canvas fills full stage width & height without pillarbox gaps on desktop
-		const flappyBox = await flappy.boundingBox();
-		const canvasBox = await canvas.boundingBox();
-		expect(flappyBox).not.toBeNull();
-		expect(canvasBox).not.toBeNull();
-		if (flappyBox && canvasBox) {
-			expect(Math.abs(canvasBox.height - flappyBox.height)).toBeLessThanOrEqual(2);
-			expect(Math.abs(canvasBox.x - flappyBox.x)).toBeLessThanOrEqual(2);
-		}
+		// Canvas fills full stage width & height without pillarbox gaps once window open animation settles
+		await expect
+			.poll(async () => {
+				const flappyBox = await flappy.boundingBox();
+				const canvasBox = await canvas.boundingBox();
+				if (!flappyBox || !canvasBox) return null;
+				return {
+					dh: Math.round(Math.abs(canvasBox.height - flappyBox.height)),
+					dx: Math.round(Math.abs(canvasBox.x - flappyBox.x)),
+				};
+			})
+			.toEqual({ dh: 0, dx: 0 });
 
 		// Mute sound for quiet headless run
 		await flappy.getByRole('button', { name: 'Mute sound effects' }).click();

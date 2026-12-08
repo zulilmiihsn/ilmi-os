@@ -8,6 +8,7 @@ import {
 	PLAYABLE_HEIGHT,
 	type FlappyState,
 } from './flappyEngine';
+import { selectBirdSpriteKey, type FlappySpriteMap } from './flappySprites';
 
 export interface FlappyParticle {
 	x: number;
@@ -310,7 +311,8 @@ export function renderFlappyFrame(
 	ctx: CanvasRenderingContext2D,
 	state: FlappyState,
 	particles: readonly FlappyParticle[],
-	viewWidth: number = GAME_WIDTH
+	viewWidth: number = GAME_WIDTH,
+	sprites?: FlappySpriteMap
 ): void {
 	const width = Math.max(1, viewWidth);
 	const pal = sampleSkyPalette(state.skyPhase);
@@ -475,63 +477,80 @@ export function renderFlappyFrame(
 		ctx.restore();
 	}
 
-	// Bird
+	// Bird (illustrated SVG sprite with seamless fallback until decoded)
+	const spriteKey = selectBirdSpriteKey(state);
+	const sprite = sprites?.[spriteKey] ?? sprites?.glide_mid ?? sprites?.flap_up;
+
 	ctx.save();
 	ctx.translate(BIRD_X, state.birdY);
-	ctx.rotate(state.birdAngle);
 
-	// Body
-	const birdGrad = ctx.createLinearGradient(0, -BIRD_VISUAL_RADIUS, 0, BIRD_VISUAL_RADIUS);
-	birdGrad.addColorStop(0, '#fde047');
-	birdGrad.addColorStop(1, '#f59e0b');
-	ctx.fillStyle = birdGrad;
-	ctx.strokeStyle = '#78350f';
-	ctx.lineWidth = 2.2;
-	ctx.beginPath();
-	ctx.ellipse(0, 0, BIRD_VISUAL_RADIUS + 2.5, BIRD_VISUAL_RADIUS - 1, 0, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.stroke();
+	if (sprite && sprite.naturalWidth > 0 && sprite.naturalHeight > 0) {
+		const rotation =
+			spriteKey === 'game_over'
+				? 0
+				: spriteKey === 'hit_collision' || spriteKey === 'diving' || spriteKey === 'ascending'
+					? state.birdAngle * 0.55
+					: state.birdAngle * 0.85;
+		ctx.rotate(rotation);
 
-	// Soft belly highlight
-	ctx.fillStyle = '#fef9c3';
-	ctx.beginPath();
-	ctx.ellipse(2, 5, 10, 5.5, 0, 0, Math.PI * 2);
-	ctx.fill();
+		const targetHeight = 46;
+		const aspect = sprite.naturalWidth / sprite.naturalHeight;
+		const drawWidth = targetHeight * aspect;
+		const drawHeight = targetHeight;
+		// Shift slightly left so the head/torso aligns centered on the circular hitbox while wings trail behind.
+		ctx.drawImage(sprite, -drawWidth * 0.54, -drawHeight * 0.5, drawWidth, drawHeight);
+	} else {
+		ctx.rotate(state.birdAngle);
 
-	// Animated wing
-	const wingLift = Math.sin(state.wingPhase) * 3.5;
-	ctx.fillStyle = '#ffffff';
-	ctx.beginPath();
-	ctx.ellipse(-6, 1 + wingLift * 0.6, 8.5, 5.2, -0.2 + wingLift * 0.08, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.stroke();
+		// Fallback procedural bird while SVG sprites decode on cold load
+		const birdGrad = ctx.createLinearGradient(0, -BIRD_VISUAL_RADIUS, 0, BIRD_VISUAL_RADIUS);
+		birdGrad.addColorStop(0, '#fde047');
+		birdGrad.addColorStop(1, '#f59e0b');
+		ctx.fillStyle = birdGrad;
+		ctx.strokeStyle = '#78350f';
+		ctx.lineWidth = 2.2;
+		ctx.beginPath();
+		ctx.ellipse(0, 0, BIRD_VISUAL_RADIUS + 2.5, BIRD_VISUAL_RADIUS - 1, 0, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
 
-	// Eye
-	ctx.fillStyle = '#ffffff';
-	ctx.beginPath();
-	ctx.arc(7, -4.5, 5, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.stroke();
+		ctx.fillStyle = '#fef9c3';
+		ctx.beginPath();
+		ctx.ellipse(2, 5, 10, 5.5, 0, 0, Math.PI * 2);
+		ctx.fill();
 
-	ctx.fillStyle = '#18181b';
-	ctx.beginPath();
-	ctx.arc(8.6, -4.5, 2.2, 0, Math.PI * 2);
-	ctx.fill();
+		const wingLift = Math.sin(state.wingPhase) * 3.5;
+		ctx.fillStyle = '#ffffff';
+		ctx.beginPath();
+		ctx.ellipse(-6, 1 + wingLift * 0.6, 8.5, 5.2, -0.2 + wingLift * 0.08, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
 
-	ctx.fillStyle = '#ffffff';
-	ctx.beginPath();
-	ctx.arc(9.4, -5.4, 0.8, 0, Math.PI * 2);
-	ctx.fill();
+		ctx.fillStyle = '#ffffff';
+		ctx.beginPath();
+		ctx.arc(7, -4.5, 5, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
 
-	// Beak
-	ctx.fillStyle = '#f97316';
-	ctx.beginPath();
-	ctx.moveTo(13, -1.5);
-	ctx.lineTo(22.5, 2);
-	ctx.lineTo(13, 6);
-	ctx.closePath();
-	ctx.fill();
-	ctx.stroke();
+		ctx.fillStyle = '#18181b';
+		ctx.beginPath();
+		ctx.arc(8.6, -4.5, 2.2, 0, Math.PI * 2);
+		ctx.fill();
+
+		ctx.fillStyle = '#ffffff';
+		ctx.beginPath();
+		ctx.arc(9.4, -5.4, 0.8, 0, Math.PI * 2);
+		ctx.fill();
+
+		ctx.fillStyle = '#f97316';
+		ctx.beginPath();
+		ctx.moveTo(13, -1.5);
+		ctx.lineTo(22.5, 2);
+		ctx.lineTo(13, 6);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
 
 	ctx.restore();
 
