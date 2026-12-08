@@ -275,6 +275,7 @@ export default function SharedNoteDetail({
 			document.activeElement.blur();
 		}
 		setShowFormatToolbar(false);
+		onBack();
 	};
 
 	const canDelete = !note.isPinned && myHandle.toLowerCase() === note.ownerHandle.toLowerCase();

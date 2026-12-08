@@ -95,6 +95,7 @@ export default function NoteDetail({
 			document.activeElement.blur();
 		}
 		setShowFormatToolbar(false);
+		handleBack();
 	};
 
 	if (!currentNote) {

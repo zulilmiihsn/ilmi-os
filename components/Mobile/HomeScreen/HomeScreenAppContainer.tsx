@@ -129,11 +129,11 @@ function HomeScreenAppContainer({
 					paddingBottom: 'max(env(safe-area-inset-bottom), 6px)',
 				}}
 				aria-label="Close app and return to home screen"
-				onPointerDown={onBottomPointerDown}
+				onPointerDown={isOpening ? undefined : onBottomPointerDown}
 				onPointerMove={onBottomPointerMove}
 				onPointerUp={onBottomPointerUp}
 				onPointerCancel={onBottomPointerCancel}
-				onClick={onCloseApp}
+				onClick={isOpening ? undefined : onCloseApp}
 			>
 				<span
 					aria-hidden="true"

@@ -19,7 +19,7 @@ export function SafariStartPage({
 }: SafariStartPageProps) {
 	return (
 		<div
-			className={`absolute inset-0 overflow-y-auto px-5 @xl:px-8 pt-4 @xl:pt-8 pb-32 @xl:pb-6 ${
+			className={`absolute inset-0 overflow-y-auto overscroll-contain touch-pan-y px-5 @xl:px-8 pt-4 @xl:pt-8 pb-32 @xl:pb-6 ${
 				darkMode ? 'bg-black @xl:bg-[#1e1e20]' : 'bg-[#f2f2f7] @xl:bg-[#f5f5f7]'
 			}`}
 		>

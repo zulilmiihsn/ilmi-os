@@ -14,7 +14,6 @@ import {
 	loadLikedResult,
 	loadSavedTracksResult,
 	nextIndex,
-	parseItunesResults,
 	partitionLocalBlobUrls,
 	prevIndex,
 	resolveFavoriteTracks,
@@ -24,6 +23,7 @@ import {
 	type DemoTrack,
 	type RepeatMode,
 } from './library';
+import { searchItunesCatalog } from './itunesSearch';
 import { getEnginePosition, playTrack, setEngineVolume, stopPlayback } from './audioEngine';
 
 // Shared across window reopens in the same session to avoid burning iTunes rate limits.
@@ -136,6 +136,7 @@ export function useMusicPlayer() {
 	const playToken = useRef(0);
 	const searchSeq = useRef(0);
 	const searchAbortRef = useRef<AbortController | null>(null);
+	const inFlightTermRef = useRef<string | null>(null);
 	const stateRef = useRef({ queue, qi, repeat });
 	stateRef.current = { queue, qi, repeat };
 	const advanceRef = useRef(() => {});
@@ -191,6 +192,7 @@ export function useMusicPlayer() {
 			mountedRef.current = false;
 			searchAbortRef.current?.abort();
 			searchAbortRef.current = null;
+			inFlightTermRef.current = null;
 			// Keep audio playing in the background like real iOS so Dynamic Island & Control Center stay live!
 			const latestStore = useNowPlayingStore.getState();
 			latestStore.setPlayerMounted(false);
@@ -380,8 +382,12 @@ export function useMusicPlayer() {
 
 	const searchAppleMusic = useCallback(async (rawTerm: string) => {
 		const term = rawTerm.trim();
+		if (term && inFlightTermRef.current === term.toLowerCase()) {
+			return;
+		}
 		searchAbortRef.current?.abort();
 		searchAbortRef.current = null;
+		inFlightTermRef.current = null;
 		if (!term) {
 			setCatalogTracks([]);
 			setCatalogError(null);
@@ -398,33 +404,30 @@ export function useMusicPlayer() {
 
 		const controller = new AbortController();
 		searchAbortRef.current = controller;
+		inFlightTermRef.current = term.toLowerCase();
 		setCatalogLoading(true);
 		setCatalogError(null);
 		try {
-			const res = await fetch(
-				`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=12`,
-				{ signal: controller.signal }
-			);
-			if (res.status === 429 || res.status === 403) {
-				if (seq !== searchSeq.current || controller.signal.aborted || !mountedRef.current) return;
+			const res = await searchItunesCatalog(term, controller.signal);
+			if (seq !== searchSeq.current || controller.signal.aborted || !mountedRef.current) return;
+			if (res.status === 'aborted') return;
+			if (res.status === 'rate_limited') {
 				setCatalogError(
 					'Apple Music search limit reached — try again in a minute, or use offline library.'
 				);
 				return;
 			}
-			if (!res.ok) throw new Error('Catalog unavailable');
-			const json: unknown = await res.json();
-			if (seq !== searchSeq.current || controller.signal.aborted || !mountedRef.current) return;
-			const parsed = parseItunesResults(json);
-			appleMusicSearchCache.set(term, parsed);
-			setCatalogTracks(parsed);
-			if (parsed.length === 0) setCatalogError(`No Apple Music songs found for "${term}".`);
-		} catch {
-			if (seq !== searchSeq.current || controller.signal.aborted || !mountedRef.current) return;
-			setCatalogError('Could not reach Apple Music catalog. Offline library is still available.');
+			if (res.status === 'error') {
+				setCatalogError('Could not reach Apple Music catalog. Offline library is still available.');
+				return;
+			}
+			appleMusicSearchCache.set(term, res.tracks);
+			setCatalogTracks(res.tracks);
+			if (res.tracks.length === 0) setCatalogError(`No Apple Music songs found for "${term}".`);
 		} finally {
 			if (searchAbortRef.current === controller) {
 				searchAbortRef.current = null;
+				inFlightTermRef.current = null;
 			}
 			if (seq === searchSeq.current && mountedRef.current) {
 				setCatalogLoading(false);
@@ -438,6 +441,7 @@ export function useMusicPlayer() {
 			searchSeq.current++;
 			searchAbortRef.current?.abort();
 			searchAbortRef.current = null;
+			inFlightTermRef.current = null;
 			setCatalogLoading(false);
 			setCatalogTracks([]);
 			setCatalogError(null);

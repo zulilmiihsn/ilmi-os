@@ -280,7 +280,7 @@ export function useHomeScreenGestures({
 			const target = e.target as HTMLElement | null;
 			iconTouchRef.current = Boolean(target?.closest?.('[data-app-id]'));
 			const isBottomTarget = Boolean(target?.closest?.('.ios-bottom-bar'));
-			const isBottom = touch.clientY >= window.innerHeight - 85 || isBottomTarget;
+			const isBottom = touch.clientY >= window.innerHeight - 36 || isBottomTarget;
 			const isStatusBarTouch = Boolean(target?.closest?.('.ios-statusbar'));
 			const isInteractiveButton = Boolean(target?.closest?.('button, [data-app-id]'));
 			const isTopSwipe = isStatusBarTouch || (touch.clientY <= 90 && !isInteractiveButton);

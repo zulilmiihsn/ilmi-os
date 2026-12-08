@@ -50,7 +50,7 @@ export function SafariSearchView({ query, darkMode, onNavigate, onLoaded }: Safa
 
 	return (
 		<div
-			className={`absolute inset-0 overflow-y-auto px-5 @xl:px-10 pt-6 pb-32 @xl:py-6 ${
+			className={`absolute inset-0 overflow-y-auto overscroll-contain touch-pan-y px-5 @xl:px-10 pt-6 pb-32 @xl:py-6 ${
 				darkMode
 					? 'bg-black @xl:bg-[#1c1c1e] text-white'
 					: 'bg-[#f2f2f7] @xl:bg-[#f9f9fb] text-black'

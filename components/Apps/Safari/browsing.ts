@@ -288,3 +288,25 @@ export function parseWikiSearchResults(payload: unknown): WikiSearchResult[] {
 	}
 	return results;
 }
+
+/**
+ * Measures the OS native unstyled scrollbar gutter width (0px on macOS/iOS overlay scrollbars,
+ * ~15–17px on Windows/Linux classic scrollbars) using the `[data-scrollbar-probe]` exemption.
+ */
+export function measureNativeScrollbarWidth(): number {
+	if (typeof document === 'undefined' || !document.body) return 0;
+	const probe = document.createElement('div');
+	probe.setAttribute('data-scrollbar-probe', 'true');
+	probe.style.position = 'fixed';
+	probe.style.top = '-9999px';
+	probe.style.left = '-9999px';
+	probe.style.width = '100px';
+	probe.style.height = '100px';
+	probe.style.overflow = 'scroll';
+	probe.style.visibility = 'hidden';
+	probe.style.pointerEvents = 'none';
+	document.body.appendChild(probe);
+	const width = Math.max(0, Math.min(24, probe.offsetWidth - probe.clientWidth));
+	probe.remove();
+	return width;
+}

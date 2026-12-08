@@ -12,6 +12,7 @@ import {
 	isLikelyFrameBlocked,
 	loadBookmarksResult,
 	loadHistoryResult,
+	measureNativeScrollbarWidth,
 	navigateTab,
 	newTab,
 	normalizeUrl,
@@ -40,8 +41,13 @@ export default function Safari() {
 	const [bookmarks, setBookmarks] = useState<string[]>([]);
 	const [history, setHistory] = useState<HistoryEntry[]>([]);
 	const [persistError, setPersistError] = useState(false);
+	const [nativeScrollbarWidth, setNativeScrollbarWidth] = useState(0);
 	const bookmarksCorruptedRef = useRef(false);
 	const historyCorruptedRef = useRef(false);
+
+	useEffect(() => {
+		setNativeScrollbarWidth(measureNativeScrollbarWidth());
+	}, []);
 
 	useEffect(() => {
 		const bookmarksRes = loadBookmarksResult();
@@ -188,7 +194,7 @@ export default function Safari() {
 			)}
 
 			{/* Web area / start page / search / overview */}
-			<div className="flex-1 relative overflow-hidden flex flex-col">
+			<div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
 				{overview ? (
 					<SafariTabOverview
 						tabs={tabs}
@@ -265,11 +271,17 @@ export default function Safari() {
 						</div>
 					</div>
 				) : (
-					<div className="flex-1 relative">
+					<div
+						className={`flex-1 min-h-0 relative overscroll-contain touch-pan-x touch-pan-y ${
+							nativeScrollbarWidth > 0 ? 'overflow-hidden' : 'overflow-auto scrollbar-hide'
+						}`}
+						style={{ WebkitOverflowScrolling: 'touch' }}
+					>
 						<iframe
 							key={`${active?.id ?? 'none'}:${iframeSrc}:${reloadKey}`}
 							src={iframeSrc ?? undefined}
 							title="Browser"
+							scrolling="yes"
 							sandbox={
 								isSameOriginFrame
 									? 'allow-scripts allow-forms allow-popups allow-downloads'
@@ -281,7 +293,11 @@ export default function Safari() {
 									: undefined
 							}
 							allowFullScreen={Boolean(embedUrl)}
-							className="absolute inset-0 w-full h-full border-0 bg-white"
+							style={{
+								width: nativeScrollbarWidth > 0 ? `calc(100% + ${nativeScrollbarWidth}px)` : '100%',
+								colorScheme: darkMode ? 'dark' : 'light',
+							}}
+							className="block h-full border-0 bg-white"
 							onLoad={() => setLoading(false)}
 						/>
 					</div>

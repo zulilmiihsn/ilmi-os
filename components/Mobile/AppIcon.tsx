@@ -91,8 +91,10 @@ function AppIcon({
 						onTouchEnd(e);
 					}
 
-					// Direct Instant Tap Launch (bypasses browser synthetic click delay/suppression)
+					// Direct Instant Tap Launch: preventDefault stops the browser's delayed
+					// ghost synthetic click from hitting the newly mounted app's bottom close bar.
 					if (wasCleanTap && !isDragging) {
+						e.preventDefault();
 						triggerAppLaunch();
 					}
 				}}
