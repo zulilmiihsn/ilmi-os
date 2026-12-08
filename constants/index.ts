@@ -17,19 +17,6 @@ export const RESIZE = {
 	MIN_SWIPE_DISTANCE: 50,
 } as const;
 
-export const DOCK = {
-	IOS_APPS_COUNT: 4, // Number of apps in iOS dock (last N apps)
-} as const;
-
-export const ANIMATION = {
-	DURATION: {
-		FAST: 100,
-		NORMAL: 200,
-		SLOW: 300,
-		VERY_SLOW: 1000,
-	},
-} as const;
-
 export const DRAG = {
 	LONG_PRESS_DURATION: 400, // iOS-like long press duration (ms)
 	LONG_PRESS_CANCEL_DISTANCE: 10, // Cancel long press if moved more than this (px)
@@ -37,17 +24,6 @@ export const DRAG = {
 	SCALE_ON_DRAG: 1.15, // Scale factor when dragging
 	OPACITY_ON_DRAG: 0.8, // Opacity of dragged icon
 	OPACITY_ORIGINAL: 0.4, // Opacity of original icon position
-} as const;
-
-export const HOME_SCREEN = {
-	SWIPE_THRESHOLD_PERCENT: 0.15,
-	SWIPE_VELOCITY_THRESHOLD: 0.3,
-	SWIPE_DETECTION_THRESHOLD: 5,
-	GRID_GAP: 20,
-	SIDE_PADDING: 16,
-	ICON_HEIGHT: 84, // 64 + 20
-	MAX_SLOTS: 40, // 20 per page, 2 pages total
-	MIN_FLICK_DISTANCE: 20,
 } as const;
 
 /**
@@ -94,14 +70,4 @@ export const TIMING = {
 	NETWORK_UPDATE_INTERVAL: 30000, // 30 seconds
 	MENUBAR_NETWORK_INTERVAL: 5000,
 	MOBILE_CLOCK_INTERVAL: 60000, // 1 minute
-} as const;
-
-export const LAYOUT = {
-	// iOS
-	BOTTOM_BAR_HEIGHT: 80,
-	STATUS_BAR_HEIGHT: 44,
-	SWIPE_CLOSE_THRESHOLD: 0.25, // 25% of screen height
-
-	// Touch detection
-	SWIPE_FROM_TOP_THRESHOLD: 100,
 } as const;

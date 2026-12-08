@@ -1,6 +1,12 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+	resolve: {
+		alias: {
+			'@': fileURLToPath(new URL('.', import.meta.url)),
+		},
+	},
 	test: {
 		globals: true,
 		// Node keeps utility/store tests fast; DOM tests opt in per file via

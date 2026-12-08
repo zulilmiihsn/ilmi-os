@@ -1,3 +1,5 @@
+> **Status**: Completed historical audit record (2026-09-20). Retained for architectural decision history; line numbers reflect the 2026-09 snapshot. For active standards, see [AGENTS.md](AGENTS.md).
+
 # Audit Klaim Code Quality Plan
 
 Tanggal review: 2026-09-20. Objek audit adalah semua kelompok klaim dan tindakan dalam versi plan sebelum revisi ini, bukan jaminan bahwa setiap baris repository telah diperiksa atau bebas bug. Referensi baris kode menunjuk working tree saat audit; dapat bergeser setelah perubahan lain.

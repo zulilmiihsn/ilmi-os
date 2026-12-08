@@ -1,3 +1,5 @@
+> **Status**: Completed historical engineering record (2026-09-20 to 2026-09-23). Note that Tahap 9 (iOS App Folders) was later intentionally reverted (see end of document). For current active rules and architecture, see [AGENTS.md](AGENTS.md).
+
 # Rencana Peningkatan Kualitas Kode iLmi
 
 ## Status Dokumen

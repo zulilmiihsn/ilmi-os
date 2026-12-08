@@ -19,8 +19,15 @@ const config = [
 			'node_modules/**',
 			'next-env.d.ts',
 			'coverage/**',
+			'test-results/**',
+			'playwright-report/**',
 			'public/maplibre-gl-worker.js',
 		],
+	},
+	{
+		linterOptions: {
+			reportUnusedDisableDirectives: 'error',
+		},
 	},
 	nextPlugin.configs['core-web-vitals'],
 	...tseslint.configs.recommended,
@@ -31,28 +38,28 @@ const config = [
 		},
 		rules: {
 			'react-hooks/rules-of-hooks': 'error',
-			'react-hooks/exhaustive-deps': 'warn',
-			'jsx-a11y/alt-text': ['warn', { elements: ['img'], img: ['Image'] }],
-			'jsx-a11y/aria-props': 'warn',
-			'jsx-a11y/aria-proptypes': 'warn',
-			'jsx-a11y/aria-unsupported-elements': 'warn',
-			'jsx-a11y/role-has-required-aria-props': 'warn',
-			'jsx-a11y/role-supports-aria-props': 'warn',
+			'react-hooks/exhaustive-deps': 'error',
+			'jsx-a11y/alt-text': ['error', { elements: ['img'], img: ['Image'] }],
+			'jsx-a11y/aria-props': 'error',
+			'jsx-a11y/aria-proptypes': 'error',
+			'jsx-a11y/aria-unsupported-elements': 'error',
+			'jsx-a11y/role-has-required-aria-props': 'error',
+			'jsx-a11y/role-supports-aria-props': 'error',
 		},
 	},
 	{
 		rules: {
 			'@typescript-eslint/no-unused-vars': [
-				'warn',
+				'error',
 				{
 					argsIgnorePattern: '^_',
 					varsIgnorePattern: '^_',
 				},
 			],
-			'@typescript-eslint/no-explicit-any': 'warn',
-			'prefer-const': 'warn',
+			'@typescript-eslint/no-explicit-any': 'error',
+			'prefer-const': 'error',
 			'no-console': [
-				'warn',
+				'error',
 				{
 					allow: ['warn', 'error'],
 				},

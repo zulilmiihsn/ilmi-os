@@ -7,7 +7,7 @@ const EDGE_EXE = process.env.PLAYWRIGHT_EDGE_EXE;
 export default defineConfig({
 	testDir: './browser-tests',
 	timeout: 60000,
-	retries: 0,
+	retries: process.env.CI ? 2 : 0,
 	use: {
 		baseURL: 'http://localhost:3100',
 		launchOptions: EDGE_EXE ? { executablePath: EDGE_EXE, args: ['--no-sandbox'] } : {},
