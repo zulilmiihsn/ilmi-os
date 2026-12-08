@@ -23,7 +23,13 @@ export const FLAPPY_SPRITE_URLS: Readonly<Record<FlappySpriteKey, string>> = {
 	highscore_victory: '/media/flappy/highscore_victory.svg',
 };
 
-export type FlappySpriteMap = Partial<Record<FlappySpriteKey, HTMLImageElement>>;
+export interface FlappySpriteTexture {
+	source: CanvasImageSource;
+	width: number;
+	height: number;
+}
+
+export type FlappySpriteMap = Partial<Record<FlappySpriteKey, FlappySpriteTexture>>;
 
 const GAMEPLAY_SPRITE_KEYS: readonly FlappySpriteKey[] = [
 	'menu_idle',
@@ -35,6 +41,29 @@ const GAMEPLAY_SPRITE_KEYS: readonly FlappySpriteKey[] = [
 	'hit_collision',
 	'game_over',
 ];
+
+// Rasterize each complex vector SVG once into an offscreen bitmap so 60fps canvas draws
+// perform a ~0.05ms GPU texture blit instead of re-tessellating SVG paths every frame.
+const SPRITE_BAKE_HEIGHT = 128;
+
+function bakeSvgToCanvas(img: HTMLImageElement): FlappySpriteTexture {
+	const naturalW = img.naturalWidth;
+	const naturalH = img.naturalHeight;
+	if (typeof document === 'undefined' || naturalW <= 0 || naturalH <= 0) {
+		return { source: img, width: naturalW, height: naturalH };
+	}
+
+	const aspect = naturalW / naturalH;
+	const canvas = document.createElement('canvas');
+	canvas.height = SPRITE_BAKE_HEIGHT;
+	canvas.width = Math.max(1, Math.round(SPRITE_BAKE_HEIGHT * aspect));
+	const ctx = canvas.getContext('2d');
+	if (!ctx) {
+		return { source: img, width: naturalW, height: naturalH };
+	}
+	ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+	return { source: canvas, width: canvas.width, height: canvas.height };
+}
 
 /**
  * Selects the matching illustrated bird sprite for the current physics state.
@@ -57,8 +86,8 @@ export function selectBirdSpriteKey(state: FlappyState): FlappySpriteKey {
 }
 
 /**
- * Loads all gameplay SVG sprites into an image cache for zero-allocation 60fps canvas draws.
- * Safe no-op in non-DOM/SSR environments.
+ * Loads and pre-bakes all gameplay SVG sprites into offscreen bitmap textures for
+ * locked 60fps canvas blits. Safe no-op in non-DOM/SSR environments.
  */
 export function loadFlappyBirdSprites(): FlappySpriteMap {
 	const sprites: FlappySpriteMap = {};
@@ -67,15 +96,14 @@ export function loadFlappyBirdSprites(): FlappySpriteMap {
 	for (const key of GAMEPLAY_SPRITE_KEYS) {
 		const img = new Image();
 		img.decoding = 'async';
-		img.onload = () => {
-			if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-				sprites[key] = img;
+		const commit = () => {
+			if (img.naturalWidth > 0 && img.naturalHeight > 0 && !sprites[key]) {
+				sprites[key] = bakeSvgToCanvas(img);
 			}
 		};
+		img.onload = commit;
 		img.src = FLAPPY_SPRITE_URLS[key];
-		if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
-			sprites[key] = img;
-		}
+		if (img.complete) commit();
 	}
 
 	return sprites;

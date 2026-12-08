@@ -114,22 +114,31 @@ function lerpRgba(a: Rgba, b: Rgba, t: number): string {
 	return `rgba(${r}, ${g}, ${bl}, ${al.toFixed(3)})`;
 }
 
+let cachedSkyBucket = -1;
+let cachedSkyPalette: SampledSkyPalette | null = null;
+
 /**
  * Samples a smoothly interpolated sky/city/cloud palette for any continuous `skyPhase`.
  * 0 = Day, 1 = Sunset, 2 = Night, 3 = Day (periodic with smoothstep twilight blending).
  */
 export function sampleSkyPalette(skyPhase: number): SampledSkyPalette {
 	const wrapped = positiveMod(skyPhase, SKY_KEYFRAMES.length);
-	const idxA = Math.floor(wrapped) % SKY_KEYFRAMES.length;
+	// Quantize to 1/240 step (~0.004) to avoid per-frame RGBA string allocations during steady sky phases.
+	const bucket = Math.round(wrapped * 240);
+	if (bucket === cachedSkyBucket && cachedSkyPalette) {
+		return cachedSkyPalette;
+	}
+	const quantized = bucket / 240;
+	const idxA = Math.floor(quantized) % SKY_KEYFRAMES.length;
 	const idxB = (idxA + 1) % SKY_KEYFRAMES.length;
-	const rawT = wrapped - Math.floor(wrapped);
+	const rawT = quantized - Math.floor(quantized);
 	// Smoothstep easing prevents harsh linear corner inflection when transitions start/finish
 	const t = rawT * rawT * (3 - 2 * rawT);
 
 	const a = SKY_KEYFRAMES[idxA] ?? SKY_KEYFRAMES[0];
 	const b = SKY_KEYFRAMES[idxB] ?? SKY_KEYFRAMES[0];
 
-	return {
+	const palette: SampledSkyPalette = {
 		top: lerpRgba(a.top, b.top, t),
 		mid: lerpRgba(a.mid, b.mid, t),
 		bottom: lerpRgba(a.bottom, b.bottom, t),
@@ -142,6 +151,9 @@ export function sampleSkyPalette(skyPhase: number): SampledSkyPalette {
 		sunAlpha: lerp(a.sunAlpha, b.sunAlpha, t),
 		moonAlpha: lerp(a.moonAlpha, b.moonAlpha, t),
 	};
+	cachedSkyBucket = bucket;
+	cachedSkyPalette = palette;
+	return palette;
 }
 
 const STARS = [
@@ -447,20 +459,20 @@ export function renderFlappyFrame(
 	ctx.fillStyle = '#e7c982';
 	ctx.fillRect(0, PLAYABLE_HEIGHT, width, GROUND_HEIGHT);
 
-	// Grass rim + diagonal stripes
+	// Grass rim + diagonal stripes (batched into one fill call)
 	ctx.fillStyle = '#22c55e';
 	ctx.fillRect(0, PLAYABLE_HEIGHT, width, 16);
 	ctx.fillStyle = '#4ade80';
+	ctx.beginPath();
 	for (let x = -24; x < width + 24; x += 24) {
 		const sx = x - state.groundOffset;
-		ctx.beginPath();
 		ctx.moveTo(sx, PLAYABLE_HEIGHT + 16);
 		ctx.lineTo(sx + 10, PLAYABLE_HEIGHT + 16);
 		ctx.lineTo(sx + 18, PLAYABLE_HEIGHT + 2);
 		ctx.lineTo(sx + 8, PLAYABLE_HEIGHT + 2);
 		ctx.closePath();
-		ctx.fill();
 	}
+	ctx.fill();
 	ctx.fillStyle = '#15803d';
 	ctx.fillRect(0, PLAYABLE_HEIGHT + 15, width, 3);
 	ctx.fillStyle = '#c4a259';
@@ -484,7 +496,7 @@ export function renderFlappyFrame(
 	ctx.save();
 	ctx.translate(BIRD_X, state.birdY);
 
-	if (sprite && sprite.naturalWidth > 0 && sprite.naturalHeight > 0) {
+	if (sprite && sprite.width > 0 && sprite.height > 0) {
 		const rotation =
 			spriteKey === 'game_over'
 				? 0
@@ -494,11 +506,11 @@ export function renderFlappyFrame(
 		ctx.rotate(rotation);
 
 		const targetHeight = 46;
-		const aspect = sprite.naturalWidth / sprite.naturalHeight;
+		const aspect = sprite.width / sprite.height;
 		const drawWidth = targetHeight * aspect;
 		const drawHeight = targetHeight;
 		// Shift slightly left so the head/torso aligns centered on the circular hitbox while wings trail behind.
-		ctx.drawImage(sprite, -drawWidth * 0.54, -drawHeight * 0.5, drawWidth, drawHeight);
+		ctx.drawImage(sprite.source, -drawWidth * 0.54, -drawHeight * 0.5, drawWidth, drawHeight);
 	} else {
 		ctx.rotate(state.birdAngle);
 

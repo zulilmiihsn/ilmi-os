@@ -279,7 +279,7 @@ export const Flappy: React.FC = () => {
 		const canvas = canvasRef.current;
 		const stage = stageRef.current;
 		if (!canvas || !stage) return;
-		const ctx = canvas.getContext('2d');
+		const ctx = canvas.getContext('2d', { alpha: false });
 		if (!ctx) return;
 
 		const syncCanvasSize = () => {
