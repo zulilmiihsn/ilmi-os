@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useId } from 'react';
 import { triggerHaptic } from '@/utils/haptic';
 
 type TabType = 'world' | 'alarms' | 'stopwatch' | 'timers';
@@ -18,6 +18,12 @@ const tabs: { id: TabType; label: string; icon: 'world' | 'alarm' | 'stopwatch' 
 ];
 
 function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
+	const maskId = useId();
+	const activeIndex = Math.max(
+		0,
+		tabs.findIndex(t => t.id === activeTab)
+	);
+
 	const renderIcon = (icon: string, isActive: boolean) => {
 		const className = 'w-6 h-6';
 
@@ -26,7 +32,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 				return isActive ? (
 					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
 						<defs>
-							<mask id="clock-tab-world-mask">
+							<mask id={`${maskId}-world`}>
 								<rect width="24" height="24" fill="white" />
 								<path
 									d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 4 9.5 14.5 14.5 0 0 1-4 9.5 14.5 14.5 0 0 1-4-9.5 14.5 14.5 0 0 1 4-9.5Z"
@@ -35,7 +41,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 								/>
 							</mask>
 						</defs>
-						<circle cx="12" cy="12" r="9.6" fill="currentColor" mask="url(#clock-tab-world-mask)" />
+						<circle cx="12" cy="12" r="9.6" fill="currentColor" mask={`url(#${maskId}-world)`} />
 					</svg>
 				) : (
 					<svg
@@ -54,7 +60,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 				return isActive ? (
 					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
 						<defs>
-							<mask id="clock-tab-alarm-mask">
+							<mask id={`${maskId}-alarm`}>
 								<rect width="24" height="24" fill="white" />
 								<path
 									d="M12 9v4l2.7 1.6"
@@ -71,7 +77,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 							strokeWidth="2.1"
 							strokeLinecap="round"
 						/>
-						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask="url(#clock-tab-alarm-mask)" />
+						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask={`url(#${maskId}-alarm)`} />
 					</svg>
 				) : (
 					<svg
@@ -94,7 +100,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 				return isActive ? (
 					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
 						<defs>
-							<mask id="clock-tab-stopwatch-mask">
+							<mask id={`${maskId}-stopwatch`}>
 								<rect width="24" height="24" fill="white" />
 								<path
 									d="M12 8.8V13l2.6 2"
@@ -116,7 +122,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 							cy="13"
 							r="7.5"
 							fill="currentColor"
-							mask="url(#clock-tab-stopwatch-mask)"
+							mask={`url(#${maskId}-stopwatch)`}
 						/>
 					</svg>
 				) : (
@@ -140,7 +146,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 				return isActive ? (
 					<svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none">
 						<defs>
-							<mask id="clock-tab-timer-mask">
+							<mask id={`${maskId}-timer`}>
 								<rect width="24" height="24" fill="white" />
 								<path d="M12 8.2V13" stroke="black" strokeWidth="2.1" strokeLinecap="round" />
 							</mask>
@@ -151,7 +157,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 							strokeWidth="2.1"
 							strokeLinecap="round"
 						/>
-						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask="url(#clock-tab-timer-mask)" />
+						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask={`url(#${maskId}-timer)`} />
 					</svg>
 				) : (
 					<svg
@@ -180,7 +186,12 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 			aria-label="Clock sections"
 			className="@xl:hidden ios-floating-dock-inset pb-safe absolute bottom-0 inset-x-0 z-20 pointer-events-none px-3.5 pt-1.5 select-none"
 		>
-			<div className="ios-glass-pill-dark pointer-events-auto h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
+			<div className="ios-glass-pill-dark pointer-events-auto relative h-[58px] rounded-full p-1 grid grid-cols-4 items-center">
+				<span
+					aria-hidden="true"
+					className="ios-glass-tab-active-dark pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/4)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+					style={{ transform: `translate3d(${activeIndex * 100}%, 0, 0)` }}
+				/>
 				{tabs.map(tab => {
 					const isActive = activeTab === tab.id;
 					return (
@@ -191,8 +202,8 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 								triggerHaptic('light');
 								onTabChange(tab.id);
 							}}
-							className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
-								isActive ? 'ios-glass-tab-active-dark text-[#ff9f0a]' : 'text-[#8e8e93]'
+							className={`relative z-10 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-colors duration-200 active:scale-95 ${
+								isActive ? 'text-[#ff9f0a]' : 'text-[#8e8e93]'
 							}`}
 							role="tab"
 							aria-selected={isActive}

@@ -578,10 +578,22 @@ export default function Photos() {
 									role="tablist"
 									aria-label="Library grouping"
 									data-collapsed={pillCollapsed ? 'true' : 'false'}
-									className={`ios-glass-pill pointer-events-auto inline-flex items-center gap-0.5 p-[4px] rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+									className={`ios-glass-pill pointer-events-auto relative inline-grid grid-cols-3 items-center p-1 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
 										pillCollapsed ? 'scale-[0.9] opacity-80' : 'scale-100 opacity-100'
 									}`}
 								>
+									<span
+										aria-hidden="true"
+										className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+										style={{
+											transform: `translate3d(${
+												Math.max(
+													0,
+													MOBILE_VIEW_MODES.findIndex(m => m.id === viewMode)
+												) * 100
+											}%, 0, 0)`,
+										}}
+									/>
 									{MOBILE_VIEW_MODES.map(m => {
 										const isActive = viewMode === m.id;
 										return (
@@ -595,9 +607,9 @@ export default function Photos() {
 													setViewMode(m.id);
 												}}
 												style={{ height: '36px', paddingLeft: '16px', paddingRight: '16px' }}
-												className={`rounded-full text-[13px] font-semibold tracking-[-0.01em] transition-all duration-200 active:scale-[0.96] ${
+												className={`relative z-10 rounded-full text-[13px] font-semibold tracking-[-0.01em] transition-colors duration-200 active:scale-[0.96] ${
 													isActive
-														? 'ios-glass-tab-active text-black dark:text-white'
+														? 'text-black dark:text-white'
 														: 'text-[#3c3c43]/85 dark:text-white/75'
 												}`}
 											>

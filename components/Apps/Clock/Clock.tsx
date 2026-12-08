@@ -64,10 +64,24 @@ function Clock() {
 					<div
 						role="tablist"
 						aria-label="Clock sections"
-						className={`inline-flex items-center p-0.5 rounded-lg border ${
+						className={`relative inline-grid grid-cols-4 items-center p-0.5 rounded-lg border ${
 							darkMode ? 'bg-white/[0.06] border-white/10' : 'bg-black/[0.05] border-black/8'
 						}`}
 					>
+						<span
+							aria-hidden="true"
+							className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/4)] rounded-[6px] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+								darkMode ? 'bg-white/[0.14]' : 'bg-white'
+							}`}
+							style={{
+								transform: `translate3d(${
+									Math.max(
+										0,
+										DESKTOP_TABS.findIndex(t => t.id === state.activeTab)
+									) * 100
+								}%, 0, 0)`,
+							}}
+						/>
 						{DESKTOP_TABS.map(tab => {
 							const isActive = state.activeTab === tab.id;
 							return (
@@ -81,11 +95,9 @@ function Clock() {
 										triggerHaptic('light');
 										state.handleTabChange(tab.id);
 									}}
-									className={`px-3.5 py-1 rounded-[6px] text-[12px] font-medium transition-all active:scale-[0.98] ${
+									className={`relative z-10 px-3.5 py-1 rounded-[6px] text-[12px] font-medium transition-colors duration-200 active:scale-[0.98] whitespace-nowrap ${
 										isActive
-											? darkMode
-												? 'bg-white/[0.14] text-[#ff9f0a] shadow-xs'
-												: 'bg-white text-[#ff9f0a] shadow-xs'
+											? 'text-[#ff9f0a]'
 											: darkMode
 												? 'text-gray-300 hover:text-white'
 												: 'text-gray-600 hover:text-gray-900'

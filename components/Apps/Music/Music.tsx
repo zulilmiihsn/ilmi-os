@@ -648,10 +648,18 @@ export default function Music() {
 							className="pointer-events-auto select-none flex items-center justify-center gap-2.5"
 						>
 							<div
-								className={`ios-glass-pill rounded-full p-[4px] flex items-center gap-0.5 transition-[height,flex-basis,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+								className={`ios-glass-pill relative rounded-full p-1 grid grid-cols-2 items-center transition-[height,flex-basis,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
 									tabBarCollapsed ? 'h-[44px] w-[176px]' : 'flex-1 h-[58px]'
 								}`}
 							>
+								<span
+									aria-hidden="true"
+									className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/2)] rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+									style={{
+										transform: `translate3d(${tab === 'favorites' ? 100 : 0}%, 0, 0)`,
+										opacity: tab === 'search' ? 0 : 1,
+									}}
+								/>
 								{(
 									[
 										{ id: 'library', label: 'Library' },
@@ -670,8 +678,8 @@ export default function Music() {
 												triggerHaptic('light');
 												selectTab(id);
 											}}
-											className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
-												isActive ? 'ios-glass-tab-active text-[#fa2d48]' : 'text-ios-gray'
+											className={`relative z-10 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-colors duration-200 active:scale-95 ${
+												isActive ? 'text-[#fa2d48]' : 'text-ios-gray'
 											}`}
 										>
 											<MusicTabIcon id={id} isActive={isActive} />

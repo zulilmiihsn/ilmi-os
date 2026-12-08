@@ -427,7 +427,19 @@ export default function Phone() {
 					aria-label="Phone sections"
 					className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3 pt-1.5 select-none"
 				>
-					<div className="ios-glass-pill pointer-events-auto h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
+					<div className="ios-glass-pill pointer-events-auto relative h-[58px] rounded-full p-1 grid grid-cols-5 items-center">
+						<span
+							aria-hidden="true"
+							className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/5)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+							style={{
+								transform: `translate3d(${
+									Math.max(
+										0,
+										PHONE_TABS.findIndex(t => t.id === tab)
+									) * 100
+								}%, 0, 0)`,
+							}}
+						/>
 						{PHONE_TABS.map(({ id, label }) => {
 							const isActive = tab === id;
 							return (
@@ -441,8 +453,8 @@ export default function Phone() {
 										triggerHaptic('light');
 										setTab(id);
 									}}
-									className={`relative flex-1 min-w-0 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
-										isActive ? 'ios-glass-tab-active text-ios-blue' : 'text-ios-gray'
+									className={`relative z-10 min-w-0 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-colors duration-200 active:scale-95 ${
+										isActive ? 'text-ios-blue' : 'text-ios-gray'
 									}`}
 								>
 									<PhoneTabIcon id={id} isActive={isActive} />

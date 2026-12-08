@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { triggerHaptic } from '@/utils/haptic';
 
 type FilesTabId = 'recents' | 'shared' | 'browse';
@@ -17,13 +18,13 @@ const TABS: { id: FilesTabId; label: string }[] = [
 	{ id: 'browse', label: 'Browse' },
 ];
 
-function renderTabIcon(id: FilesTabId, isActive: boolean) {
+function renderTabIcon(id: FilesTabId, isActive: boolean, recentsMaskId: string) {
 	switch (id) {
 		case 'recents':
 			return isActive ? (
 				<svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="none">
 					<defs>
-						<mask id="files-tab-recents-mask">
+						<mask id={recentsMaskId}>
 							<rect width="24" height="24" fill="white" />
 							<path
 								d="M12 7v5.2l3.4 2"
@@ -34,7 +35,7 @@ function renderTabIcon(id: FilesTabId, isActive: boolean) {
 							/>
 						</mask>
 					</defs>
-					<circle cx="12" cy="12" r="9.5" fill="currentColor" mask="url(#files-tab-recents-mask)" />
+					<circle cx="12" cy="12" r="9.5" fill="currentColor" mask={`url(#${recentsMaskId})`} />
 				</svg>
 			) : (
 				<svg
@@ -99,6 +100,12 @@ function renderTabIcon(id: FilesTabId, isActive: boolean) {
 }
 
 export default function TabBar({ activeTab, onTabChange, collapsed = false }: TabBarProps) {
+	const recentsMaskId = useId();
+	const activeIndex = Math.max(
+		0,
+		TABS.findIndex(t => t.id === activeTab)
+	);
+
 	return (
 		<div
 			role="tablist"
@@ -107,10 +114,15 @@ export default function TabBar({ activeTab, onTabChange, collapsed = false }: Ta
 			className="absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none"
 		>
 			<div
-				className={`ios-glass-pill pointer-events-auto mx-auto rounded-full p-[4px] flex items-center gap-0.5 transition-[height,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+				className={`ios-glass-pill pointer-events-auto relative mx-auto rounded-full p-1 grid grid-cols-3 items-center transition-[height,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
 					collapsed ? 'h-[44px] max-w-[230px]' : 'h-[58px] max-w-full'
 				}`}
 			>
+				<span
+					aria-hidden="true"
+					className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+					style={{ transform: `translate3d(${activeIndex * 100}%, 0, 0)` }}
+				/>
 				{TABS.map(tab => {
 					const isActive = activeTab === tab.id;
 					return (
@@ -124,11 +136,11 @@ export default function TabBar({ activeTab, onTabChange, collapsed = false }: Ta
 								triggerHaptic('light');
 								onTabChange(tab.id);
 							}}
-							className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
-								isActive ? 'ios-glass-tab-active text-ios-blue' : 'text-ios-gray'
+							className={`relative z-10 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-colors duration-200 active:scale-95 ${
+								isActive ? 'text-ios-blue' : 'text-ios-gray'
 							}`}
 						>
-							{renderTabIcon(tab.id, isActive)}
+							{renderTabIcon(tab.id, isActive, recentsMaskId)}
 							<span
 								className={`text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
 									collapsed ? 'max-h-0 opacity-0' : 'max-h-[14px] opacity-100'
