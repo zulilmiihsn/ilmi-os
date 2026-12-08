@@ -159,8 +159,8 @@ test.describe('window lifecycle', () => {
 		await expect(mail).toBeVisible({ timeout: 10000 });
 
 		const searchInput = mail.getByLabel('Search mail');
-		await searchInput.fill('Netflix');
-		await expect(mail.getByText('New arrivals')).toBeVisible();
+		await searchInput.fill('Zulilmi');
+		await expect(mail.getByText('halo bro, selamat datang di iLmi OS').first()).toBeVisible();
 
 		// Minimize Mail via the yellow traffic light button.
 		await page.locator('button[aria-label="Minimize"]').first().click();
@@ -169,8 +169,8 @@ test.describe('window lifecycle', () => {
 		// Restore Mail from the Dock and verify in-memory search filter survived untouched.
 		await page.getByRole('button', { name: 'Launch Mail' }).click();
 		await expect(mail).toBeVisible({ timeout: 5000 });
-		await expect(searchInput).toHaveValue('Netflix');
-		await expect(mail.getByText('New arrivals')).toBeVisible();
+		await expect(searchInput).toHaveValue('Zulilmi');
+		await expect(mail.getByText('halo bro, selamat datang di iLmi OS').first()).toBeVisible();
 	});
 
 	test('hovering green Maximize button opens macOS Sequoia Window Tiling popover and tiles left/center', async ({

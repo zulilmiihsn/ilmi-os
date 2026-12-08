@@ -79,19 +79,11 @@ export function readLegacyNotes(): Note[] | null {
 const DEFAULT_NOTES: Note[] = [
 	{
 		id: 'welcome-note-1',
-		title: 'Welcome to iLmi Notes',
+		title: 'halo bro, selamat datang',
 		content:
-			'This is a full-featured macOS/iOS Notes simulator. You can create, edit, search, and delete notes.',
+			'anu, ini catatan bawaan di iLmi Notes.\n\nkamu bebas aja nulis, edit, atau hapus catatan di sini — otomatis kesimpan di browser kamu kok, gak bakal ilang pas direload.\n\nsantai aja bro, anggap aja HP/Mac sendiri.',
 		date: new Date(),
 		folder: 'Notes',
-	},
-	{
-		id: 'welcome-note-2',
-		title: 'Features List',
-		content:
-			'- Automatic localStorage synchronization\n- Search filtering by title and content\n- Selection mode for batch deletion\n- Format toolbar',
-		date: new Date(),
-		folder: 'Work',
 	},
 ];
 

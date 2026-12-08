@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
 import { formatDate, formatFileSize } from '../../../../utils/fileSystem';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
@@ -62,28 +61,19 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 				}`}
 			>
 				<div
-					className={`flex items-center justify-between px-4 py-3 backdrop-blur-xl border-b ${
+					className={`px-4 py-3 backdrop-blur-xl border-b ${
 						darkMode
 							? 'bg-[#2c2c2e]/80 border-white/10'
 							: 'bg-white/80 border-black/8'
 					}`}
 				>
-					<div className="min-w-0 pr-2">
+					<div className="min-w-0">
 						<h3 className="text-[15px] font-semibold tracking-tight truncate">{item.name}</h3>
 						<p className="text-[11px] text-gray-500 dark:text-gray-400">
 							{typeof item.size === 'number' ? formatFileSize(item.size) : '0 B'} ·{' '}
 							{formatDate(item.modified)}
 						</p>
 					</div>
-					<button
-						type="button"
-						autoFocus
-						onClick={requestClose}
-						aria-label="Close quick look"
-						className="ios-glass-circle w-8 h-8 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-200 active:scale-95 transition-transform shrink-0"
-					>
-						<X aria-hidden="true" size={14} />
-					</button>
 				</div>
 
 				<div className="p-4">
@@ -103,6 +93,7 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 				>
 					<button
 						type="button"
+						autoFocus
 						onClick={requestClose}
 						className="px-4 py-1.5 rounded-full bg-ios-blue text-white text-xs font-semibold active:scale-95 transition-transform"
 					>

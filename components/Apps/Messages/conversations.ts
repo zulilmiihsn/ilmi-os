@@ -30,29 +30,22 @@ const msg = (fromMe: boolean, text: string, sentAt: string): ChatMessage => ({
 
 export const SEED_CONVERSATIONS: Conversation[] = [
 	{
-		id: 'ilham',
-		name: 'Ilham',
+		id: 'zulilmi',
+		name: 'Zulilmi',
 		read: false,
 		messages: [
-			msg(false, 'Bro, jadi nongkrong sabtu?', '2026-09-22T09:12:00.000Z'),
-			msg(false, 'Di kopi kenangan aja gimana', '2026-09-22T09:13:00.000Z'),
-			msg(true, 'Jadi. Jam 4 ya', '2026-09-22T09:20:00.000Z'),
+			msg(false, 'halo bro, selamat datang di iLmi OS', '2026-12-08T09:00:00.000Z'),
+			msg(
+				false,
+				'anu, ini Messages beneran bisa dipake buat chat ke user lain lewat @handle@ilmi.os, atau ketik aja di sini kalau mau ngetes',
+				'2026-12-08T09:01:00.000Z'
+			),
+			msg(
+				false,
+				'santai aja, coba-coba aja dulu semua appnya, gimana menurutmu',
+				'2026-12-08T09:02:00.000Z'
+			),
 		],
-	},
-	{
-		id: 'samarinda-fam',
-		name: 'Keluarga Samarinda',
-		read: true,
-		messages: [
-			msg(false, 'Jangan lupa bawa oleh-oleh amplang', '2026-09-20T18:02:00.000Z'),
-			msg(true, 'Siap, sudah masuk list', '2026-09-20T18:15:00.000Z'),
-		],
-	},
-	{
-		id: 'kurir',
-		name: 'Kurir Paket',
-		read: true,
-		messages: [msg(false, 'Paket sudah sampai di pos satpam ya pak', '2026-09-18T11:05:00.000Z')],
 	},
 ];
 

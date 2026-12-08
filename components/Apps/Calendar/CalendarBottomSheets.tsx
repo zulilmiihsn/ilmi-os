@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
-import { CalendarDays, Check, X } from 'lucide-react';
+import { CalendarDays, Check } from 'lucide-react';
 import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
 import type { CalendarEvent } from './calendarUtils';
@@ -41,6 +41,7 @@ export function CalendarsSheet({
 	useFocusTrap(true, sheetRef);
 
 	useEffect(() => {
+		sheetRef.current?.focus({ preventScroll: true });
 		return () => {
 			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
 		};
@@ -79,28 +80,18 @@ export function CalendarsSheet({
 		>
 			<div
 				ref={sheetRef}
+				tabIndex={-1}
 				role="dialog"
 				aria-modal="true"
 				aria-label="Calendars"
-				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-sm rounded-2xl p-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10`}
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-sm rounded-2xl p-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10 focus:outline-none`}
 				onClick={e => e.stopPropagation()}
 			>
 				<div
 					aria-hidden="true"
 					className="@xl:hidden w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3"
 				/>
-				<div className="flex items-center justify-between mb-3">
-					<h2 className="text-base font-semibold">Calendars</h2>
-					<button
-						type="button"
-						autoFocus
-						onClick={requestClose}
-						aria-label="Close calendars"
-						className="p-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-					>
-						<X aria-hidden="true" size={16} />
-					</button>
-				</div>
+				<h2 className="text-base font-semibold mb-3">Calendars</h2>
 				<div className="space-y-2">
 					<button
 						type="button"
@@ -146,6 +137,7 @@ export function InboxSheet({ events, onSelectDate, onClose }: InboxSheetProps) {
 	useFocusTrap(true, sheetRef);
 
 	useEffect(() => {
+		sheetRef.current?.focus({ preventScroll: true });
 		return () => {
 			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
 		};
@@ -184,28 +176,18 @@ export function InboxSheet({ events, onSelectDate, onClose }: InboxSheetProps) {
 		>
 			<div
 				ref={sheetRef}
+				tabIndex={-1}
 				role="dialog"
 				aria-modal="true"
 				aria-label="Event Inbox"
-				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-sm rounded-2xl p-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10 max-h-[60%] flex flex-col`}
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-sm rounded-2xl p-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-4 bg-white dark:bg-[#1c1c1e] text-black dark:text-white shadow-2xl border border-black/5 dark:border-white/10 max-h-[60%] flex flex-col focus:outline-none`}
 				onClick={e => e.stopPropagation()}
 			>
 				<div
 					aria-hidden="true"
 					className="@xl:hidden w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mb-3 shrink-0"
 				/>
-				<div className="flex items-center justify-between mb-3 shrink-0">
-					<h2 className="text-base font-semibold">Upcoming Events</h2>
-					<button
-						type="button"
-						autoFocus
-						onClick={requestClose}
-						aria-label="Close inbox"
-						className="p-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-					>
-						<X aria-hidden="true" size={16} />
-					</button>
-				</div>
+				<h2 className="text-base font-semibold mb-3 shrink-0">Upcoming Events</h2>
 				<div className="flex-1 overflow-y-auto space-y-2 pb-1">
 					{events.length === 0 ? (
 						<p className="text-sm text-gray-500 dark:text-gray-400 py-4 text-center">

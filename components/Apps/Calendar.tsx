@@ -745,7 +745,14 @@ function Calendar() {
 
 				{/* iOS 26/27 Liquid Glass Floating Action Pill */}
 				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-40 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
-					<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-2 flex items-center justify-between text-ios-red">
+					<div className="ios-glass-pill pointer-events-auto relative h-[50px] rounded-full p-1 grid grid-cols-3 items-center text-ios-red">
+						<span
+							aria-hidden="true"
+							className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+							style={{
+								transform: `translate3d(${showInbox ? 200 : showCalendars ? 100 : 0}%, 0, 0)`,
+							}}
+						/>
 						<button
 							type="button"
 							onClick={() => {
@@ -753,7 +760,12 @@ function Calendar() {
 								setShowInbox(false);
 								scrollToToday();
 							}}
-							className="h-10 px-4 rounded-full font-semibold text-[16px] active:scale-[0.97] active:opacity-60 transition-all"
+							aria-current={!showCalendars && !showInbox ? 'page' : undefined}
+							className={`relative z-10 h-full rounded-full text-[15px] transition-colors duration-200 active:scale-[0.97] ${
+								!showCalendars && !showInbox
+									? 'font-semibold text-ios-red'
+									: 'font-medium text-ios-red/80 hover:text-ios-red'
+							}`}
 						>
 							Today
 						</button>
@@ -765,8 +777,10 @@ function Calendar() {
 								setShowCalendars(prev => !prev);
 							}}
 							aria-expanded={showCalendars}
-							className={`h-10 px-4 rounded-full text-[16px] active:scale-[0.97] transition-all ${
-								showCalendars ? 'ios-glass-tab-active font-semibold' : 'font-normal active:opacity-60'
+							className={`relative z-10 h-full rounded-full text-[15px] transition-colors duration-200 active:scale-[0.97] ${
+								showCalendars
+									? 'font-semibold text-ios-red'
+									: 'font-medium text-ios-red/80 hover:text-ios-red'
 							}`}
 						>
 							Calendars
@@ -779,8 +793,10 @@ function Calendar() {
 								setShowInbox(prev => !prev);
 							}}
 							aria-expanded={showInbox}
-							className={`h-10 px-4 rounded-full text-[16px] active:scale-[0.97] transition-all ${
-								showInbox ? 'ios-glass-tab-active font-semibold' : 'font-normal active:opacity-60'
+							className={`relative z-10 h-full rounded-full text-[15px] transition-colors duration-200 active:scale-[0.97] ${
+								showInbox
+									? 'font-semibold text-ios-red'
+									: 'font-medium text-ios-red/80 hover:text-ios-red'
 							}`}
 						>
 							Inbox

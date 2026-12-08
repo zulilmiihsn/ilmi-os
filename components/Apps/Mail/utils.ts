@@ -5,64 +5,15 @@ export const STORAGE_KEY = 'ilmi_mail_data_v1';
 
 export const SEED_EMAILS: Email[] = [
 	{
-		id: '1',
-		from: 'Jackelyn Perra',
-		subject: 'Fun memories',
+		id: 'welcome-ilmi',
+		from: 'Zulilmi',
+		subject: 'halo bro, selamat datang di iLmi OS',
 		preview:
-			"Hi, Ashley found this photo from back in 2018. Can you believe it's been years? Let's start planning our reunion!",
-		date: '9/14/21',
-		read: true,
-		mailbox: 'inbox',
-		isVip: true,
-	},
-	{
-		id: '2',
-		from: 'Erin Levin',
-		subject: 'Family reunion',
-		preview:
-			'Hello everyone, I was thinking we should plan a family reunion for next summer. What do you think about the beach?',
-		date: '9/14/21',
-		read: true,
-		mailbox: 'inbox',
-		isFlagged: true,
-	},
-	{
-		id: '3',
-		from: 'Best Buy',
-		subject: 'Order confirmed',
-		preview: 'Thanks for your order! Your item(s) will be shipped soon. Track your package here.',
-		date: '9/13/21',
+			'halo bro, makasih ya udah mampir ke iLmi OS. ini workspace simulasi macOS sama iOS yang kubuat sendiri. santai aja, coba buka-buka appnya kayak Maps, Music, Photos, Camera, sampai Terminal. kalau mau kirim mail beneran ke user lain juga bisa pakai alamat @handle@ilmi.os. enjoy bro!',
+		date: 'Today',
 		read: false,
 		mailbox: 'inbox',
-	},
-	{
-		id: '4',
-		from: 'Netflix',
-		subject: 'New arrivals',
-		preview:
-			'Check out the latest movies and TV shows added to Netflix this week. There is something for everyone!',
-		date: '9/12/21',
-		read: true,
-		mailbox: 'inbox',
-	},
-	{
-		id: '5',
-		from: 'Apple',
-		subject: 'Your receipt',
-		preview: 'Receipt for your recent purchase from the App Store. Total: $0.99',
-		date: '9/11/21',
-		read: true,
-		mailbox: 'inbox',
-	},
-	{
-		id: '6',
-		from: 'Raka Pratama',
-		subject: 'The best vacation',
-		preview:
-			'Just wanted to say thanks for organizing the trip. It was absolutely the best vacation ever!',
-		date: '9/10/21',
-		read: true,
-		mailbox: 'inbox',
+		isVip: true,
 	},
 ];
 

@@ -319,11 +319,9 @@ export default function SharedNoteDetail({
 						<span className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
 							{activeEditors.length > 0
 								? `${activeEditors.slice(0, 2).map(h => `@${h}`).join(', ')} editing…`
-								: syncState === 'saving'
-									? 'Syncing…'
-									: syncState === 'error'
-										? 'Sync failed'
-										: `Live · edited by @${note.updatedByHandle}`}
+								: syncState === 'error'
+									? 'Sync failed'
+									: `Edited by @${note.updatedByHandle}`}
 						</span>
 					</div>
 				</div>
@@ -478,13 +476,11 @@ export default function SharedNoteDetail({
 						<ListChecks aria-hidden="true" size={16} />
 						<span>Checklist</span>
 					</button>
-					<span className="text-[11px] font-mono">
-						{activeEditors.length > 0
-							? `@${activeEditors[0]} editing`
-							: syncState === 'saving'
-								? 'Syncing…'
-								: 'Live sync active'}
-					</span>
+					{activeEditors.length > 0 && (
+						<span className="text-[11px] text-gray-500 dark:text-gray-400">
+							@{activeEditors[0]} editing
+						</span>
+					)}
 				</div>
 			)}
 
@@ -523,13 +519,11 @@ export default function SharedNoteDetail({
 							Aa
 						</span>
 					</button>
-					<span className="text-[11px] font-mono text-gray-500 dark:text-gray-400 truncate max-w-[130px]">
-						{activeEditors.length > 0
-							? `@${activeEditors[0]} editing`
-							: syncState === 'saving'
-								? 'Syncing…'
-								: 'Live sync'}
-					</span>
+					{activeEditors.length > 0 && (
+						<span className="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-[130px]">
+							@{activeEditors[0]} editing
+						</span>
+					)}
 					{canDelete && (
 						<button
 							type="button"

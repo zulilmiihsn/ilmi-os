@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Compass, Map as MapIcon, Minus, Navigation, Plus, X } from 'lucide-react';
+import { Check, Compass, Map as MapIcon, Minus, Navigation, Plus } from 'lucide-react';
 import { useSettingsStore } from '../../stores/settings';
 import { useCloudStore } from '../../stores/cloud';
 import type { VisitorMapPin } from '../../utils/ilmiCloud/protocol';
@@ -486,33 +486,21 @@ export default function Maps() {
 				>
 					<div
 						ref={mapModesRef}
+						tabIndex={-1}
 						role="dialog"
 						aria-modal="true"
 						aria-label="Choose Map"
 						onClick={e => e.stopPropagation()}
-						className={`motion-smooth-sheet w-full @2xl:w-[296px] rounded-[26px] @2xl:rounded-[20px] p-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] @2xl:pb-4 border shadow-2xl backdrop-blur-2xl ${
+						className={`motion-smooth-sheet w-full @2xl:w-[296px] rounded-[26px] @2xl:rounded-[20px] p-4 pb-[max(env(safe-area-inset-bottom),1.5rem)] @2xl:pb-4 border shadow-2xl backdrop-blur-2xl focus:outline-none ${
 							darkMode
 								? 'bg-[#1c1c1e]/88 border-white/15 text-white'
 								: 'bg-white/88 border-black/10 text-black'
 						}`}
 					>
 						<div className="w-9 h-1 rounded-full bg-gray-400/50 mx-auto mb-3 @2xl:hidden" />
-						<div className="flex items-center justify-between mb-3.5">
-							<h2 className="text-[17px] @2xl:text-[15px] font-semibold tracking-tight">
-								Choose Map
-							</h2>
-							<button
-								type="button"
-								onClick={() => {
-									triggerHaptic('light');
-									setShowMapModes(false);
-								}}
-								aria-label="Close Choose Map"
-								className="w-7 h-7 rounded-full bg-black/8 dark:bg-white/14 flex items-center justify-center text-[#8e8e93] hover:text-black dark:hover:text-white active:scale-95 transition-all"
-							>
-								<X aria-hidden="true" size={14} />
-							</button>
-						</div>
+						<h2 className="text-[17px] @2xl:text-[15px] font-semibold tracking-tight mb-3.5">
+							Choose Map
+						</h2>
 
 						{/* Visual Map Mode Tiles */}
 						<div className="grid grid-cols-2 gap-3 mb-4">

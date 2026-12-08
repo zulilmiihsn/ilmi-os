@@ -167,7 +167,7 @@ export default function NowPlayingModal({
 							{current.title}
 						</p>
 						<p className="text-[16px] text-white/75 truncate">
-							{current.artist} — {current.album ?? 'Demo Mix'}
+							{current.album ? `${current.artist} — ${current.album}` : current.artist}
 						</p>
 					</div>
 					<button

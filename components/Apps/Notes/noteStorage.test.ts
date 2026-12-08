@@ -86,7 +86,7 @@ describe('resolveInitialNotes (Tahap 2 hook logic)', () => {
 			save: vi.fn(),
 			loadVerify: vi.fn(),
 		});
-		expect(result.notes.map(n => n.title)).toContain('Welcome to iLmi Notes');
+		expect(result.notes.map(n => n.title)).toContain('halo bro, selamat datang');
 		expect(result.skipInitialSave).toBe(true);
 		expect(result.removeLegacy).toBe(false);
 		expect(result.storageCorrupted).toBe(true);
@@ -144,7 +144,7 @@ describe('resolveInitialNotes (Tahap 2 hook logic)', () => {
 			save: vi.fn(),
 			loadVerify: vi.fn(),
 		});
-		expect(result.notes.map(n => n.title)).toContain('Welcome to iLmi Notes');
+		expect(result.notes.map(n => n.title)).toContain('halo bro, selamat datang');
 		expect(result.skipInitialSave).toBe(false);
 		expect(result.removeLegacy).toBe(false);
 	});
