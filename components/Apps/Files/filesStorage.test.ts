@@ -1,22 +1,10 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { migrateLegacyFilesStorage, parseDisplaySize } from './utils';
-import { getItemCount, getItemsInFolder, loadFileSystem } from '../../../utils/fileSystem';
+import { getItemCount, getItemsInFolder, loadFileSystem } from '@/utils/fileSystem';
+import { installMemoryStorage } from '@/utils/testStorage';
 
 const LEGACY_KEY = 'fileSystem';
 const SHARED_KEY = 'ilmi_file_system';
-
-function installMemoryStorage() {
-	const storage = new Map<string, string>();
-	globalThis.localStorage = {
-		getItem: (key: string) => storage.get(key) || null,
-		setItem: (key: string, value: string) => storage.set(key, value),
-		removeItem: (key: string) => storage.delete(key),
-		clear: () => storage.clear(),
-		key: (index: number) => Array.from(storage.keys())[index] || null,
-		length: storage.size,
-	} as unknown as Storage;
-	(globalThis as unknown as { window: unknown }).window = globalThis;
-}
 
 const legacyPayload = {
 	items: [
@@ -32,11 +20,16 @@ const legacyPayload = {
 };
 
 describe('Files migration (Tahap 3)', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		installMemoryStorage();
+		({ restore: restoreStorage } = installMemoryStorage());
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
 	});
 
@@ -129,13 +122,7 @@ describe('Files migration (Tahap 3)', () => {
 		globalThis.localStorage.setItem(LEGACY_KEY, JSON.stringify(legacyPayload));
 		globalThis.localStorage.setItem(SHARED_KEY, '{broken');
 		expect(migrateLegacyFilesStorage()).toBe('shared-invalid');
-		const holder = globalThis as unknown as Record<string, unknown>;
-		const prevWindow = holder.window;
-		delete holder.window;
-		try {
-			expect(migrateLegacyFilesStorage()).toBe('nothing-to-migrate');
-		} finally {
-			holder.window = prevWindow;
-		}
+		vi.stubGlobal('window', undefined);
+		expect(migrateLegacyFilesStorage()).toBe('nothing-to-migrate');
 	});
 });

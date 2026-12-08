@@ -33,7 +33,7 @@ test.describe('window lifecycle', () => {
 			requestAnimationFrame(tick);
 		});
 		await page.locator('.macos-menubar').click({ position: { x: 80, y: 14 } });
-		await page.getByRole('button', { name: 'Show All' }).click();
+		await page.getByRole('menuitem', { name: 'Show All' }).click();
 		await expect(win).toBeVisible({ timeout: 5000 });
 		// Let the trip finish, then inspect the recorded frames.
 		await page.waitForTimeout(1200);
@@ -86,7 +86,10 @@ test.describe('window lifecycle', () => {
 
 		await created.click();
 		await finder.getByRole('button', { name: 'Move to Trash' }).click();
-		await finder.getByRole('alertdialog', { name: 'Move to Trash' }).getByRole('button', { name: 'Move to Trash' }).click();
+		await finder
+			.getByRole('alertdialog', { name: 'Move to Trash' })
+			.getByRole('button', { name: 'Move to Trash' })
+			.click();
 
 		await expect(created).toHaveCount(0);
 		await expect(trashBtn).toHaveAttribute('data-trash-full', 'true');
@@ -107,11 +110,17 @@ test.describe('window lifecycle', () => {
 		await finder.getByRole('button', { name: 'Home' }).click();
 		await finder.getByRole('button', { name: 'TrashTarget' }).click();
 		await finder.getByRole('button', { name: 'Move to Trash' }).click();
-		await finder.getByRole('alertdialog', { name: 'Move to Trash' }).getByRole('button', { name: 'Move to Trash' }).click();
+		await finder
+			.getByRole('alertdialog', { name: 'Move to Trash' })
+			.getByRole('button', { name: 'Move to Trash' })
+			.click();
 
 		await trashBtn.click();
 		await finder.getByRole('button', { name: 'Empty' }).click();
-		await finder.getByRole('alertdialog', { name: 'Empty Trash' }).getByRole('button', { name: 'Empty Trash' }).click();
+		await finder
+			.getByRole('alertdialog', { name: 'Empty Trash' })
+			.getByRole('button', { name: 'Empty Trash' })
+			.click();
 		await expect(finder.getByText('Trash is empty').first()).toBeVisible();
 		await expect(trashBtn).toHaveAttribute('data-trash-full', 'false');
 	});
@@ -133,18 +142,29 @@ test.describe('window lifecycle', () => {
 		await expect(finder.getByText('Added "Calculator" alias to Desktop')).toBeVisible();
 
 		// Close Finder and double-click the Desktop alias to launch Calculator.
-		await page.locator('.window-header').last().getByRole('button', { name: /^Close/i }).click();
+		await page
+			.locator('.window-header')
+			.last()
+			.getByRole('button', { name: /^Close/i })
+			.click();
 		const desktopAlias = page.getByRole('button', { name: 'Open Calculator' });
 		await expect(desktopAlias).toBeVisible();
 		await desktopAlias.dblclick();
 		await expect(page.locator('.calculator-app')).toBeVisible({ timeout: 10000 });
 
 		// Close Calculator, right-click the Desktop alias, and Move to Trash.
-		await page.locator('.window-header').last().getByRole('button', { name: /^Close/i }).click();
+		await page
+			.locator('.window-header')
+			.last()
+			.getByRole('button', { name: /^Close/i })
+			.click();
 		await desktopAlias.click({ button: 'right' });
 		await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
 		await expect(desktopAlias).toHaveCount(0);
-		await expect(page.locator('button[data-trash-full]')).toHaveAttribute('data-trash-full', 'true');
+		await expect(page.locator('button[data-trash-full]')).toHaveAttribute(
+			'data-trash-full',
+			'true'
+		);
 	});
 
 	test('minimizing and restoring a window preserves in-memory app state (unsaved draft & search)', async ({

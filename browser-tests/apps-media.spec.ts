@@ -1,9 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-
-async function bootDesktop(page: Page) {
-	await page.goto('/');
-	await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
-}
+import { DESKTOP_VIEWPORT, bootDesktop } from './helpers';
 
 async function openSafari(page: Page) {
 	await page.getByRole('button', { name: 'Launch Safari' }).click();
@@ -20,7 +16,7 @@ async function openMusic(page: Page) {
 }
 
 test.describe('media & browsing apps (Safari & Music)', () => {
-	test.use({ viewport: { width: 1440, height: 900 } });
+	test.use({ viewport: DESKTOP_VIEWPORT });
 
 	test('Safari: start page, URL navigation, back/forward, bookmark, tab overview, and reload', async ({
 		page,
@@ -146,8 +142,7 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 			const url = new URL(route.request().url());
 			const term = (url.searchParams.get('term') ?? '').toLowerCase();
 			const filtered = mockItunesPayload.results.filter(
-				r =>
-					r.trackName.toLowerCase().includes(term) || r.artistName.toLowerCase().includes(term)
+				r => r.trackName.toLowerCase().includes(term) || r.artistName.toLowerCase().includes(term)
 			);
 			return route.fulfill({
 				status: 200,
@@ -190,10 +185,9 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 		const nowPlaying = closePlayerBtn.locator('../..');
 		await expect(nowPlaying.getByText('Tulus — Manusia')).toBeVisible();
 		await nowPlaying.getByRole('button', { name: 'Like Hati-Hati di Jalan' }).click();
-		await expect(nowPlaying.getByRole('button', { name: 'Unlike Hati-Hati di Jalan' })).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		);
+		await expect(
+			nowPlaying.getByRole('button', { name: 'Unlike Hati-Hati di Jalan' })
+		).toHaveAttribute('aria-pressed', 'true');
 		await closePlayerBtn.click();
 		await expect(closePlayerBtn).toBeHidden();
 
@@ -218,9 +212,10 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 		await expect(
 			reloaded.getByRole('button', { name: 'Unlike Hati-Hati di Jalan' })
 		).toHaveAttribute('aria-pressed', 'true');
-		await expect(
-			reloaded.getByRole('button', { name: 'Unlike Night Changes' })
-		).toHaveAttribute('aria-pressed', 'true');
+		await expect(reloaded.getByRole('button', { name: 'Unlike Night Changes' })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 
 		// Unfavoriting removes them cleanly from Favorites.
 		await reloaded.getByRole('button', { name: 'Unlike Hati-Hati di Jalan' }).click();

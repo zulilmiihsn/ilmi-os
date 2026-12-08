@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installMemoryStorage, type MemoryStorageOptions } from '@/utils/testStorage';
 import {
 	DEFAULT_CITIES,
 	MAX_SAVED_CITIES,
@@ -22,28 +23,21 @@ import {
 	type SavedCity,
 } from './weatherData';
 
-function installMemoryStorage() {
-	const store = new Map<string, string>();
-	const storage = {
-		getItem: (key: string) => (store.has(key) ? (store.get(key) ?? null) : null),
-		setItem: (key: string, value: string) => {
-			store.set(key, String(value));
-		},
-		removeItem: (key: string) => {
-			store.delete(key);
-		},
-		clear: () => {
-			store.clear();
-		},
-		key: (index: number) => Array.from(store.keys())[index] ?? null,
-		get length() {
-			return store.size;
-		},
-	} as unknown as Storage;
+let restoreStorage: (() => void) | null = null;
 
-	vi.stubGlobal('localStorage', storage);
-	vi.stubGlobal('window', { localStorage: storage });
-	return store;
+function resetMemoryStorage(options?: MemoryStorageOptions) {
+	vi.unstubAllGlobals();
+	restoreStorage?.();
+	const installed = installMemoryStorage(options);
+	restoreStorage = installed.restore;
+	return installed.map;
+}
+
+function teardownMemoryStorage() {
+	vi.unstubAllGlobals();
+	restoreStorage?.();
+	restoreStorage = null;
+	vi.restoreAllMocks();
 }
 
 describe('weatherData — WMO code mapping & sky themes', () => {
@@ -67,7 +61,11 @@ describe('weatherData — WMO code mapping & sky themes', () => {
 		expect(mapWmoCode(2).condition).toBe('partly-cloudy');
 		expect(mapWmoCode(3).condition).toBe('cloudy');
 		expect(mapWmoCode(45)).toMatchObject({ label: 'Foggy', condition: 'fog', icon: 'cloud' });
-		expect(mapWmoCode(53)).toMatchObject({ label: 'Drizzle', condition: 'rain', icon: 'cloud-rain' });
+		expect(mapWmoCode(53)).toMatchObject({
+			label: 'Drizzle',
+			condition: 'rain',
+			icon: 'cloud-rain',
+		});
 		expect(mapWmoCode(65)).toMatchObject({
 			label: 'Heavy Rain',
 			condition: 'rain',
@@ -115,12 +113,11 @@ describe('weatherData — saved cities persistence & data integrity', () => {
 	let store: Map<string, string>;
 
 	beforeEach(() => {
-		store = installMemoryStorage();
+		store = resetMemoryStorage();
 	});
 
 	afterEach(() => {
-		vi.restoreAllMocks();
-		vi.unstubAllGlobals();
+		teardownMemoryStorage();
 	});
 
 	it('seeds default cities when storage key is absent', () => {
@@ -164,7 +161,9 @@ describe('weatherData — saved cities persistence & data integrity', () => {
 		expect(decodeSavedCity({ id: 'x', name: 'East', lat: 0, lng: 181 })).toBeNull();
 		expect(decodeSavedCity({ id: 'x', name: 'West', lat: 0, lng: -181 })).toBeNull();
 		expect(decodeSavedCity({ id: 'x', name: 'NaN', lat: Number.NaN, lng: 0 })).toBeNull();
-		expect(decodeSavedCity({ id: 'x', name: 'Inf', lat: 0, lng: Number.POSITIVE_INFINITY })).toBeNull();
+		expect(
+			decodeSavedCity({ id: 'x', name: 'Inf', lat: 0, lng: Number.POSITIVE_INFINITY })
+		).toBeNull();
 		expect(decodeSavedCities('not-an-array')).toBeNull();
 	});
 
@@ -178,9 +177,7 @@ describe('weatherData — saved cities persistence & data integrity', () => {
 		expect(loaded.corrupted).toBe(true);
 		expect(loaded.cities.map(c => c.id)).toEqual(['jakarta', 'samarinda', 'tokyo', 'cupertino']);
 
-		const saved = saveSavedCities([
-			{ id: 'tokyo', name: 'Tokyo', lat: 35.6762, lng: 139.6503 },
-		]);
+		const saved = saveSavedCities([{ id: 'tokyo', name: 'Tokyo', lat: 35.6762, lng: 139.6503 }]);
 		expect(saved).toBe(false);
 		expect(store.get(WEATHER_CITIES_KEY)).toBe(corruptRaw);
 		expect(warnSpy).toHaveBeenCalled();
@@ -203,17 +200,11 @@ describe('weatherData — saved cities persistence & data integrity', () => {
 		expect(outside.corrupted).toBe(false);
 		expect(saveSavedCities([])).toBe(false);
 
-		const lockedWindow = {};
-		Object.defineProperty(lockedWindow, 'localStorage', {
-			get() {
-				throw new DOMException('Denied', 'SecurityError');
-			},
-		});
-		vi.stubGlobal('window', lockedWindow);
+		resetMemoryStorage({ hostileGetter: true });
 		expect(loadSavedCitiesResult().status).toBe('unavailable');
 		expect(saveSavedCities([])).toBe(false);
 
-		installMemoryStorage();
+		resetMemoryStorage();
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('Quota exceeded', 'QuotaExceededError');
@@ -224,8 +215,7 @@ describe('weatherData — saved cities persistence & data integrity', () => {
 
 describe('weatherData — deterministic offline fallback & Open-Meteo parsing', () => {
 	afterEach(() => {
-		vi.restoreAllMocks();
-		vi.unstubAllGlobals();
+		teardownMemoryStorage();
 	});
 
 	it('generates identical deterministic fallback weather for same city and timestamp', () => {
@@ -266,8 +256,9 @@ describe('weatherData — deterministic offline fallback & Open-Meteo parsing', 
 		expect(city).toBeDefined();
 		if (!city) return;
 
-		const hourlyTimes = Array.from({ length: 24 }, (_, h) =>
-			`2026-11-27T${String(h).padStart(2, '0')}:00`
+		const hourlyTimes = Array.from(
+			{ length: 24 },
+			(_, h) => `2026-11-27T${String(h).padStart(2, '0')}:00`
 		);
 		const payload = {
 			timezone: 'Asia/Tokyo',
@@ -369,7 +360,7 @@ describe('weatherData — deterministic offline fallback & Open-Meteo parsing', 
 		expect(formatTemp(0, 'F')).toBe(32);
 		expect(formatTemp(25, 'F')).toBe(77);
 
-		installMemoryStorage();
+		resetMemoryStorage();
 		expect(loadTempUnit()).toBe('C');
 		expect(saveTempUnit('F')).toBe(true);
 		expect(loadTempUnit()).toBe('F');

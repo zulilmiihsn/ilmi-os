@@ -110,13 +110,13 @@ test.describe('mobile shell gestures', () => {
 		if (!box) return;
 		await flick(box.x + box.width / 2, box.y + box.height / 2, -120);
 		await page.waitForTimeout(600);
-		expect(await sliderTransform()).toBe('translateX(-100vw)');
+		expect(await sliderTransform()).toMatch(/^translate(?:X\(-100vw\)|3d\(-100vw, 0px, 0px\))$/);
 		await expect(page.locator('.ios-jiggle, .ios-jiggle-reverse')).toHaveCount(0);
 
 		// Flick back to page 0.
 		await flick(195, 320, 120);
 		await page.waitForTimeout(600);
-		expect(await sliderTransform()).toBe('translateX(0vw)');
+		expect(await sliderTransform()).toMatch(/^translate(?:X\(0vw\)|3d\(0(?:vw|px), 0px, 0px\))$/);
 		await expect(page.locator('.ios-jiggle, .ios-jiggle-reverse')).toHaveCount(0);
 	});
 

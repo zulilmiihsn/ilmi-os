@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	MESSAGES_KEY,
 	SEED_CONVERSATIONS,
@@ -114,35 +115,20 @@ describe('messages store helpers', () => {
 });
 
 describe('messages storage corruption detection', () => {
-	const holder = globalThis as unknown as { window?: unknown; localStorage?: Storage };
-	const origWindow = holder.window;
-	const origStorage = holder.localStorage;
+	let restoreStorage: (() => void) | null = null;
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
-		holder.window = origWindow;
-		holder.localStorage = origStorage;
 	});
 
 	function installStorage(initial?: Record<string, string>) {
-		const map = new Map<string, string>(Object.entries(initial ?? {}));
-		const storage = {
-			getItem: (k: string) => (map.has(k) ? (map.get(k) ?? null) : null),
-			setItem: (k: string, v: string) => {
-				map.set(k, v);
-			},
-			removeItem: (k: string) => {
-				map.delete(k);
-			},
-			clear: () => map.clear(),
-			key: (i: number) => Array.from(map.keys())[i] ?? null,
-			get length() {
-				return map.size;
-			},
-		} as unknown as Storage;
-		holder.localStorage = storage;
-		holder.window = { localStorage: storage };
-		return map;
+		restoreStorage?.();
+		const installed = installMemoryStorage({ initial });
+		restoreStorage = installed.restore;
+		return installed.map;
 	}
 
 	it('distinguishes absent, valid-empty, and corrupted payloads without overwriting storage', () => {

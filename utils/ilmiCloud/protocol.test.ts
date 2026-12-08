@@ -20,10 +20,12 @@ import {
 	isIlmiAddress,
 	isPlausibleFlappyScore,
 	isSafeAvatarDataUrl,
+	isSafeHttpsUrl,
 	isTapbackKind,
 	isValidCloudIdentity,
 	isValidHandle,
 	loadCloudIdentity,
+	loadCloudIdentityResult,
 	normalizeHandle,
 	parseIlmiAddress,
 	parseSharePlaySession,
@@ -111,17 +113,45 @@ describe('ilmiCloud protocol', () => {
 
 	it('persists and validates cloud identities cleanly without crashing on corrupt payloads', () => {
 		const store = mockBrowserStorage();
+		expect(loadCloudIdentityResult()).toEqual({ status: 'absent', identity: null });
 		expect(loadCloudIdentity()).toBeNull();
 
 		const identity = { handle: 'zulilmi', tokenHash: generateTokenHash() };
 		expect(saveCloudIdentity(identity)).toBe(true);
+		expect(loadCloudIdentityResult()).toEqual({ status: 'ok', identity });
 		expect(loadCloudIdentity()).toEqual(identity);
 
 		expect(saveCloudIdentity({ handle: 'x', tokenHash: 'bad' })).toBe(false);
 		expect(isValidCloudIdentity({ handle: 'zulilmi', tokenHash: 'short' })).toBe(false);
 
 		store.set(CLOUD_IDENTITY_STORAGE_KEY, '{"broken":true}');
+		expect(loadCloudIdentityResult()).toEqual({ status: 'invalid', identity: null });
 		expect(loadCloudIdentity()).toBeNull();
+
+		store.set(CLOUD_IDENTITY_STORAGE_KEY, '{not-json');
+		expect(loadCloudIdentityResult()).toEqual({ status: 'invalid', identity: null });
+
+		vi.stubGlobal('window', {
+			localStorage: {
+				getItem: () => {
+					throw new DOMException('Denied', 'SecurityError');
+				},
+			},
+		});
+		expect(loadCloudIdentityResult()).toEqual({ status: 'unavailable', identity: null });
+
+		vi.stubGlobal('window', undefined);
+		expect(loadCloudIdentityResult()).toEqual({ status: 'unavailable', identity: null });
+	});
+
+	it('validates HTTPS URLs strictly via URL parsing', () => {
+		expect(isSafeHttpsUrl('https://audio.example.com/preview.m4a')).toBe(true);
+		expect(isSafeHttpsUrl('https://')).toBe(false);
+		expect(isSafeHttpsUrl('https://bad host/path')).toBe(false);
+		expect(isSafeHttpsUrl('http://example.com/preview.m4a')).toBe(false);
+		expect(isSafeHttpsUrl('javascript:alert(1)')).toBe(false);
+		expect(isSafeHttpsUrl(`https://example.com/${'a'.repeat(1024)}`)).toBe(false);
+		expect(isSafeHttpsUrl(null)).toBe(false);
 	});
 
 	it('enforces sliding-window client rate limits', () => {

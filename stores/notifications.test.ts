@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	NOTIFICATIONS_STORAGE_KEY,
 	isValidNotificationList,
@@ -6,28 +7,23 @@ import {
 } from './notifications';
 
 describe('notifications store', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		const storage = new Map<string, string>();
-		globalThis.localStorage = {
-			getItem: (key: string) => (storage.has(key) ? (storage.get(key) ?? null) : null),
-			setItem: (key: string, value: string) => storage.set(key, value),
-			removeItem: (key: string) => storage.delete(key),
-			clear: () => storage.clear(),
-			key: (index: number) => Array.from(storage.keys())[index] ?? null,
-			get length() {
-				return storage.size;
-			},
-		} as unknown as Storage;
-		(globalThis as unknown as { window: unknown }).window = globalThis;
+		({ restore: restoreStorage } = installMemoryStorage());
 		useNotificationsStore.setState({
 			notifications: [],
 			activeBanner: null,
 			hydrated: false,
+			storageCorrupted: false,
 			lastSaveError: false,
 		});
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
 	});
 
@@ -86,7 +82,7 @@ describe('notifications store', () => {
 		expect(useNotificationsStore.getState().clearAllNotifications()).toBe(false);
 	});
 
-	it('preserves corrupted notification payloads on hydrate', () => {
+	it('preserves corrupted notification payloads on hydrate and refuses mutating writes', () => {
 		const raw = JSON.stringify({
 			version: 1,
 			data: [{ id: '1', appId: 'mail', title: 'x', message: 'y', appIcon: 'javascript:alert(1)' }],
@@ -94,6 +90,43 @@ describe('notifications store', () => {
 		globalThis.localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, raw);
 		useNotificationsStore.getState().hydrateNotifications();
 		expect(useNotificationsStore.getState().hydrated).toBe(true);
+		expect(useNotificationsStore.getState().storageCorrupted).toBe(true);
+		expect(globalThis.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)).toBe(raw);
+
+		const added = useNotificationsStore.getState().addNotification({
+			appId: 'mail',
+			appName: 'Mail',
+			appIcon: '/media/Mail.webp',
+			title: 'Blocked',
+			message: 'Should not overwrite corrupted bytes',
+			time: 'now',
+		});
+		expect(added).toBe(false);
+		expect(useNotificationsStore.getState().storageCorrupted).toBe(true);
+		expect(useNotificationsStore.getState().lastSaveError).toBe(true);
+		expect(globalThis.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)).toBe(raw);
+
+		const id = useNotificationsStore.getState().notifications[0]?.id ?? '';
+		expect(useNotificationsStore.getState().dismissNotification(id)).toBe(false);
+		expect(useNotificationsStore.getState().clearAllNotifications()).toBe(false);
+		expect(globalThis.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)).toBe(raw);
+	});
+
+	it('refuses mutating writes before hydrate when raw storage contains malformed JSON', () => {
+		const raw = '{not-valid-json';
+		globalThis.localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, raw);
+
+		const added = useNotificationsStore.getState().addNotification({
+			appId: 'mail',
+			appName: 'Mail',
+			appIcon: '/media/Mail.webp',
+			title: 'Blocked',
+			message: 'Pre-hydrate write lock',
+			time: 'now',
+		});
+		expect(added).toBe(false);
+		expect(useNotificationsStore.getState().storageCorrupted).toBe(true);
+		expect(useNotificationsStore.getState().lastSaveError).toBe(true);
 		expect(globalThis.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)).toBe(raw);
 	});
 });

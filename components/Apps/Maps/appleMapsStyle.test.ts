@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { StyleSpecification } from 'maplibre-gl';
-import { APPLE_MAPS_PALETTE, buildAppleMapsStyle, buildRasterFallbackStyle } from './appleMapsStyle';
+import {
+	APPLE_MAPS_PALETTE,
+	buildAppleMapsStyle,
+	buildRasterFallbackStyle,
+} from './appleMapsStyle';
 
 const MOCK_LIBERTY_STYLE: StyleSpecification = {
 	version: 8,
@@ -13,11 +17,41 @@ const MOCK_LIBERTY_STYLE: StyleSpecification = {
 	layers: [
 		{ id: 'background', type: 'background', paint: { 'background-color': '#eee' } },
 		{ id: 'natural_earth', type: 'raster', source: 'openmaptiles' },
-		{ id: 'park', type: 'fill', source: 'openmaptiles', 'source-layer': 'park', paint: { 'fill-color': '#0f0' } },
-		{ id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-color': '#00f' } },
-		{ id: 'road_motorway', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-color': '#f00' } },
-		{ id: 'building-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', paint: { 'fill-extrusion-color': '#ccc' } },
-		{ id: 'label_city', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', paint: { 'text-color': '#111' } },
+		{
+			id: 'park',
+			type: 'fill',
+			source: 'openmaptiles',
+			'source-layer': 'park',
+			paint: { 'fill-color': '#0f0' },
+		},
+		{
+			id: 'water',
+			type: 'fill',
+			source: 'openmaptiles',
+			'source-layer': 'water',
+			paint: { 'fill-color': '#00f' },
+		},
+		{
+			id: 'road_motorway',
+			type: 'line',
+			source: 'openmaptiles',
+			'source-layer': 'transportation',
+			paint: { 'line-color': '#f00' },
+		},
+		{
+			id: 'building-3d',
+			type: 'fill-extrusion',
+			source: 'openmaptiles',
+			'source-layer': 'building',
+			paint: { 'fill-extrusion-color': '#ccc' },
+		},
+		{
+			id: 'label_city',
+			type: 'symbol',
+			source: 'openmaptiles',
+			'source-layer': 'place',
+			paint: { 'text-color': '#111' },
+		},
 		{
 			id: 'highway-shield-non-us',
 			type: 'symbol',
@@ -34,8 +68,12 @@ describe('buildAppleMapsStyle', () => {
 		const bg = light.layers.find(l => l.id === 'background') as { paint?: Record<string, unknown> };
 		const water = light.layers.find(l => l.id === 'water') as { paint?: Record<string, unknown> };
 		const park = light.layers.find(l => l.id === 'park') as { paint?: Record<string, unknown> };
-		const natural = light.layers.find(l => l.id === 'natural_earth') as { layout?: Record<string, unknown> };
-		const b3d = light.layers.find(l => l.id === 'building-3d') as { paint?: Record<string, unknown> };
+		const natural = light.layers.find(l => l.id === 'natural_earth') as {
+			layout?: Record<string, unknown>;
+		};
+		const b3d = light.layers.find(l => l.id === 'building-3d') as {
+			paint?: Record<string, unknown>;
+		};
 
 		expect(bg.paint?.['background-color']).toBe(APPLE_MAPS_PALETTE.light.background);
 		expect(water.paint?.['fill-color']).toBe(APPLE_MAPS_PALETTE.light.water);
@@ -57,7 +95,9 @@ describe('buildAppleMapsStyle', () => {
 		const dark = buildAppleMapsStyle(MOCK_LIBERTY_STYLE, { darkMode: true, mapStyle: 'explore' });
 		const bg = dark.layers.find(l => l.id === 'background') as { paint?: Record<string, unknown> };
 		const water = dark.layers.find(l => l.id === 'water') as { paint?: Record<string, unknown> };
-		const label = dark.layers.find(l => l.id === 'label_city') as { paint?: Record<string, unknown> };
+		const label = dark.layers.find(l => l.id === 'label_city') as {
+			paint?: Record<string, unknown>;
+		};
 
 		expect(bg.paint?.['background-color']).toBe(APPLE_MAPS_PALETTE.dark.background);
 		expect(water.paint?.['fill-color']).toBe(APPLE_MAPS_PALETTE.dark.water);
@@ -72,7 +112,9 @@ describe('buildAppleMapsStyle', () => {
 
 		const water = sat.layers.find(l => l.id === 'water') as { layout?: Record<string, unknown> };
 		const park = sat.layers.find(l => l.id === 'park') as { layout?: Record<string, unknown> };
-		const label = sat.layers.find(l => l.id === 'label_city') as { paint?: Record<string, unknown> };
+		const label = sat.layers.find(l => l.id === 'label_city') as {
+			paint?: Record<string, unknown>;
+		};
 
 		expect(water.layout?.visibility).toBe('none');
 		expect(park.layout?.visibility).toBe('none');

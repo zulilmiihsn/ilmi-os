@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { StoredPhoto } from '../../../utils/photoStorage';
+import type { StoredPhoto } from '@/utils/photoStorage';
 import {
 	buildPhotoAlbums,
 	filterPhotosByAlbum,

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from './testStorage';
 import {
 	PHOTO_STORAGE_KEY,
 	appendPhoto,
@@ -27,26 +28,10 @@ function makePhoto(overrides: Partial<StoredPhoto> = {}): StoredPhoto {
 
 describe('photoStorage', () => {
 	const listeners = new Map<string, Set<(event?: unknown) => void>>();
+	let restoreStorage: (() => void) | null = null;
 
 	beforeEach(() => {
 		listeners.clear();
-		const store = new Map<string, string>();
-
-		globalThis.localStorage = {
-			getItem: (key: string) => (store.has(key) ? (store.get(key) ?? null) : null),
-			setItem: (key: string, value: string) => {
-				store.set(key, value);
-			},
-			removeItem: (key: string) => {
-				store.delete(key);
-			},
-			clear: () => store.clear(),
-			key: (index: number) => Array.from(store.keys())[index] ?? null,
-			get length() {
-				return store.size;
-			},
-		} as unknown as Storage;
-
 		const fakeWindow = {
 			addEventListener: (type: string, cb: (event?: unknown) => void) => {
 				let set = listeners.get(type);
@@ -65,10 +50,13 @@ describe('photoStorage', () => {
 			},
 		};
 
-		(globalThis as unknown as { window: unknown }).window = fakeWindow;
+		({ restore: restoreStorage } = installMemoryStorage({ windowProps: fakeWindow }));
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
 	});
 
@@ -187,18 +175,28 @@ describe('photoStorage', () => {
 		expect(computeScaledDimensions(0, 100, 1280)).toEqual({ width: 0, height: 0 });
 	});
 
-	it('rejects unsafe photo URLs including javascript: and external origins', () => {
+	it('rejects unsafe photo URLs including SVG data URLs, javascript:, and external origins', () => {
 		expect(isSafePhotoUrl('data:image/jpeg;base64,/9j/')).toBe(true);
+		expect(isSafePhotoUrl('data:image/webp;base64,UklGRh4AAABXRUJQ')).toBe(true);
+		expect(isSafePhotoUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
+		expect(isSafePhotoUrl('data:image/gif;base64,R0lGODlh')).toBe(true);
+		expect(isSafePhotoUrl('data:image/avif;base64,AAAA')).toBe(true);
 		expect(isSafePhotoUrl('data:video/mp4;base64,AAAA')).toBe(true);
 		expect(isSafePhotoUrl('blob:https://example.com/123')).toBe(true);
 		expect(isSafePhotoUrl('/media/Gallery.webp')).toBe(true);
 
+		expect(isSafePhotoUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+		expect(isSafePhotoUrl('data:image/svg+xml,<svg onload=alert(1)>')).toBe(false);
+		expect(isSafePhotoUrl('data:image/png,not-base64')).toBe(false);
 		expect(isSafePhotoUrl('javascript:alert(1)')).toBe(false);
 		expect(isSafePhotoUrl('https://evil.example/payload.jpg')).toBe(false);
 		expect(isSafePhotoUrl('http://evil.example/payload.jpg')).toBe(false);
 		expect(isSafePhotoUrl('//evil.example/payload.jpg')).toBe(false);
 		expect(isSafePhotoUrl('')).toBe(false);
 
+		expect(isValidStoredPhoto(makePhoto({ url: 'data:image/svg+xml;base64,PHN2Zz4=' }))).toBe(
+			false
+		);
 		expect(isValidStoredPhoto(makePhoto({ url: 'javascript:alert(1)' }))).toBe(false);
 		expect(isValidStoredPhoto(makePhoto({ url: 'https://evil.example/x.png' }))).toBe(false);
 		expect(isValidStoredPhoto(makePhoto({ url: '/media/photo.webp' }))).toBe(true);
@@ -206,6 +204,7 @@ describe('photoStorage', () => {
 		globalThis.localStorage.setItem(
 			PHOTO_STORAGE_KEY,
 			JSON.stringify([
+				makePhoto({ id: 'svg', url: 'data:image/svg+xml;base64,PHN2Zz4=' }),
 				makePhoto({ id: 'xss', url: 'javascript:alert(1)' }),
 				makePhoto({ id: 'ext', url: 'https://evil.example/x.png' }),
 				makePhoto({ id: 'proto-rel', url: '//evil.example/x.png' }),
@@ -216,7 +215,7 @@ describe('photoStorage', () => {
 		const loaded = loadPhotos();
 		expect(loaded.status).toBe('ok');
 		if (loaded.status === 'ok') {
-			expect(loaded.skippedCount).toBe(3);
+			expect(loaded.skippedCount).toBe(4);
 			expect(loaded.photos.map(p => p.id)).toEqual(['safe']);
 		}
 	});

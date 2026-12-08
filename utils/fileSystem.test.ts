@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { installMemoryStorage } from './testStorage';
 import {
 	APPLICATIONS_FOLDER_ID,
 	TRASH_FOLDER_ID,
@@ -40,20 +41,17 @@ function mustCreateFile(name: string, parentId: string | null, content: string):
 }
 
 describe('fileSystem utilities', () => {
-	beforeEach(() => {
-		// Mock localStorage for node environment
-		const storage = new Map<string, string>();
-		globalThis.localStorage = {
-			getItem: (key: string) => storage.get(key) || null,
-			setItem: (key: string, value: string) => storage.set(key, value),
-			removeItem: (key: string) => storage.delete(key),
-			clear: () => storage.clear(),
-			key: (index: number) => Array.from(storage.keys())[index] || null,
-			length: storage.size,
-		} as unknown as Storage;
+	let restoreStorage: (() => void) | null = null;
 
-		// Mock window
-		(globalThis as unknown as { window: unknown }).window = globalThis;
+	beforeEach(() => {
+		({ restore: restoreStorage } = installMemoryStorage());
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
+		vi.restoreAllMocks();
 	});
 
 	describe('formatFileSize', () => {

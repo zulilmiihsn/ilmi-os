@@ -7,7 +7,7 @@ import {
 	resolveDesktopShortcut,
 	resolveSwitcherKey,
 } from './desktopShortcuts';
-import type { WindowState } from '../types';
+import type { WindowState } from '@/types';
 
 function makeWindow(overrides: Partial<WindowState> & { id: string }): WindowState {
 	return {
@@ -94,45 +94,49 @@ describe('nextSwitcherIndex', () => {
 });
 
 describe('isEditableTarget', () => {
+	function makeTarget(props: Record<string, unknown>): EventTarget {
+		return Object.assign(new EventTarget(), props);
+	}
+
 	it('returns false for null or non-editable elements', () => {
 		expect(isEditableTarget(null)).toBe(false);
-		const div = {
+		const div = makeTarget({
 			tagName: 'DIV',
 			isContentEditable: false,
 			getAttribute: () => null,
 			closest: () => null,
-		} as unknown as EventTarget;
+		});
 		expect(isEditableTarget(div)).toBe(false);
 	});
 
 	it('detects input, textarea, and select elements', () => {
 		for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT', 'input']) {
-			const el = { tagName } as unknown as EventTarget;
+			const el = makeTarget({ tagName });
 			expect(isEditableTarget(el)).toBe(true);
 		}
 	});
 
 	it('detects contenteditable and role=textbox directly or via closest ancestor', () => {
-		const editable = { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget;
+		const editable = makeTarget({ tagName: 'DIV', isContentEditable: true });
 		expect(isEditableTarget(editable)).toBe(true);
 
-		const attrEditable = {
+		const attrEditable = makeTarget({
 			tagName: 'DIV',
 			getAttribute: (name: string) => (name === 'contenteditable' ? 'true' : null),
-		} as unknown as EventTarget;
+		});
 		expect(isEditableTarget(attrEditable)).toBe(true);
 
-		const roleTextbox = {
+		const roleTextbox = makeTarget({
 			tagName: 'DIV',
 			getAttribute: (name: string) => (name === 'role' ? 'textbox' : null),
-		} as unknown as EventTarget;
+		});
 		expect(isEditableTarget(roleTextbox)).toBe(true);
 
-		const childInsideTextbox = {
+		const childInsideTextbox = makeTarget({
 			tagName: 'SPAN',
 			getAttribute: () => null,
 			closest: (sel: string) => (sel.includes('textbox') ? {} : null),
-		} as unknown as EventTarget;
+		});
 		expect(isEditableTarget(childInsideTextbox)).toBe(true);
 	});
 });

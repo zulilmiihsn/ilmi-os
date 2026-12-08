@@ -1,28 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { computeStorageBreakdown, formatStorageSummary } from './storageMetrics';
-import { PHOTO_STORAGE_KEY } from '../../../utils/photoStorage';
+import { PHOTO_STORAGE_KEY } from '@/utils/photoStorage';
+import { installMemoryStorage } from '@/utils/testStorage';
 
 describe('storageMetrics', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		const store = new Map<string, string>();
-		globalThis.localStorage = {
-			getItem: (key: string) => (store.has(key) ? (store.get(key) ?? null) : null),
-			setItem: (key: string, value: string) => {
-				store.set(key, value);
-			},
-			removeItem: (key: string) => {
-				store.delete(key);
-			},
-			clear: () => store.clear(),
-			key: (index: number) => Array.from(store.keys())[index] ?? null,
-			get length() {
-				return store.size;
-			},
-		} as unknown as Storage;
-		(globalThis as unknown as { window: unknown }).window = globalThis;
+		({ restore: restoreStorage } = installMemoryStorage());
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
 	});
 
@@ -70,7 +61,10 @@ describe('storageMetrics', () => {
 		localStorage.setItem('ilmi:notes:v1', JSON.stringify({ version: 1, data: [] }));
 		expect(computeStorageBreakdown().categories.find(c => c.id === 'notes')?.itemCount).toBe(0);
 
-		localStorage.setItem('ilmi:notes:v1', '{invalid');
-		expect(computeStorageBreakdown().categories.find(c => c.id === 'notes')?.itemCount).toBe(0);
+		const corruptedPayload = '{invalid';
+		localStorage.setItem('ilmi:notes:v1', corruptedPayload);
+		const corruptedNotes = computeStorageBreakdown().categories.find(c => c.id === 'notes');
+		expect(corruptedNotes?.itemCount).toBe(0);
+		expect(corruptedNotes?.bytes).toBe(corruptedPayload.length * 2);
 	});
 });

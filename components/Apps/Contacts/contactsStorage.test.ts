@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	CONTACTS_STORAGE_KEY,
 	addContact,
@@ -17,36 +18,18 @@ import {
 	type Contact,
 } from './contactsStorage';
 
-function installMemoryStorage() {
-	const storage = new Map<string, string>();
-	globalThis.localStorage = {
-		getItem: (key: string) => storage.get(key) ?? null,
-		setItem: (key: string, value: string) => {
-			storage.set(key, value);
-		},
-		removeItem: (key: string) => {
-			storage.delete(key);
-		},
-		clear: () => {
-			storage.clear();
-		},
-		key: (index: number) => Array.from(storage.keys())[index] ?? null,
-		get length() {
-			return storage.size;
-		},
-	} as unknown as Storage;
-	(globalThis as unknown as { window: unknown }).window = globalThis;
-	return storage;
-}
-
 describe('contactsStorage', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		installMemoryStorage();
+		({ restore: restoreStorage } = installMemoryStorage());
 	});
 
 	afterEach(() => {
-		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
+		vi.restoreAllMocks();
 	});
 
 	describe('loadContactsResult and saveContacts data integrity', () => {
@@ -136,13 +119,8 @@ describe('contactsStorage', () => {
 			expect(saveContacts(defaults)).toBe(false);
 
 			vi.restoreAllMocks();
-			const deniedWindow = {};
-			Object.defineProperty(deniedWindow, 'localStorage', {
-				get() {
-					throw new DOMException('Denied', 'SecurityError');
-				},
-			});
-			vi.stubGlobal('window', deniedWindow);
+			restoreStorage?.();
+			({ restore: restoreStorage } = installMemoryStorage({ hostileGetter: true }));
 
 			const fallback = loadContactsResult();
 			expect(fallback.corrupted).toBe(false);

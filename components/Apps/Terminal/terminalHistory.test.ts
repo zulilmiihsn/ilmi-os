@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	MAX_TERMINAL_HISTORY,
 	TERMINAL_HISTORY_KEY,
@@ -49,35 +50,21 @@ describe('terminal history pure helpers', () => {
 });
 
 describe('terminal history storage persistence & corruption detection', () => {
-	const holder = globalThis as unknown as { window?: unknown; localStorage?: Storage };
-	const origWindow = holder.window;
-	const origStorage = holder.localStorage;
+	let restoreStorage: (() => void) | null = null;
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
-		holder.window = origWindow;
-		holder.localStorage = origStorage;
 	});
 
 	function installStorage(initial?: Record<string, string>) {
-		const map = new Map<string, string>(Object.entries(initial ?? {}));
-		const storage = {
-			getItem: (k: string) => (map.has(k) ? (map.get(k) ?? null) : null),
-			setItem: (k: string, v: string) => {
-				map.set(k, v);
-			},
-			removeItem: (k: string) => {
-				map.delete(k);
-			},
-			clear: () => map.clear(),
-			key: (i: number) => Array.from(map.keys())[i] ?? null,
-			get length() {
-				return map.size;
-			},
-		} as unknown as Storage;
-		holder.localStorage = storage;
-		holder.window = { localStorage: storage };
-		return map;
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		const installed = installMemoryStorage({ initial });
+		restoreStorage = installed.restore;
+		return installed.map;
 	}
 
 	it('distinguishes absent, valid-empty, valid, and corrupted payloads without overwriting corrupt data', () => {
@@ -120,7 +107,7 @@ describe('terminal history storage persistence & corruption detection', () => {
 	it('reports unavailable or failing storage without throwing', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-		holder.window = undefined;
+		vi.stubGlobal('window', undefined);
 		expect(loadTerminalHistoryResult()).toEqual({ data: [], corrupted: false });
 		expect(saveTerminalHistory(['ls'])).toBe(false);
 
@@ -130,13 +117,9 @@ describe('terminal history storage persistence & corruption detection', () => {
 		});
 		expect(saveTerminalHistory(['ls'])).toBe(false);
 
-		const deniedWindow = {};
-		Object.defineProperty(deniedWindow, 'localStorage', {
-			get() {
-				throw new DOMException('Denied', 'SecurityError');
-			},
-		});
-		holder.window = deniedWindow;
+		vi.restoreAllMocks();
+		restoreStorage?.();
+		({ restore: restoreStorage } = installMemoryStorage({ hostileGetter: true }));
 		expect(loadTerminalHistoryResult()).toEqual({ data: [], corrupted: false });
 		expect(saveTerminalHistory(['ls'])).toBe(false);
 	});

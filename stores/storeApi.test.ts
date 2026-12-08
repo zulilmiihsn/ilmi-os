@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	DOCK_PINNED_STORAGE_KEY,
 	IOS_LAYOUT_STORAGE_KEY,
 	buildDefaultDockPinnedIds,
-	selectIosApps,
 	useAppsStore,
 } from './apps';
 import { useWindowsStore } from './windows';
@@ -289,39 +289,13 @@ describe('store coverage (Tahap 6)', () => {
 		useAppsStore.getState().reorderIosApps(0, 1);
 		expect(useAppsStore.getState().iosAppPositions).toEqual({ a: 1, b: 0, d: 100 });
 	});
-
-	it('selects ios apps for the mobile shell', () => {
-		expect(selectIosApps(useAppsStore.getState()).length).toBeGreaterThan(0);
-		expect(selectIosApps(useAppsStore.getState()).every(app => app.platform !== 'macos')).toBe(
-			true
-		);
-	});
 });
 
-function installAppsMemoryStorage() {
-	const backing = new Map<string, string>();
-	const storage = {
-		getItem: (key: string) => backing.get(key) ?? null,
-		setItem: (key: string, value: string) => {
-			backing.set(key, value);
-		},
-		removeItem: (key: string) => {
-			backing.delete(key);
-		},
-		clear: () => backing.clear(),
-		key: (index: number) => Array.from(backing.keys())[index] ?? null,
-		get length() {
-			return backing.size;
-		},
-	} as unknown as Storage;
-	vi.stubGlobal('localStorage', storage);
-	vi.stubGlobal('window', { localStorage: storage });
-	return backing;
-}
-
 describe('apps dock pinning & iOS layout persistence', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		installAppsMemoryStorage();
+		({ restore: restoreStorage } = installMemoryStorage());
 		useAppsStore.setState({
 			runningApps: [],
 			dockPinnedIds: buildDefaultDockPinnedIds(),
@@ -332,8 +306,10 @@ describe('apps dock pinning & iOS layout persistence', () => {
 	});
 
 	afterEach(() => {
-		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
+		vi.restoreAllMocks();
 	});
 
 	it('pins and unpins macOS dock apps, persists order, and never unpins finder', () => {

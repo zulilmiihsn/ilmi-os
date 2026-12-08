@@ -1,30 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import { CONTROL_CENTER_STORAGE_KEY, useControlCenterStore } from './controlCenter';
 
-function installMemoryStorage() {
-	const backing = new Map<string, string>();
-	const storage = {
-		getItem: (key: string) => backing.get(key) ?? null,
-		setItem: (key: string, value: string) => {
-			backing.set(key, value);
-		},
-		removeItem: (key: string) => {
-			backing.delete(key);
-		},
-		clear: () => backing.clear(),
-		key: (index: number) => Array.from(backing.keys())[index] ?? null,
-		get length() {
-			return backing.size;
-		},
-	} as unknown as Storage;
-	vi.stubGlobal('localStorage', storage);
-	vi.stubGlobal('window', { localStorage: storage });
-	return backing;
-}
-
 describe('controlCenter persistence & data integrity', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		installMemoryStorage();
+		({ restore: restoreStorage } = installMemoryStorage());
 		useControlCenterStore.setState({
 			isOpen: false,
 			wifi: true,
@@ -46,8 +28,10 @@ describe('controlCenter persistence & data integrity', () => {
 	});
 
 	afterEach(() => {
-		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
+		vi.restoreAllMocks();
 	});
 
 	it('persists toggles and clamped slider values and hydrates them back', () => {

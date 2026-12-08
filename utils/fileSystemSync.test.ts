@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { installMemoryStorage, type MemoryStorageOptions } from './testStorage';
 import {
 	getBreadcrumbs,
 	loadFileSystem,
@@ -31,21 +32,24 @@ function mustCreateFile(name: string, parentId: string | null, content: string):
 }
 
 describe('fileSystem validation and live sync', () => {
-	beforeEach(() => {
-		const storage = new Map<string, string>();
-		globalThis.localStorage = {
-			getItem: (key: string) => storage.get(key) || null,
-			setItem: (key: string, value: string) => storage.set(key, value),
-			removeItem: (key: string) => storage.delete(key),
-			clear: () => storage.clear(),
-			key: (index: number) => Array.from(storage.keys())[index] || null,
-			length: storage.size,
-		} as unknown as Storage;
+	let restoreStorage: (() => void) | null = null;
 
-		(globalThis as unknown as { window: unknown }).window = globalThis;
+	function resetStorage(options?: MemoryStorageOptions) {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		const installed = installMemoryStorage(options);
+		restoreStorage = installed.restore;
+		return installed;
+	}
+
+	beforeEach(() => {
+		resetStorage();
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
 	});
 
@@ -74,15 +78,9 @@ describe('fileSystem validation and live sync', () => {
 		});
 
 		it('returns defaults without touching storage outside a browser', () => {
-			const holder = globalThis as unknown as Record<string, unknown>;
-			const prevWindow = holder.window;
-			delete holder.window;
-			try {
-				expect(loadFileSystem().items.length).toBeGreaterThan(0);
-				expect(saveFileSystem(loadFileSystem())).toBe(false);
-			} finally {
-				holder.window = prevWindow;
-			}
+			vi.stubGlobal('window', undefined);
+			expect(loadFileSystem().items.length).toBeGreaterThan(0);
+			expect(saveFileSystem(loadFileSystem())).toBe(false);
 		});
 
 		it('reports missing targets instead of pretending success', () => {
@@ -207,7 +205,7 @@ describe('fileSystem validation and live sync', () => {
 		};
 		beforeEach(() => {
 			listeners.clear();
-			(globalThis as unknown as Record<string, unknown>).window = fakeWindow;
+			resetStorage({ windowProps: fakeWindow });
 		});
 
 		it('notifies subscribers after a successful save in the same document', () => {
@@ -259,16 +257,10 @@ describe('fileSystem validation and live sync', () => {
 		});
 
 		it('is safe without a window (SSR)', () => {
-			const holder = globalThis as unknown as Record<string, unknown>;
-			const prevWindow = holder.window;
-			delete holder.window;
-			try {
-				const stop = subscribeFileSystemChanged(() => {});
-				expect(() => stop()).not.toThrow();
-				expect(saveFileSystem({ items: [], lastModified: 'x' })).toBe(false);
-			} finally {
-				holder.window = prevWindow;
-			}
+			vi.stubGlobal('window', undefined);
+			const stop = subscribeFileSystemChanged(() => {});
+			expect(() => stop()).not.toThrow();
+			expect(saveFileSystem({ items: [], lastModified: 'x' })).toBe(false);
 		});
 	});
 });

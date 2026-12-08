@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { AppMetadata, WindowState } from '../../../types';
+import type { AppMetadata, WindowState } from '@/types';
 import {
 	buildProcessRows,
 	buildSparklinePaths,
@@ -121,7 +121,12 @@ describe('activityMetrics', () => {
 
 		it('produces deterministic metrics for identical inputs and scales with tick and windows', () => {
 			const windows = [makeWindow({ id: 'w1', appId: 'safari', isFocused: true })];
-			const first = buildProcessRows({ windows, runningApps: ['safari'], apps: MOCK_APPS, tick: 5 });
+			const first = buildProcessRows({
+				windows,
+				runningApps: ['safari'],
+				apps: MOCK_APPS,
+				tick: 5,
+			});
 			const second = buildProcessRows({
 				windows,
 				runningApps: ['safari'],
@@ -183,7 +188,9 @@ describe('activityMetrics', () => {
 
 			const byNameAsc = sortProcesses(rows, 'name', 'asc');
 			expect(byNameAsc.map(r => r.name)).toEqual(
-				[...rows.map(r => r.name)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+				[...rows.map(r => r.name)].sort((a, b) =>
+					a.localeCompare(b, undefined, { sensitivity: 'base' })
+				)
 			);
 
 			const byWindowsDesc = sortProcesses(rows, 'windowCount', 'desc');

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	REMINDERS_STORAGE_KEY,
 	addReminder,
@@ -21,28 +22,6 @@ import {
 	updateReminder,
 	type RemindersData,
 } from './remindersStorage';
-
-function installMemoryStorage() {
-	const storage = new Map<string, string>();
-	globalThis.localStorage = {
-		getItem: (key: string) => storage.get(key) ?? null,
-		setItem: (key: string, value: string) => {
-			storage.set(key, value);
-		},
-		removeItem: (key: string) => {
-			storage.delete(key);
-		},
-		clear: () => {
-			storage.clear();
-		},
-		key: (index: number) => Array.from(storage.keys())[index] ?? null,
-		get length() {
-			return storage.size;
-		},
-	} as unknown as Storage;
-	(globalThis as unknown as { window: unknown }).window = globalThis;
-	return storage;
-}
 
 const FIXED_TODAY = '2026-11-27';
 
@@ -128,13 +107,17 @@ function createFixtureData(): RemindersData {
 }
 
 describe('remindersStorage', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		installMemoryStorage();
+		({ restore: restoreStorage } = installMemoryStorage());
 	});
 
 	afterEach(() => {
-		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
+		vi.restoreAllMocks();
 	});
 
 	describe('smart-list filtering and counts', () => {
@@ -150,13 +133,42 @@ describe('remindersStorage', () => {
 			expect(getListIncompleteCount(data.reminders, 'list-personal')).toBe(2);
 			expect(getListIncompleteCount(data.reminders, 'list-work')).toBe(2);
 
-			expect(getViewCompletedCount(data.reminders, { type: 'list', id: 'list-work' }, '', FIXED_TODAY)).toBe(1);
-			expect(getViewCompletedCount(data.reminders, { type: 'list', id: 'list-personal' }, '', FIXED_TODAY)).toBe(0);
-			expect(getViewCompletedCount(data.reminders, { type: 'smart', id: 'today' }, '', FIXED_TODAY)).toBe(1);
-			expect(getViewCompletedCount(data.reminders, { type: 'smart', id: 'flagged' }, '', FIXED_TODAY)).toBe(1);
-			expect(getViewCompletedCount(data.reminders, { type: 'smart', id: 'all' }, '', FIXED_TODAY)).toBe(1);
-			expect(getViewCompletedCount(data.reminders, { type: 'smart', id: 'today' }, 'release', FIXED_TODAY)).toBe(1);
-			expect(getViewCompletedCount(data.reminders, { type: 'smart', id: 'today' }, 'dentist', FIXED_TODAY)).toBe(0);
+			expect(
+				getViewCompletedCount(data.reminders, { type: 'list', id: 'list-work' }, '', FIXED_TODAY)
+			).toBe(1);
+			expect(
+				getViewCompletedCount(
+					data.reminders,
+					{ type: 'list', id: 'list-personal' },
+					'',
+					FIXED_TODAY
+				)
+			).toBe(0);
+			expect(
+				getViewCompletedCount(data.reminders, { type: 'smart', id: 'today' }, '', FIXED_TODAY)
+			).toBe(1);
+			expect(
+				getViewCompletedCount(data.reminders, { type: 'smart', id: 'flagged' }, '', FIXED_TODAY)
+			).toBe(1);
+			expect(
+				getViewCompletedCount(data.reminders, { type: 'smart', id: 'all' }, '', FIXED_TODAY)
+			).toBe(1);
+			expect(
+				getViewCompletedCount(
+					data.reminders,
+					{ type: 'smart', id: 'today' },
+					'release',
+					FIXED_TODAY
+				)
+			).toBe(1);
+			expect(
+				getViewCompletedCount(
+					data.reminders,
+					{ type: 'smart', id: 'today' },
+					'dentist',
+					FIXED_TODAY
+				)
+			).toBe(0);
 		});
 
 		it('filters today, scheduled, flagged, completed, all, and custom lists', () => {
@@ -333,7 +345,9 @@ describe('remindersStorage', () => {
 		it('validates schema strictly and preserves invalid payloads untouched with write lock', () => {
 			expect(decodeRemindersData(null)).toBeNull();
 			expect(decodeRemindersData([])).toBeNull();
-			expect(decodeRemindersData({ lists: [{ id: 'a', name: 'A', color: 'neon' }], reminders: [] })).toBeNull();
+			expect(
+				decodeRemindersData({ lists: [{ id: 'a', name: 'A', color: 'neon' }], reminders: [] })
+			).toBeNull();
 			expect(
 				decodeRemindersData({
 					lists: [{ id: 'a', name: 'A', color: 'blue' }],
@@ -374,13 +388,8 @@ describe('remindersStorage', () => {
 			expect(saveReminders(createFixtureData())).toBe(false);
 
 			vi.restoreAllMocks();
-			const deniedWindow = {};
-			Object.defineProperty(deniedWindow, 'localStorage', {
-				get() {
-					throw new DOMException('Denied', 'SecurityError');
-				},
-			});
-			vi.stubGlobal('window', deniedWindow);
+			restoreStorage?.();
+			({ restore: restoreStorage } = installMemoryStorage({ hostileGetter: true }));
 
 			const loaded = loadRemindersResult(FIXED_TODAY);
 			expect(loaded.status).toBe('unavailable');

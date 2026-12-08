@@ -43,7 +43,12 @@ test.describe('theme visuals vs OS preference', () => {
 });
 
 test.describe('iOS Files theme visuals vs OS dark preference', () => {
-	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' });
+	test.use({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true,
+		colorScheme: 'dark',
+	});
 
 	test('Files keeps iOS blue and pb-safe utility on mobile light mode over dark OS', async ({
 		page,

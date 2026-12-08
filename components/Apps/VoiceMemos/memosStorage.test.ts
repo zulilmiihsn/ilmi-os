@@ -258,12 +258,12 @@ describe('memosStorage', () => {
 
 			expect(nextRecordingTitle([])).toBe('New Recording');
 			expect(nextRecordingTitle([baseMemo('New Recording')])).toBe('New Recording 2');
-			expect(
-				nextRecordingTitle([baseMemo('New Recording'), baseMemo('New Recording 2')])
-			).toBe('New Recording 3');
-			expect(
-				nextRecordingTitle([baseMemo('New Recording'), baseMemo('New Recording 3')])
-			).toBe('New Recording 2');
+			expect(nextRecordingTitle([baseMemo('New Recording'), baseMemo('New Recording 2')])).toBe(
+				'New Recording 3'
+			);
+			expect(nextRecordingTitle([baseMemo('New Recording'), baseMemo('New Recording 3')])).toBe(
+				'New Recording 2'
+			);
 			expect(nextRecordingTitle([baseMemo('new recording')])).toBe('New Recording 2');
 		});
 	});
@@ -313,9 +313,7 @@ describe('memosStorage', () => {
 			expect(filterMemos(memos, '')).toHaveLength(2);
 			expect(filterMemos(memos, '   ')).toHaveLength(2);
 			expect(filterMemos(memos, 'samarinda').map(m => m.id)).toEqual(['memo-seed-samarinda']);
-			expect(filterMemos(memos, 'ARCHITECTURE').map(m => m.id)).toEqual([
-				'memo-seed-architecture',
-			]);
+			expect(filterMemos(memos, 'ARCHITECTURE').map(m => m.id)).toEqual(['memo-seed-architecture']);
 			expect(filterMemos(memos, 'nonexistent')).toEqual([]);
 		});
 

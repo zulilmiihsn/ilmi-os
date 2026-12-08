@@ -210,7 +210,7 @@ test.describe('desktop shell', () => {
 
 		// About This Mac via Apple menu -> credits Zul Ilmi Ihsan, Escape closes, More Info opens Settings
 		await page.getByRole('button', { name: 'Apple menu' }).click();
-		await page.getByRole('button', { name: 'About This Mac' }).click();
+		await page.getByRole('menuitem', { name: 'About This Mac' }).click();
 		const aboutDialog = page.getByRole('dialog', { name: 'About This Mac' });
 		await expect(aboutDialog).toBeVisible({ timeout: 5000 });
 		await expect(aboutDialog).toContainText('Zul Ilmi Ihsan');
@@ -218,7 +218,7 @@ test.describe('desktop shell', () => {
 		await expect(aboutDialog).toBeHidden({ timeout: 5000 });
 
 		await page.getByRole('button', { name: 'Apple menu' }).click();
-		await page.getByRole('button', { name: 'About This Mac' }).click();
+		await page.getByRole('menuitem', { name: 'About This Mac' }).click();
 		await expect(aboutDialog).toBeVisible({ timeout: 5000 });
 		await aboutDialog.getByRole('button', { name: 'More Info...' }).click();
 		await expect(aboutDialog).toBeHidden({ timeout: 5000 });
@@ -226,7 +226,7 @@ test.describe('desktop shell', () => {
 
 		// Lock Screen via Apple menu -> Enter unlocks cleanly
 		await page.getByRole('button', { name: 'Apple menu' }).click();
-		await page.getByRole('button', { name: /Lock Screen/ }).click();
+		await page.getByRole('menuitem', { name: /Lock Screen/ }).click();
 		const lockDialog = page.getByRole('dialog', { name: 'Lock Screen' });
 		await expect(lockDialog).toBeVisible({ timeout: 5000 });
 		await page.keyboard.press('Enter');

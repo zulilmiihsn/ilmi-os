@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createJSONStorage } from 'zustand/middleware';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	DEFAULT_GLASS_TINT,
 	DEFAULT_USER_NAME,
@@ -35,19 +36,13 @@ describe('settings wallpaper migration', () => {
 });
 
 describe('settings store actions', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		const storage = new Map<string, string>();
-		globalThis.localStorage = {
-			getItem: (key: string) => storage.get(key) || null,
-			setItem: (key: string, value: string) => storage.set(key, value),
-			removeItem: (key: string) => storage.delete(key),
-			clear: () => storage.clear(),
-			key: (index: number) => Array.from(storage.keys())[index] || null,
-			length: storage.size,
-		} as unknown as Storage;
-		(globalThis as unknown as { window: unknown }).window = globalThis;
+		const installed = installMemoryStorage();
+		restoreStorage = installed.restore;
 		useSettingsStore.persist?.setOptions({
-			storage: createJSONStorage(() => globalThis.localStorage),
+			storage: createJSONStorage(() => installed.storage),
 		});
 		useSettingsStore.setState({
 			wallpaper: DEFAULT_WALLPAPER,
@@ -58,6 +53,13 @@ describe('settings store actions', () => {
 			passcodeHash: null,
 			reopenWindows: true,
 		});
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
+		vi.restoreAllMocks();
 	});
 
 	it('updates wallpaper and dark mode explicitly', () => {
@@ -126,9 +128,12 @@ describe('settings store actions', () => {
 		}
 	});
 
-	it('rejects external URLs, javascript: URIs, and CSS injection in wallpapers', () => {
+	it('rejects external URLs, javascript: URIs, SVG data URLs, oversized payloads, and CSS injection in wallpapers', () => {
 		expect(isSafeWallpaper('/media/Wallpaper-desktop-1.webp')).toBe(true);
 		expect(isSafeWallpaper('data:image/png;base64,abc')).toBe(true);
+		expect(isSafeWallpaper('data:image/webp;base64,UklGRh4AAABXRUJQ')).toBe(true);
+		expect(isSafeWallpaper('data:image/avif;base64,AAAA')).toBe(true);
+		expect(isSafeWallpaper('data:image/gif;base64,R0lGODlh')).toBe(true);
 		expect(isSafeWallpaper('linear-gradient(135deg, #667eea 0%, #764ba2 100%)')).toBe(true);
 		expect(isSafeWallpaper('radial-gradient(circle, #fff 0%, #000 100%)')).toBe(true);
 		expect(isSafeWallpaper('#1a2b3c')).toBe(true);
@@ -137,6 +142,10 @@ describe('settings store actions', () => {
 			'https://evil.example/bg.png',
 			'http://evil.example/bg.png',
 			'javascript:alert(1)',
+			'data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+',
+			'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
+			'data:image/png,not-base64',
+			`data:image/png;base64,${'A'.repeat(2_000_001)}`,
 			'url(https://evil.example/track)',
 			'linear-gradient(red, blue); background: url(x)',
 			'linear-gradient(url(javascript:alert(1)), red)',
@@ -167,10 +176,18 @@ describe('settings store actions', () => {
 
 		expect(isSafeAvatar('/media/Profile.webp')).toBe(true);
 		expect(isSafeAvatar('data:image/png;base64,abc')).toBe(true);
+		expect(isSafeAvatar('data:image/jpeg;base64,/9j/')).toBe(true);
+		expect(isSafeAvatar('data:image/webp;base64,UklGRh4AAABXRUJQ')).toBe(true);
+		expect(isSafeAvatar('data:image/gif;base64,R0lGODlh')).toBe(true);
+		expect(isSafeAvatar('data:image/avif;base64,AAAA')).toBe(true);
 		expect(isSafeAvatar('')).toBe(false);
 		expect(isSafeAvatar('https://evil.example/avatar.png')).toBe(false);
 		expect(isSafeAvatar('/media/../etc/passwd')).toBe(false);
 		expect(isSafeAvatar('javascript:alert(1)')).toBe(false);
+		expect(isSafeAvatar('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+		expect(isSafeAvatar('data:image/svg+xml,<svg onload=alert(1)>')).toBe(false);
+		expect(isSafeAvatar('data:image/png,raw-non-base64')).toBe(false);
+		expect(isSafeAvatar(`data:image/png;base64,${'A'.repeat(2_000_001)}`)).toBe(false);
 
 		useSettingsStore.getState().setUserAvatar('/media/Profile.webp');
 		expect(useSettingsStore.getState().userAvatar).toBe('/media/Profile.webp');

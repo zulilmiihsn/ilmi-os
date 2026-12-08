@@ -219,12 +219,8 @@ test.describe('mobile drag preview', () => {
 		await page.mouse.up();
 
 		// After drop: active icon landed in the exact empty cell, sibling never moved.
-		await expect
-			.poll(async () => Math.abs((await rectOf(active)).x - emptyRect.x))
-			.toBeLessThan(6);
-		await expect
-			.poll(async () => Math.abs((await rectOf(active)).y - emptyRect.y))
-			.toBeLessThan(6);
+		await expect.poll(async () => Math.abs((await rectOf(active)).x - emptyRect.x)).toBeLessThan(6);
+		await expect.poll(async () => Math.abs((await rectOf(active)).y - emptyRect.y)).toBeLessThan(6);
 		const siblingAfter = await rectOf(sibling);
 		expect(Math.abs(siblingAfter.x - siblingBefore.x)).toBeLessThan(4);
 		expect(Math.abs(siblingAfter.y - siblingBefore.y)).toBeLessThan(4);
@@ -335,7 +331,9 @@ test.describe('mobile drag preview', () => {
 
 		// After drop: r4c3 took dstRect, r3c4 & r4c1 stayed put!
 		await expect
-			.poll(async () => Math.abs((await rectOf(page0.locator(`[data-app-id="${r4c3}"]`))).x - dstRect.x))
+			.poll(async () =>
+				Math.abs((await rectOf(page0.locator(`[data-app-id="${r4c3}"]`))).x - dstRect.x)
+			)
 			.toBeLessThan(8);
 		const r3c4After = await rectOf(page0.locator(`[data-app-id="${r3c4}"]`));
 		const r4c1After = await rectOf(page0.locator(`[data-app-id="${r4c1}"]`));

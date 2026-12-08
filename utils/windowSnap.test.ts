@@ -135,6 +135,8 @@ describe('computeTileRect', () => {
 
 		const clamped = computeTileRect('center', 2400, 1600, desktop);
 		expect(clamped.width).toBe(desktop.width - SNAP_GAP * 2);
-		expect(clamped.height).toBe(desktop.height - SNAP_MENUBAR_HEIGHT - SNAP_GAP - SNAP_DOCK_RESERVE);
+		expect(clamped.height).toBe(
+			desktop.height - SNAP_MENUBAR_HEIGHT - SNAP_GAP - SNAP_DOCK_RESERVE
+		);
 	});
 });

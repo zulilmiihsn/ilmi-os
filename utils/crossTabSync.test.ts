@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useSettingsStore } from '../stores/settings';
-import {
-	NOTIFICATIONS_STORAGE_KEY,
-	useNotificationsStore,
-} from '../stores/notifications';
+import { NOTIFICATIONS_STORAGE_KEY, useNotificationsStore } from '../stores/notifications';
 import { useControlCenterStore } from '../stores/controlCenter';
 import { useAppsStore } from '../stores/apps';
 import {
@@ -97,10 +94,7 @@ describe('crossTabSync', () => {
 				unread: true,
 			},
 		];
-		localStorage.setItem(
-			NOTIFICATIONS_STORAGE_KEY,
-			JSON.stringify({ version: 1, data: updated })
-		);
+		localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify({ version: 1, data: updated }));
 
 		const unsubscribe = subscribeCrossTabSync();
 		mock.dispatchStorage(NOTIFICATIONS_STORAGE_KEY);

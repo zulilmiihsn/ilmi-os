@@ -34,7 +34,10 @@ test.describe('new macOS stock apps (Weather, Reminders, TextEdit, Activity Moni
 		const reminders = page.locator('.reminders-app');
 		await expect(reminders).toBeVisible({ timeout: 10000 });
 
-		await reminders.getByRole('button', { name: /New Reminder/i }).first().click();
+		await reminders
+			.getByRole('button', { name: /New Reminder/i })
+			.first()
+			.click();
 		const form = reminders.getByRole('form', { name: 'New reminder' });
 		await form.getByLabel('Reminder title').fill('Ship iLmi macOS update');
 		await form.getByRole('button', { name: 'Add' }).click();
@@ -92,9 +95,9 @@ test.describe('new macOS stock apps (Weather, Reminders, TextEdit, Activity Moni
 		await page.reload();
 		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
 		await expect(page.locator('.textedit-app')).toBeVisible({ timeout: 10000 });
-		await expect(page.locator('.textedit-app').getByLabel('Document editor for welcome.txt')).toHaveValue(
-			updatedContent
-		);
+		await expect(
+			page.locator('.textedit-app').getByLabel('Document editor for welcome.txt')
+		).toHaveValue(updatedContent);
 	});
 
 	test('Activity Monitor lists running apps, inspects Storage, and Force Quits Calculator', async ({

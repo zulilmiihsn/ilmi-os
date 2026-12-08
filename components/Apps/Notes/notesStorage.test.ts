@@ -1,19 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { decodeNotes, readLegacyNotes, resolveInitialNotes } from './hooks/useNotes';
-import { formatNoteTimestamp } from './hooks/notesStorage';
-
-function installMemoryStorage() {
-	const storage = new Map<string, string>();
-	globalThis.localStorage = {
-		getItem: (key: string) => storage.get(key) || null,
-		setItem: (key: string, value: string) => storage.set(key, value),
-		removeItem: (key: string) => storage.delete(key),
-		clear: () => storage.clear(),
-		key: (index: number) => Array.from(storage.keys())[index] || null,
-		length: storage.size,
-	} as unknown as Storage;
-	(globalThis as unknown as { window: unknown }).window = globalThis;
-}
+import { formatNoteTimestamp } from './notesStorage';
+import { installMemoryStorage } from '@/utils/testStorage';
 
 describe('decodeNotes (Tahap 2)', () => {
 	it('accepts an empty array as a valid empty collection', () => {
@@ -151,8 +139,15 @@ describe('resolveInitialNotes (Tahap 2 hook logic)', () => {
 });
 
 describe('readLegacyNotes (Tahap 6)', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		installMemoryStorage();
+		({ restore: restoreStorage } = installMemoryStorage());
+	});
+
+	afterEach(() => {
+		restoreStorage?.();
+		restoreStorage = null;
 	});
 
 	it('decodes the pre-v1 raw array without touching the new key', () => {
@@ -168,15 +163,9 @@ describe('readLegacyNotes (Tahap 6)', () => {
 		expect(readLegacyNotes()).toBeNull();
 		globalThis.localStorage.setItem('notes', '{broken');
 		expect(readLegacyNotes()).toBeNull();
-		const browser = {};
-		Object.defineProperty(browser, 'localStorage', {
-			get() {
-				throw new DOMException('Denied', 'SecurityError');
-			},
-		});
-		vi.stubGlobal('window', browser);
+		restoreStorage?.();
+		({ restore: restoreStorage } = installMemoryStorage({ hostileGetter: true }));
 		expect(readLegacyNotes()).toBeNull();
-		vi.unstubAllGlobals();
 	});
 });
 

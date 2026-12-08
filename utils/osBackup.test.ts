@@ -43,7 +43,10 @@ describe('osBackup (Time Machine backup, restore, factory reset)', () => {
 	});
 
 	it('exports only present allowlisted keys in a versioned envelope', () => {
-		localStorage.setItem('settings-storage', JSON.stringify({ state: { darkMode: true }, version: 1 }));
+		localStorage.setItem(
+			'settings-storage',
+			JSON.stringify({ state: { darkMode: true }, version: 1 })
+		);
 		localStorage.setItem('ilmi:notes:v1', JSON.stringify([{ id: 'n1', title: 'Hello' }]));
 		localStorage.setItem('unrelated_third_party_key', 'should-not-be-exported');
 
@@ -85,7 +88,7 @@ describe('osBackup (Time Machine backup, restore, factory reset)', () => {
 			exportedAt: new Date().toISOString(),
 			keys: {
 				'settings-storage': '{}',
-				'evil_injected_key': 'pwned',
+				evil_injected_key: 'pwned',
 			},
 		});
 		expect(unknownKey.ok).toBe(false);
@@ -103,15 +106,9 @@ describe('osBackup (Time Machine backup, restore, factory reset)', () => {
 	it('rejects invalid envelopes, non-string values, and values exceeding 2 MB', () => {
 		expect(validateOsBackup(null).ok).toBe(false);
 		expect(validateOsBackup([]).ok).toBe(false);
-		expect(
-			validateOsBackup({ app: 'Other OS', version: 1, keys: {} }).ok
-		).toBe(false);
-		expect(
-			validateOsBackup({ app: OS_BACKUP_APP, version: 2, keys: {} }).ok
-		).toBe(false);
-		expect(
-			validateOsBackup({ app: OS_BACKUP_APP, version: 1, keys: [] }).ok
-		).toBe(false);
+		expect(validateOsBackup({ app: 'Other OS', version: 1, keys: {} }).ok).toBe(false);
+		expect(validateOsBackup({ app: OS_BACKUP_APP, version: 2, keys: {} }).ok).toBe(false);
+		expect(validateOsBackup({ app: OS_BACKUP_APP, version: 1, keys: [] }).ok).toBe(false);
 		expect(
 			validateOsBackup({
 				app: OS_BACKUP_APP,
@@ -124,7 +121,7 @@ describe('osBackup (Time Machine backup, restore, factory reset)', () => {
 		const oversizeResult = validateOsBackup({
 			app: OS_BACKUP_APP,
 			version: 1,
-			keys: { 'camera_photos': oversized },
+			keys: { camera_photos: oversized },
 		});
 		expect(oversizeResult.ok).toBe(false);
 	});
@@ -183,10 +180,50 @@ describe('osBackup (Time Machine backup, restore, factory reset)', () => {
 		for (const key of OS_BACKUP_ALLOWED_KEYS) {
 			localStorage.setItem(key, 'value');
 		}
+		localStorage.setItem('ilmi:cloud:identity:v1', '{"version":1,"data":{"handle":"me"}}');
 		expect(factoryResetOs()).toBe(true);
 		for (const key of OS_BACKUP_ALLOWED_KEYS) {
 			expect(localStorage.getItem(key)).toBeNull();
 		}
+		expect(localStorage.getItem('ilmi:cloud:identity:v1')).toBeNull();
 		expect(formatBackupFilename(new Date(2026, 4, 9))).toBe('ilmi-os-backup-2026-05-09.json');
+	});
+
+	it('includes contacts, flappy, saved music, voice memos, and weather unit in backups while keeping cloud identity out of exports', () => {
+		const extraAllowedKeys = [
+			'ilmi:contacts:v1',
+			'ilmi:flappy:best:v1',
+			'ilmi_music_saved_tracks_v1',
+			'ilmi:voicememos:v1',
+			'ilmi:weather-unit:v1',
+		] as const;
+
+		for (const key of extraAllowedKeys) {
+			expect(OS_BACKUP_ALLOWED_KEYS).toContain(key);
+			localStorage.setItem(key, `payload:${key}`);
+		}
+		localStorage.setItem('ilmi:cloud:identity:v1', '{"secret":"sync-key"}');
+
+		const backup = exportOsBackup();
+		for (const key of extraAllowedKeys) {
+			expect(backup.keys[key]).toBe(`payload:${key}`);
+		}
+		expect(backup.keys['ilmi:cloud:identity:v1']).toBeUndefined();
+
+		const identityImport = validateOsBackup({
+			app: OS_BACKUP_APP,
+			version: OS_BACKUP_VERSION,
+			exportedAt: new Date().toISOString(),
+			keys: { 'ilmi:cloud:identity:v1': '{"secret":"sync-key"}' },
+		});
+		expect(identityImport.ok).toBe(false);
+
+		expect(factoryResetOs()).toBe(true);
+		expect(localStorage.getItem('ilmi:cloud:identity:v1')).toBeNull();
+		const restored = importOsBackup(JSON.stringify(backup));
+		expect(restored).toEqual({ ok: true, restoredCount: extraAllowedKeys.length });
+		for (const key of extraAllowedKeys) {
+			expect(localStorage.getItem(key)).toBe(`payload:${key}`);
+		}
 	});
 });

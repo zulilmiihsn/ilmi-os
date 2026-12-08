@@ -1,19 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
-
-async function bootMobile(page: Page) {
-	await page.goto('/');
-	await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
-}
-
-async function openMobileApp(page: Page, appId: string, rootSelector: string) {
-	await page.locator(`[data-app-id="${appId}"]`).first().tap();
-	const app = page.locator(rootSelector);
-	await expect(app).toBeVisible({ timeout: 10000 });
-	return app;
-}
+import { test, expect } from '@playwright/test';
+import { MOBILE_VIEWPORT, bootMobile, openMobileApp } from './helpers';
 
 test.describe('iOS stock apps (Contacts, Voice Memos, Compass)', () => {
-	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	test.use({ viewport: MOBILE_VIEWPORT, hasTouch: true, isMobile: true });
 
 	test('Contacts: My Card, create contact, search filter, detail Share Contact, and persist across reload', async ({
 		page,
@@ -22,7 +11,9 @@ test.describe('iOS stock apps (Contacts, Voice Memos, Compass)', () => {
 		const contacts = await openMobileApp(page, 'contacts', '.contacts-app');
 
 		// My Card is rendered at the top of the list.
-		await expect(contacts.getByRole('button', { name: /Zul Ilmi Ihsan.*My Card/i }).first()).toBeVisible();
+		await expect(
+			contacts.getByRole('button', { name: /Zul Ilmi Ihsan.*My Card/i }).first()
+		).toBeVisible();
 
 		// Create a new contact via the scoped modal sheet.
 		await contacts.getByRole('button', { name: 'Add Contact' }).first().click();
@@ -37,11 +28,17 @@ test.describe('iOS stock apps (Contacts, Voice Memos, Compass)', () => {
 
 		// Saving opens the new contact poster directly; verify email + Share Contact action.
 		await expect(contacts.getByText('nadia@ilmi.dev').first()).toBeVisible();
-		await contacts.getByRole('button', { name: /Share Contact/i }).first().click();
+		await contacts
+			.getByRole('button', { name: /Share Contact/i })
+			.first()
+			.click();
 		await expect(contacts.getByRole('status').first()).toBeVisible();
 
 		// Navigate back to the Contacts list, filter via Search, then clear search.
-		await contacts.getByRole('button', { name: /Contacts/i }).first().click();
+		await contacts
+			.getByRole('button', { name: /Contacts/i })
+			.first()
+			.click();
 		const search = contacts.getByLabel('Search contacts').first();
 		await expect(search).toBeVisible();
 		await search.fill('Nadia');

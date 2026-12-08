@@ -35,7 +35,10 @@ test.describe('iOS Share Studio & Camera Photo Booth upgrades', () => {
 		await expect(photos).toBeVisible({ timeout: 10000 });
 
 		// Open seeded photo in PhotoViewerModal
-		await photos.getByRole('button', { name: /Open photo from/i }).first().click();
+		await photos
+			.getByRole('button', { name: /Open photo from/i })
+			.first()
+			.click();
 		const viewer = photos.getByRole('dialog', { name: 'Photo preview' });
 		await expect(viewer).toBeVisible();
 
@@ -112,7 +115,10 @@ test.describe('iOS Share Studio & Camera Photo Booth upgrades', () => {
 
 		// Switch to 4-Strip mode and pick Receipt theme
 		await camera.getByRole('tab', { name: '4-Strip' }).click();
-		await expect(camera.getByRole('tab', { name: '4-Strip' })).toHaveAttribute('aria-selected', 'true');
+		await expect(camera.getByRole('tab', { name: '4-Strip' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
 	});
 });
 
@@ -144,7 +150,10 @@ test.describe('iOS Share Studio mobile layout hygiene', () => {
 		const photos = page.locator('.photos');
 		await expect(photos).toBeVisible({ timeout: 15000 });
 
-		await photos.getByRole('button', { name: /Open photo from/i }).first().click();
+		await photos
+			.getByRole('button', { name: /Open photo from/i })
+			.first()
+			.click();
 		const viewer = photos.getByRole('dialog', { name: 'Photo preview' });
 		await expect(viewer).toBeVisible();
 
@@ -153,7 +162,9 @@ test.describe('iOS Share Studio mobile layout hygiene', () => {
 		await expect(studio).toBeVisible();
 
 		// Title is never truncated and Lock Screen tab stays single-line
-		const titleOverflow = await studio.locator('h2').evaluate(el => el.scrollWidth > el.clientWidth + 1);
+		const titleOverflow = await studio
+			.locator('h2')
+			.evaluate(el => el.scrollWidth > el.clientWidth + 1);
 		expect(titleOverflow).toBe(false);
 
 		const lockTabBox = await studio.getByRole('tab', { name: 'Lock Screen' }).boundingBox();

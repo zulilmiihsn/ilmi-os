@@ -1,9 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-
-async function bootDesktop(page: Page) {
-	await page.goto('/');
-	await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
-}
+import { DESKTOP_VIEWPORT, bootDesktop } from './helpers';
 
 async function openMessages(page: Page) {
 	await page.getByRole('button', { name: 'Launch Messages' }).click();
@@ -21,7 +17,7 @@ async function openPhone(page: Page) {
 }
 
 test.describe('communications apps (Messages & Phone)', () => {
-	test.use({ viewport: { width: 1440, height: 900 } });
+	test.use({ viewport: DESKTOP_VIEWPORT });
 
 	test('Messages: filter, send, Escape back, compose new thread, and persist across reload', async ({
 		page,
@@ -163,8 +159,12 @@ test.describe('communications apps (Messages & Phone)', () => {
 		// Selecting an email keeps resting swipe actions unmounted (no bleed-through).
 		const firstRow = mail.locator('[data-mail-pane="list"] [role="button"]').first();
 		await firstRow.click();
-		await expect(mail.locator('[data-mail-pane="list"]').getByRole('button', { name: 'Archive' })).toHaveCount(0);
-		await expect(mail.locator('[data-mail-pane="list"]').getByRole('button', { name: 'Trash' })).toHaveCount(0);
+		await expect(
+			mail.locator('[data-mail-pane="list"]').getByRole('button', { name: 'Archive' })
+		).toHaveCount(0);
+		await expect(
+			mail.locator('[data-mail-pane="list"]').getByRole('button', { name: 'Trash' })
+		).toHaveCount(0);
 
 		// Drag first splitter (mailboxes <-> list) right by +60px.
 		const mailboxesPane = mail.locator('[data-mail-pane="mailboxes"]');
@@ -237,7 +237,8 @@ test.describe('communications apps (Messages & Phone)', () => {
 		await messages.getByLabel('Recipient').fill('friend@ilmi.os');
 		await messages.getByLabel('Message text').fill('Ping live user');
 		await messages.getByRole('button', { name: 'Send message' }).click();
-		await expect(messages.getByRole('alert')).toContainText('NEXT_PUBLIC_SUPABASE_URL');
+		await expect(messages.getByRole('alert')).toContainText('cloud sync is not configured');
+		await expect(messages.getByRole('alert')).not.toContainText('NEXT_PUBLIC_SUPABASE_URL');
 
 		// Mail Compose reflects updated handle from Settings and preserves draft when live relay is unconfigured.
 		await page.getByRole('button', { name: 'Launch Mail' }).click();
@@ -251,7 +252,8 @@ test.describe('communications apps (Messages & Phone)', () => {
 		await dialog.getByLabel('Subject').fill('Live test');
 		await dialog.getByLabel('Message body').fill('Draft stays intact');
 		await dialog.getByRole('button', { name: 'Send', exact: true }).click();
-		await expect(dialog.getByRole('alert')).toContainText('NEXT_PUBLIC_SUPABASE_URL');
+		await expect(dialog.getByRole('alert')).toContainText('cloud sync is not configured');
+		await expect(dialog.getByRole('alert')).not.toContainText('NEXT_PUBLIC_SUPABASE_URL');
 		await expect(dialog.getByLabel('Message body')).toHaveValue('Draft stays intact');
 
 		// Notes renders the Shared section and surfaces honest error when publishing without Supabase keys.
@@ -260,6 +262,7 @@ test.describe('communications apps (Messages & Phone)', () => {
 		await expect(notes).toBeVisible({ timeout: 10000 });
 		await expect(notes.getByRole('heading', { name: 'Shared' })).toBeVisible();
 		await notes.getByRole('button', { name: 'New Shared Note' }).click();
-		await expect(notes.getByRole('alert')).toContainText('NEXT_PUBLIC_SUPABASE_URL');
+		await expect(notes.getByRole('alert')).toContainText('cloud sync is not configured');
+		await expect(notes.getByRole('alert')).not.toContainText('NEXT_PUBLIC_SUPABASE_URL');
 	});
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APPLICATIONS_FOLDER_ID, TRASH_FOLDER_ID, type FileItem } from '../../../utils/fileSystem';
+import { APPLICATIONS_FOLDER_ID, TRASH_FOLDER_ID, type FileItem } from '@/utils/fileSystem';
 import {
 	OPEN_APP_EVENT,
 	TEXTEDIT_APP_ID,
@@ -58,21 +58,13 @@ function makeFile(overrides: Partial<FileItem> = {}): FileItem {
 }
 
 describe('textEditBridge', () => {
-	const globalHolder = globalThis as unknown as Record<string, unknown>;
-	let prevWindow: unknown;
-
 	beforeEach(() => {
-		prevWindow = globalHolder.window;
 		consumePendingTextEditFile();
 	});
 
 	afterEach(() => {
 		consumePendingTextEditFile();
-		if (prevWindow === undefined) {
-			delete globalHolder.window;
-		} else {
-			globalHolder.window = prevWindow;
-		}
+		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
 	});
 
@@ -111,7 +103,7 @@ describe('textEditBridge', () => {
 	describe('pending file and bridge events', () => {
 		it('stores pending fileId, consumes it once, and dispatches open events', () => {
 			const { fakeWindow, dispatched } = createFakeWindow();
-			globalHolder.window = fakeWindow;
+			vi.stubGlobal('window', fakeWindow);
 
 			const received: string[] = [];
 			const stop = subscribeTextEditOpen(fileId => {
@@ -136,7 +128,7 @@ describe('textEditBridge', () => {
 
 		it('ignores blank fileIds', () => {
 			const { fakeWindow, dispatched } = createFakeWindow();
-			globalHolder.window = fakeWindow;
+			vi.stubGlobal('window', fakeWindow);
 
 			requestOpenFileInTextEdit('   ');
 			expect(dispatched).toEqual([]);
@@ -144,7 +136,7 @@ describe('textEditBridge', () => {
 		});
 
 		it('is safe when window is unavailable (SSR)', () => {
-			delete globalHolder.window;
+			vi.stubGlobal('window', undefined);
 
 			const stop = subscribeTextEditOpen(() => {});
 			expect(() => stop()).not.toThrow();

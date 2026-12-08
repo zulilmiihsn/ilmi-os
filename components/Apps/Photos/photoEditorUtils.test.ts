@@ -20,9 +20,9 @@ describe('photoEditorUtils', () => {
 				preset: 'noir',
 			})
 		).toBe('brightness(150%) contrast(50%) saturate(0%) grayscale(100%)');
-		expect(buildEditorCssFilter({ ...DEFAULT_PHOTO_EDIT, ...PHOTO_EDIT_PRESETS.warm, preset: 'warm' })).toContain(
-			'sepia(24%)'
-		);
+		expect(
+			buildEditorCssFilter({ ...DEFAULT_PHOTO_EDIT, ...PHOTO_EDIT_PRESETS.warm, preset: 'warm' })
+		).toContain('sepia(24%)');
 	});
 
 	it('detects whether any edits are active', () => {

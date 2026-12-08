@@ -1,35 +1,26 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createJSONStorage } from 'zustand/middleware';
-import { WINDOW } from '../constants';
+import { WINDOW } from '@/constants';
+import { installMemoryStorage } from '@/utils/testStorage';
 import { useAppsStore } from './apps';
 import { useSettingsStore } from './settings';
 import { WINDOWS_STORAGE_KEY, useWindowsStore } from './windows';
 
-function installBrowserEnv(innerWidth = 1440, innerHeight = 900) {
-	const backing = new Map<string, string>();
-	const storage = {
-		getItem: (key: string) => backing.get(key) ?? null,
-		setItem: (key: string, value: string) => {
-			backing.set(key, value);
-		},
-		removeItem: (key: string) => {
-			backing.delete(key);
-		},
-		clear: () => backing.clear(),
-		key: (index: number) => Array.from(backing.keys())[index] ?? null,
-		get length() {
-			return backing.size;
-		},
-	} as unknown as Storage;
-	vi.stubGlobal('localStorage', storage);
-	vi.stubGlobal('window', { localStorage: storage, innerWidth, innerHeight });
-	useSettingsStore.persist?.setOptions({
-		storage: createJSONStorage(() => storage),
-	});
-	return backing;
-}
-
 describe('windows session restore & persistence', () => {
+	let restoreStorage: (() => void) | null = null;
+
+	function installBrowserEnv(innerWidth = 1440, innerHeight = 900) {
+		restoreStorage?.();
+		const installed = installMemoryStorage({
+			windowProps: { innerWidth, innerHeight },
+		});
+		restoreStorage = installed.restore;
+		useSettingsStore.persist?.setOptions({
+			storage: createJSONStorage(() => installed.storage),
+		});
+		return installed.map;
+	}
+
 	beforeEach(() => {
 		installBrowserEnv(1440, 900);
 		useSettingsStore.setState({ reopenWindows: true });
@@ -44,8 +35,10 @@ describe('windows session restore & persistence', () => {
 	});
 
 	afterEach(() => {
-		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
+		vi.restoreAllMocks();
 	});
 
 	it('persists open windows and restores windows, activeWindowId, nextZIndex, and running apps', () => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SAVED_TRACKS_KEY, type DemoTrack } from '../components/Apps/Music/library';
+import { installMemoryStorage } from '../utils/testStorage';
 
 const playTrackMock = vi.fn();
 const stopPlaybackMock = vi.fn();
@@ -37,34 +38,14 @@ const SAVED_FIXTURES: DemoTrack[] = [
 ];
 
 describe('nowPlaying store', () => {
-	const holder = globalThis as unknown as {
-		window?: unknown;
-		localStorage?: Storage;
-	};
-	const origWindow = holder.window;
-	const origStorage = holder.localStorage;
-	const storageMap = new Map<string, string>();
+	let restoreStorage: (() => void) | null = null;
 
 	beforeEach(() => {
 		playTrackMock.mockReset();
 		stopPlaybackMock.mockReset();
-		storageMap.clear();
-		storageMap.set(SAVED_TRACKS_KEY, JSON.stringify(SAVED_FIXTURES));
-		holder.localStorage = {
-			getItem: (k: string) => storageMap.get(k) ?? null,
-			setItem: (k: string, v: string) => {
-				storageMap.set(k, v);
-			},
-			removeItem: (k: string) => {
-				storageMap.delete(k);
-			},
-			clear: () => storageMap.clear(),
-			key: (i: number) => Array.from(storageMap.keys())[i] ?? null,
-			get length() {
-				return storageMap.size;
-			},
-		} as Storage;
-		holder.window = holder;
+		({ restore: restoreStorage } = installMemoryStorage({
+			initial: { [SAVED_TRACKS_KEY]: JSON.stringify(SAVED_FIXTURES) },
+		}));
 		useNowPlayingStore.setState({
 			currentTrack: null,
 			isPlaying: false,
@@ -75,10 +56,8 @@ describe('nowPlaying store', () => {
 	});
 
 	afterEach(() => {
-		if (origWindow === undefined) delete holder.window;
-		else holder.window = origWindow;
-		if (origStorage === undefined) delete holder.localStorage;
-		else holder.localStorage = origStorage;
+		restoreStorage?.();
+		restoreStorage = null;
 	});
 
 	it('ignores superseded playTrack resolutions so stale durations never overwrite active track', async () => {

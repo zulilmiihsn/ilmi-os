@@ -206,9 +206,7 @@ describe('calculator history persistence', () => {
 		expect(loaded.status).toBe('valid');
 		expect(loaded.data).toHaveLength(MAX_CALC_HISTORY_ENTRIES);
 		expect(loaded.data[0]).toEqual({ id: 'calc-1', expression: '0 + 1 =', result: 1 });
-		expect(loaded.data[MAX_CALC_HISTORY_ENTRIES - 1]?.id).toBe(
-			`calc-${MAX_CALC_HISTORY_ENTRIES}`
-		);
+		expect(loaded.data[MAX_CALC_HISTORY_ENTRIES - 1]?.id).toBe(`calc-${MAX_CALC_HISTORY_ENTRIES}`);
 	});
 
 	it('locks writes and preserves corrupted storage payloads untouched', () => {
@@ -224,9 +222,7 @@ describe('calculator history persistence', () => {
 		for (const raw of invalidPayloads) {
 			backing.set(CALC_HISTORY_STORAGE_KEY, raw);
 			expect(loadCalcHistoryResult()).toEqual({ status: 'corrupted', data: [] });
-			expect(
-				saveCalcHistory([{ id: 'calc-9', expression: '2 + 2 =', result: 4 }])
-			).toBe(false);
+			expect(saveCalcHistory([{ id: 'calc-9', expression: '2 + 2 =', result: 4 }])).toBe(false);
 			expect(backing.get(CALC_HISTORY_STORAGE_KEY)).toBe(raw);
 		}
 	});

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	LIKED_KEY,
 	SAVED_TRACKS_KEY,
@@ -159,37 +160,16 @@ describe('music queue', () => {
 });
 
 describe('music liked storage status', () => {
-	const holder = globalThis as unknown as {
-		window?: unknown;
-		localStorage?: Storage;
-	};
-	const origWindow = holder.window;
-	const origStorage = holder.localStorage;
+	let restoreStorage: (() => void) | null = null;
 
 	afterEach(() => {
-		if (origWindow === undefined) delete holder.window;
-		else holder.window = origWindow;
-		if (origStorage === undefined) delete holder.localStorage;
-		else holder.localStorage = origStorage;
+		restoreStorage?.();
+		restoreStorage = null;
 	});
 
 	it('distinguishes absent, ok, and invalid liked payloads without overwriting', () => {
-		const map = new Map<string, string>();
-		holder.localStorage = {
-			getItem: (k: string) => map.get(k) ?? null,
-			setItem: (k: string, v: string) => {
-				map.set(k, v);
-			},
-			removeItem: (k: string) => {
-				map.delete(k);
-			},
-			clear: () => map.clear(),
-			key: (i: number) => Array.from(map.keys())[i] ?? null,
-			get length() {
-				return map.size;
-			},
-		} as Storage;
-		holder.window = holder;
+		const { map, restore } = installMemoryStorage();
+		restoreStorage = restore;
 
 		expect(loadLikedResult()).toEqual({ liked: [], status: 'absent' });
 
@@ -205,22 +185,8 @@ describe('music liked storage status', () => {
 	});
 
 	it('persists and validates saved Apple Music favorite track metadata without overwriting invalid storage', () => {
-		const map = new Map<string, string>();
-		holder.localStorage = {
-			getItem: (k: string) => map.get(k) ?? null,
-			setItem: (k: string, v: string) => {
-				map.set(k, v);
-			},
-			removeItem: (k: string) => {
-				map.delete(k);
-			},
-			clear: () => map.clear(),
-			key: (i: number) => Array.from(map.keys())[i] ?? null,
-			get length() {
-				return map.size;
-			},
-		} as Storage;
-		holder.window = holder;
+		const { map, restore } = installMemoryStorage();
+		restoreStorage = restore;
 
 		expect(loadSavedTracksResult()).toEqual({ tracks: [], status: 'absent' });
 
@@ -245,10 +211,9 @@ describe('music liked storage status', () => {
 			const loaded = loadSavedTracksResult();
 			expect(loaded.status).toBe('ok');
 			expect(loaded.tracks).toEqual([itunesTrack]);
-			expect(resolveFavoriteTracks(['itunes-1', 'local-1', 'itunes-1'], [loaded.tracks, [localTrack]])).toEqual([
-				itunesTrack,
-				localTrack,
-			]);
+			expect(
+				resolveFavoriteTracks(['itunes-1', 'local-1', 'itunes-1'], [loaded.tracks, [localTrack]])
+			).toEqual([itunesTrack, localTrack]);
 		}
 	});
 });

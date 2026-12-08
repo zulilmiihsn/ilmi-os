@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-	createFile,
-	createFolder,
-	loadFileSystem,
-	resetFileSystem,
-} from '../../../utils/fileSystem';
+import { createFile, createFolder, loadFileSystem, resetFileSystem } from '@/utils/fileSystem';
+import { installMemoryStorage } from '@/utils/testStorage';
 import { runTerminalCommand, type OutputLine } from './terminalCommands';
 
 interface CapturedOutput {
@@ -43,40 +39,24 @@ function createHarness(initialFolderId: string | null = null, shellUser?: string
 }
 
 describe('terminalCommands', () => {
-	const holder = globalThis as unknown as { window?: unknown; localStorage?: Storage };
-	const origWindow = holder.window;
-	const origStorage = holder.localStorage;
+	let restoreStorage: (() => void) | null = null;
 
 	beforeEach(() => {
-		const map = new Map<string, string>();
-		const storage = {
-			getItem: (k: string) => (map.has(k) ? (map.get(k) ?? null) : null),
-			setItem: (k: string, v: string) => {
-				map.set(k, v);
+		({ restore: restoreStorage } = installMemoryStorage({
+			windowProps: {
+				dispatchEvent: vi.fn(),
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
 			},
-			removeItem: (k: string) => {
-				map.delete(k);
-			},
-			clear: () => map.clear(),
-			key: (i: number) => Array.from(map.keys())[i] ?? null,
-			get length() {
-				return map.size;
-			},
-		} as unknown as Storage;
-		holder.localStorage = storage;
-		holder.window = {
-			localStorage: storage,
-			dispatchEvent: vi.fn(),
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn(),
-		};
+		}));
 		resetFileSystem();
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
-		holder.window = origWindow;
-		holder.localStorage = origStorage;
 	});
 
 	it('matches shellUser in pwd and whoami with safe default user', () => {
@@ -92,9 +72,7 @@ describe('terminalCommands', () => {
 
 		customShell.run('cd Documents');
 		customShell.run('pwd');
-		expect(customShell.outputs[customShell.outputs.length - 1]?.text).toBe(
-			'/Users/ilmi/Documents'
-		);
+		expect(customShell.outputs[customShell.outputs.length - 1]?.text).toBe('/Users/ilmi/Documents');
 	});
 
 	it('supports ls flags (-l, -a, -la) and rejects unknown options', () => {

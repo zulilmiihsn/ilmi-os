@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { installMemoryStorage } from '@/utils/testStorage';
 import {
 	decodeEmails,
 	loadEmails,
@@ -8,26 +9,17 @@ import {
 	SEED_EMAILS,
 } from './utils';
 
-function installMemoryStorage() {
-	const storage = new Map<string, string>();
-	globalThis.localStorage = {
-		getItem: (key: string) => storage.get(key) || null,
-		setItem: (key: string, value: string) => storage.set(key, value),
-		removeItem: (key: string) => storage.delete(key),
-		clear: () => storage.clear(),
-		key: (index: number) => Array.from(storage.keys())[index] || null,
-		length: storage.size,
-	} as unknown as Storage;
-	(globalThis as unknown as { window: unknown }).window = globalThis;
-	return storage;
-}
-
 describe('mail storage (Tahap 2)', () => {
+	let restoreStorage: (() => void) | null = null;
+
 	beforeEach(() => {
-		installMemoryStorage();
+		({ restore: restoreStorage } = installMemoryStorage());
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
+		restoreStorage?.();
+		restoreStorage = null;
 		vi.restoreAllMocks();
 	});
 
@@ -65,16 +57,10 @@ describe('mail storage (Tahap 2)', () => {
 	it('falls back to seeds without a browser or stored key', () => {
 		expect(loadEmailsResult()).toEqual({ emails: SEED_EMAILS, status: 'absent' });
 		expect(loadEmails()).toEqual(SEED_EMAILS);
-		const holder = globalThis as unknown as Record<string, unknown>;
-		const prevWindow = holder.window;
-		delete holder.window;
-		try {
-			expect(loadEmailsResult()).toEqual({ emails: SEED_EMAILS, status: 'unavailable' });
-			expect(loadEmails()).toEqual(SEED_EMAILS);
-			expect(saveEmails(SEED_EMAILS)).toBe(false);
-		} finally {
-			holder.window = prevWindow;
-		}
+		vi.stubGlobal('window', undefined);
+		expect(loadEmailsResult()).toEqual({ emails: SEED_EMAILS, status: 'unavailable' });
+		expect(loadEmails()).toEqual(SEED_EMAILS);
+		expect(saveEmails(SEED_EMAILS)).toBe(false);
 	});
 
 	it('reports invalid status for corrupt payloads without modifying storage', () => {
