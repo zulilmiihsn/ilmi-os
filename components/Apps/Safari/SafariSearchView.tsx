@@ -50,8 +50,10 @@ export function SafariSearchView({ query, darkMode, onNavigate, onLoaded }: Safa
 
 	return (
 		<div
-			className={`absolute inset-0 overflow-y-auto px-5 md:px-10 py-6 ${
-				darkMode ? 'bg-[#1c1c1e] text-white' : 'bg-[#f9f9fb] text-black'
+			className={`absolute inset-0 overflow-y-auto px-5 @xl:px-10 pt-6 pb-32 @xl:py-6 ${
+				darkMode
+					? 'bg-black @xl:bg-[#1c1c1e] text-white'
+					: 'bg-[#f2f2f7] @xl:bg-[#f9f9fb] text-black'
 			}`}
 		>
 			<div className="max-w-2xl mx-auto space-y-5">
@@ -103,7 +105,7 @@ export function SafariSearchView({ query, darkMode, onNavigate, onLoaded }: Safa
 								onClick={() => onNavigate(item.url)}
 								className={`w-full text-left p-4 rounded-2xl border transition-all active:scale-[0.99] ${
 									darkMode
-										? 'bg-[#2c2c2e]/70 border-white/10 hover:bg-[#2c2c2e]'
+										? 'bg-[#1c1c1e] @xl:bg-[#2c2c2e]/70 border-white/10 hover:bg-[#2c2c2e]'
 										: 'bg-white border-black/5 hover:border-black/15 shadow-xs'
 								}`}
 							>

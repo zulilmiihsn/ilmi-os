@@ -27,16 +27,16 @@ export const SETTINGS_THEME = {
 	light: {
 		bg: 'bg-[#f2f2f7]',
 		text: 'text-black',
-		textSecondary: 'text-gray-500',
-		sectionBg: 'bg-white border border-black/5 @xl:border-black/[0.07]',
-		separator: 'border-gray-100 @xl:border-black/[0.06]',
+		textSecondary: 'text-[#8e8e93]',
+		sectionBg: 'bg-white border border-black/[0.04] @xl:border-black/[0.07]',
+		separator: 'border-[#c6c6c8]/55 @xl:border-black/[0.06]',
 	},
 	dark: {
 		bg: 'bg-black',
 		text: 'text-white',
-		textSecondary: 'text-gray-400',
-		sectionBg: 'bg-[#1c1c1e] @xl:bg-white/[0.05] border border-white/10 @xl:border-white/[0.08]',
-		separator: 'border-white/10 @xl:border-white/[0.08]',
+		textSecondary: 'text-[#8e8e93]',
+		sectionBg: 'bg-[#1c1c1e] @xl:bg-white/[0.05] border border-white/[0.06] @xl:border-white/[0.08]',
+		separator: 'border-[#38383a] @xl:border-white/[0.08]',
 	},
 };
 
@@ -61,27 +61,34 @@ const SETTINGS_ICONS: Record<string, LucideIcon> = {
 export const Section = ({
 	children,
 	title,
+	footer,
 	darkMode,
 	className = '',
 }: {
 	children: React.ReactNode;
 	title?: string;
+	footer?: string;
 	darkMode: boolean;
 	className?: string;
 }) => {
 	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
 	return (
-		<div className={`mb-6 mx-4 sm:mx-6 md:max-w-2xl md:mx-auto @xl:mx-0 @xl:max-w-none @xl:mb-5 ${className}`}>
+		<div className={`mb-5 mx-4 sm:mx-6 md:max-w-2xl md:mx-auto @xl:mx-0 @xl:max-w-none @xl:mb-5 ${className}`}>
 			{title && (
 				<h2
-					className={`text-xs uppercase @xl:normal-case mb-1.5 pl-4 @xl:pl-1 @xl:text-[13px] @xl:font-semibold font-normal tracking-wide @xl:tracking-normal transition-colors ${theme.textSecondary} ${darkMode ? '@xl:text-white/85' : '@xl:text-black/80'}`}
+					className={`text-[12px] uppercase @xl:normal-case mb-1.5 pl-4 @xl:pl-1 @xl:text-[13px] @xl:font-semibold font-normal tracking-wide @xl:tracking-normal transition-colors ${theme.textSecondary} ${darkMode ? '@xl:text-white/85' : '@xl:text-black/80'}`}
 				>
 					{title}
 				</h2>
 			)}
-			<div className={`${theme.sectionBg} rounded-xl @xl:rounded-[10px] overflow-hidden transition-colors`}>
+			<div className={`${theme.sectionBg} rounded-[12px] @xl:rounded-[10px] overflow-hidden transition-colors`}>
 				{children}
 			</div>
+			{footer && (
+				<p className={`mt-1.5 px-4 @xl:px-1 text-[12px] leading-snug ${theme.textSecondary}`}>
+					{footer}
+				</p>
+			)}
 		</div>
 	);
 };
@@ -138,36 +145,40 @@ export const ListItem = ({
 			tabIndex={onClick ? 0 : undefined}
 		>
 			{/* Icon Column */}
-			<div className="pl-4 pr-3 py-3 @xl:py-2.5">
+			<div className="pl-3.5 pr-3 py-2.5 @xl:py-2.5">
 				<div
-					className={`w-7 h-7 @xl:w-6 @xl:h-6 rounded-lg @xl:rounded-[6px] flex items-center justify-center ${iconColor} text-white shadow-xs shrink-0 text-sm`}
+					className={`w-[29px] h-[29px] @xl:w-6 @xl:h-6 rounded-[7px] @xl:rounded-[6px] flex items-center justify-center ${iconColor} text-white shadow-xs shrink-0 text-sm`}
 				>
-					{icon ? icon : ItemIcon ? <ItemIcon aria-hidden="true" size={14} /> : null}
+					{icon ? icon : ItemIcon ? <ItemIcon aria-hidden="true" size={15} className="@xl:w-[13px] @xl:h-[13px]" /> : null}
 				</div>
 			</div>
 
 			{/* Content Column */}
 			<div
-				className={`flex-1 flex items-center justify-between py-3 @xl:py-2.5 pr-4 border-b min-w-0 ${!isLast && showSeparator ? theme.separator : 'border-transparent'} ${isLastDesktop ? '@xl:border-transparent' : ''} transition-colors`}
+				className={`flex-1 flex items-center justify-between py-2.5 @xl:py-2.5 pr-3.5 border-b min-w-0 ${!isLast && showSeparator ? theme.separator : 'border-transparent'} ${isLastDesktop ? '@xl:border-transparent' : ''} transition-colors`}
 			>
 				<div className="min-w-0 pr-2">
-					<span className={`block text-[15px] @xl:text-[13px] ${theme.text} font-normal truncate tracking-tight`}>
+					<span className={`block text-[16px] @xl:text-[13px] ${theme.text} font-normal truncate tracking-[-0.01em]`}>
 						{label}
 					</span>
 					{subtitle && (
-						<span className={`block text-xs @xl:text-[11px] ${theme.textSecondary} mt-0.5 leading-snug`}>
+						<span className={`block text-[12px] @xl:text-[11px] ${theme.textSecondary} mt-0.5 leading-snug`}>
 							{subtitle}
 						</span>
 					)}
 				</div>
 
-				<div className="flex items-center gap-2 shrink-0">
+				<div className="flex items-center gap-1.5 shrink-0">
 					{children}
-					{value && <span className={`${theme.textSecondary} text-sm`}>{value}</span>}
+					{value && (
+						<span className={`${theme.textSecondary} text-[15px] @xl:text-[13px] max-w-[140px] truncate`}>
+							{value}
+						</span>
+					)}
 					{hasArrow && onClick && (
 						<ChevronRight
 							aria-hidden="true"
-							size={15}
+							size={16}
 							strokeWidth={2.2}
 							className="text-[#c7c7cc] dark:text-[#545458]"
 						/>

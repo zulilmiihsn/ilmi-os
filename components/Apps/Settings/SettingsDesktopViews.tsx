@@ -201,6 +201,267 @@ export function AppearanceDesktopExtras({
 	);
 }
 
+export function DisplayPaneView({
+	darkMode,
+	setDarkMode,
+	glassTint,
+	setGlassTint,
+}: {
+	darkMode: boolean;
+	setDarkMode: (dark: boolean) => void;
+	glassTint: number;
+	setGlassTint: (tint: number) => void;
+}) {
+	const { brightness, setBrightness } = useControlCenterStore();
+	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
+	const glassLabel = glassTint === 0 ? 'Clear' : glassTint === 100 ? 'Tinted' : `${glassTint}%`;
+	const glassOpacity = (0.14 + (glassTint / 100) * 0.42).toFixed(2);
+	const glassBlur = Math.round(10 + (glassTint / 100) * 18);
+
+	return (
+		<>
+			<Section title="Appearance" darkMode={darkMode}>
+				<div className="px-6 py-5 flex items-center justify-center gap-10">
+					{/* Light miniature iPhone card */}
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							setDarkMode(false);
+						}}
+						aria-pressed={!darkMode}
+						className="flex flex-col items-center gap-2.5 group active:scale-[0.97] transition-transform"
+					>
+						<span
+							className={`w-[64px] h-[116px] rounded-[14px] p-1.5 flex flex-col justify-between bg-gradient-to-b from-[#dce8f5] via-[#eef2f6] to-[#f8fafc] border shadow-xs transition-all ${
+								!darkMode
+									? 'ring-2 ring-ios-blue border-transparent'
+									: 'border-black/15 dark:border-white/15 opacity-75 group-hover:opacity-100'
+							}`}
+						>
+							<span className="w-6 h-1.5 rounded-full bg-black/75 mx-auto mt-0.5 block" />
+							<span className="text-[11px] font-semibold tracking-tight text-black/80 text-center leading-none">
+								9:41
+							</span>
+							<span className="space-y-1 px-0.5 mb-1">
+								<span className="h-2.5 w-full rounded-[4px] bg-white/95 shadow-2xs block" />
+								<span className="h-2.5 w-4/5 rounded-[4px] bg-white/80 block" />
+							</span>
+							<span className="w-7 h-[2px] rounded-full bg-black/35 mx-auto block" />
+						</span>
+						<span className={`text-[14px] font-normal ${theme.text}`}>Light</span>
+						<span
+							aria-hidden="true"
+							className={`w-5 h-5 rounded-full flex items-center justify-center border transition-colors ${
+								!darkMode
+									? 'bg-ios-blue border-ios-blue text-white'
+									: 'border-[#c7c7cc] dark:border-[#48484a]'
+							}`}
+						>
+							{!darkMode && <Check size={12} strokeWidth={2.6} />}
+						</span>
+					</button>
+
+					{/* Dark miniature iPhone card */}
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							setDarkMode(true);
+						}}
+						aria-pressed={darkMode}
+						className="flex flex-col items-center gap-2.5 group active:scale-[0.97] transition-transform"
+					>
+						<span
+							className={`w-[64px] h-[116px] rounded-[14px] p-1.5 flex flex-col justify-between bg-gradient-to-b from-[#171d29] via-[#1b2230] to-[#111318] border shadow-xs transition-all ${
+								darkMode
+									? 'ring-2 ring-ios-blue border-transparent'
+									: 'border-black/15 dark:border-white/15 opacity-75 group-hover:opacity-100'
+							}`}
+						>
+							<span className="w-6 h-1.5 rounded-full bg-black mx-auto mt-0.5 block" />
+							<span className="text-[11px] font-semibold tracking-tight text-white/90 text-center leading-none">
+								9:41
+							</span>
+							<span className="space-y-1 px-0.5 mb-1">
+								<span className="h-2.5 w-full rounded-[4px] bg-white/15 block" />
+								<span className="h-2.5 w-4/5 rounded-[4px] bg-white/10 block" />
+							</span>
+							<span className="w-7 h-[2px] rounded-full bg-white/40 mx-auto block" />
+						</span>
+						<span className={`text-[14px] font-normal ${theme.text}`}>Dark</span>
+						<span
+							aria-hidden="true"
+							className={`w-5 h-5 rounded-full flex items-center justify-center border transition-colors ${
+								darkMode
+									? 'bg-ios-blue border-ios-blue text-white'
+									: 'border-[#c7c7cc] dark:border-[#48484a]'
+							}`}
+						>
+							{darkMode && <Check size={12} strokeWidth={2.6} />}
+						</span>
+					</button>
+				</div>
+
+				<div className={`border-t ${theme.separator}`}>
+					<div className="px-4 py-2.5 flex items-center justify-between gap-3">
+						<span className={`text-[16px] @xl:text-[13px] ${theme.text}`}>Dark Mode</span>
+						<Toggle
+							checked={darkMode}
+							onChange={setDarkMode}
+							darkMode={darkMode}
+							label="Dark Mode"
+						/>
+					</div>
+				</div>
+			</Section>
+
+			<Section
+				title="Brightness"
+				footer="Adjust screen brightness. Syncs live with Control Center."
+				darkMode={darkMode}
+			>
+				<div className="px-4 py-3 flex items-center gap-3">
+					<Sun aria-hidden="true" size={14} className="text-[#8e8e93] shrink-0" />
+					<input
+						id="settings-brightness-mobile"
+						type="range"
+						min={20}
+						max={100}
+						value={brightness}
+						aria-label="Screen brightness"
+						onChange={e => setBrightness(Number(e.target.value))}
+						className="flex-1 accent-ios-blue cursor-pointer"
+					/>
+					<Sun aria-hidden="true" size={19} className="text-[#8e8e93] shrink-0" />
+				</div>
+			</Section>
+
+			<Section
+				title="Liquid Glass"
+				footer="Adjusts translucency across Control Center, Dock, and floating glass controls."
+				darkMode={darkMode}
+			>
+				<div className="px-4 py-3.5 space-y-3">
+					<div className="flex items-center justify-between">
+						<label
+							htmlFor="settings-glass-tint-mobile"
+							className={`text-[15px] @xl:text-[13px] font-normal ${theme.text}`}
+						>
+							Glass Tint
+						</label>
+						<span className="text-[13px] tabular-nums text-[#8e8e93]">{glassLabel}</span>
+					</div>
+
+					{/* Subtle live surface preview */}
+					<div
+						aria-hidden="true"
+						className="relative h-12 rounded-[10px] overflow-hidden flex items-center justify-center px-3"
+						style={{
+							background: darkMode
+								? 'linear-gradient(125deg, #273449 0%, #1c2433 50%, #2d3748 100%)'
+								: 'linear-gradient(125deg, #b8d4ec 0%, #d8e5f2 50%, #c6d7e6 100%)',
+						}}
+					>
+						<div
+							className={`px-3.5 py-1.5 rounded-full border text-[11px] font-medium tracking-tight ${
+								darkMode
+									? 'border-white/18 text-white/95'
+									: 'border-white/65 text-black/80'
+							}`}
+							style={{
+								backgroundColor: darkMode
+									? `rgba(28, 28, 30, ${glassOpacity})`
+									: `rgba(255, 255, 255, ${glassOpacity})`,
+								WebkitBackdropFilter: `blur(${glassBlur}px) saturate(1.6)`,
+								backdropFilter: `blur(${glassBlur}px) saturate(1.6)`,
+							}}
+						>
+							Liquid Glass · {glassLabel}
+						</div>
+					</div>
+
+					<div className="flex items-center gap-2.5">
+						<span className="text-[12px] text-[#8e8e93] shrink-0">Clear</span>
+						<input
+							id="settings-glass-tint-mobile"
+							type="range"
+							min={0}
+							max={100}
+							value={glassTint}
+							aria-label="Liquid Glass tint"
+							onChange={e => setGlassTint(Number(e.target.value))}
+							className="flex-1 accent-ios-blue cursor-pointer"
+						/>
+						<span className="text-[12px] text-[#8e8e93] shrink-0">Tinted</span>
+					</div>
+				</div>
+			</Section>
+		</>
+	);
+}
+
+export function GeneralPaneView({
+	darkMode,
+	updateState,
+	storageSummary,
+	onOpenAboutDialog,
+	onCheckUpdates,
+	onOpenStorage,
+	onStorageError,
+}: {
+	darkMode: boolean;
+	updateState: 'idle' | 'checking' | 'done';
+	storageSummary: string;
+	onOpenAboutDialog: () => void;
+	onCheckUpdates: () => void;
+	onOpenStorage: () => void;
+	onStorageError?: (msg: string) => void;
+}) {
+	return (
+		<>
+			<Section darkMode={darkMode}>
+				<ListItem
+					label="About"
+					iconClass="info-circle"
+					iconColor="bg-[#8e8e93]"
+					darkMode={darkMode}
+					onClick={onOpenAboutDialog}
+				/>
+				<ListItem
+					label="Software Update"
+					iconClass="gear"
+					iconColor="bg-[#8e8e93]"
+					darkMode={darkMode}
+					value={
+						updateState === 'checking'
+							? 'Checking…'
+							: updateState === 'done'
+								? 'Up to date'
+								: undefined
+					}
+					onClick={onCheckUpdates}
+					isLast
+				/>
+			</Section>
+
+			<Section darkMode={darkMode}>
+				<ListItem
+					label="Storage"
+					iconClass="server"
+					iconColor="bg-[#636366]"
+					darkMode={darkMode}
+					value={storageSummary}
+					onClick={onOpenStorage}
+					isLast
+				/>
+			</Section>
+
+			<TimeMachineResetSection darkMode={darkMode} onStorageError={onStorageError} />
+		</>
+	);
+}
+
 export function WallpaperPaneView({
 	darkMode,
 	wallpaper,

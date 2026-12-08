@@ -163,12 +163,12 @@ export function saveHistory(entries: HistoryEntry[]): boolean {
 	}
 }
 
-/** Seed favorites shown above saved ones. */
+/** Seed favorites shown above saved ones (embed-friendly sites that work inside Safari). */
 export const DEFAULT_FAVORITES = [
-	'https://www.apple.com',
-	'https://developer.apple.com',
-	'https://github.com',
 	'https://id.wikipedia.org',
+	'https://en.wikipedia.org',
+	'https://www.openstreetmap.org/export/embed.html?bbox=117.05,-0.56,117.24,-0.44&layer=mapnik',
+	'https://archive.org',
 ];
 
 export interface WikiSearchResult {
@@ -183,11 +183,49 @@ const FRAME_BLOCKED_HOSTS = [
 	'github.com',
 	'google.com',
 	'youtube.com',
+	'youtu.be',
 	'x.com',
 	'twitter.com',
 	'instagram.com',
 	'facebook.com',
+	'tiktok.com',
+	'linkedin.com',
+	'reddit.com',
+	'whatsapp.com',
+	'discord.com',
+	'netflix.com',
+	'spotify.com',
+	'vercel.com',
+	'openai.com',
+	'chatgpt.com',
+	'notion.so',
 ];
+
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+/** Converts official YouTube watch/short/share URLs into YouTube's sanctioned embed URL. */
+export function resolveEmbeddableUrl(url: string): string | null {
+	try {
+		const parsed = new URL(url);
+		const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+		let videoId: string | null = null;
+		if (host === 'youtu.be') {
+			videoId = parsed.pathname.split('/').filter(Boolean)[0] ?? null;
+		} else if (host === 'youtube.com' || host === 'm.youtube.com') {
+			if (parsed.pathname === '/watch') {
+				videoId = parsed.searchParams.get('v');
+			} else if (parsed.pathname.startsWith('/shorts/') || parsed.pathname.startsWith('/embed/')) {
+				videoId = parsed.pathname.split('/').filter(Boolean)[1] ?? null;
+			}
+		}
+		if (videoId && YOUTUBE_ID_RE.test(videoId)) {
+			return `https://www.youtube.com/embed/${videoId}`;
+		}
+		return null;
+	} catch {
+		return null;
+	}
+}
 
 /** Extracts the search query when a URL is a DuckDuckGo search created by normalizeUrl. */
 export function extractSearchQuery(url: string): string | null {
@@ -204,6 +242,7 @@ export function extractSearchQuery(url: string): string | null {
 
 /** True for popular domains known to send X-Frame-Options / frame-ancestors headers. */
 export function isLikelyFrameBlocked(url: string): boolean {
+	if (resolveEmbeddableUrl(url)) return false;
 	try {
 		const host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
 		return FRAME_BLOCKED_HOSTS.some(h => host === h || host.endsWith(`.${h}`));

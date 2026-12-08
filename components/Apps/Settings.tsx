@@ -31,7 +31,6 @@ import {
 	Section,
 	ListItem,
 	Toggle,
-	WallpaperOption,
 } from './Settings/SettingsPrimitives';
 import { AboutDialog } from './Settings/AboutDialog';
 import { FocusView, NotificationsView, StorageView } from './Settings/SettingsSubViews';
@@ -41,6 +40,8 @@ import {
 	AppearanceDesktopExtras,
 	BatteryPaneView,
 	BluetoothPaneView,
+	DisplayPaneView,
+	GeneralPaneView,
 	WallpaperPaneView,
 	WifiPaneView,
 	type WallpaperPreset,
@@ -54,6 +55,8 @@ import {
 type SettingsPane =
 	| 'root'
 	| 'account'
+	| 'general'
+	| 'display'
 	| 'wallpaper'
 	| 'notifications'
 	| 'focus'
@@ -85,6 +88,8 @@ const WALLPAPERS: WallpaperPreset[] = [
 const MOBILE_PANE_TITLES: Record<SettingsPane, string> = {
 	root: 'Settings',
 	account: 'Apple Account',
+	general: 'General',
+	display: 'Display & Brightness',
 	wallpaper: 'Wallpaper',
 	notifications: 'Notifications',
 	focus: 'Focus',
@@ -98,6 +103,8 @@ const MOBILE_PANE_TITLES: Record<SettingsPane, string> = {
 const DESKTOP_PANE_TITLES: Record<SettingsPane, string> = {
 	root: 'Appearance',
 	account: 'Apple Account',
+	general: 'General',
+	display: 'Display & Brightness',
 	wallpaper: 'Wallpaper',
 	notifications: 'Notifications',
 	focus: 'Focus',
@@ -127,11 +134,11 @@ export default function Settings() {
 		setPasscode,
 		setReopenWindows,
 	} = useSettingsStore();
-	const { focusMode, activeFocus, wifi, bluetooth, lowPowerMode, toggleWifi, toggleBluetooth } =
-		useControlCenterStore();
+	const { focusMode, activeFocus, wifi, bluetooth, lowPowerMode } = useControlCenterStore();
 	const notificationsCount = useNotificationsStore(state => state.notifications.length);
 
 	const [activePane, setActivePane] = useState<SettingsPane>('root');
+	const [parentPane, setParentPane] = useState<SettingsPane>('root');
 	const [searchQuery, setSearchQuery] = useState('');
 	const [sidebarSearch, setSidebarSearch] = useState('');
 	const [showAbout, setShowAbout] = useState(false);
@@ -200,50 +207,6 @@ export default function Settings() {
 		WALLPAPERS.find(wp => wp.src === wallpaper)?.label ?? (isCustomWallpaper ? 'Custom' : 'Wallpaper');
 
 	const q = searchQuery.trim().toLowerCase();
-	const matches = (label: string) => label.toLowerCase().includes(q);
-	const appearanceSectionMatch = Boolean(q) && 'appearance'.includes(q);
-	const connectivitySectionMatch = Boolean(q) && 'connectivity'.includes(q);
-	const generalSectionMatch = Boolean(q) && 'general'.includes(q);
-
-	const showDarkMode = appearanceSectionMatch || matches('Dark Mode');
-	const showLiquidGlass =
-		appearanceSectionMatch || matches('Liquid Glass') || matches('Glass Tint');
-	const showNotifications = appearanceSectionMatch || matches('Notifications');
-	const showFocus = appearanceSectionMatch || matches('Focus');
-	const appearanceVisibleKeys = [
-		showDarkMode ? 'dark' : null,
-		showLiquidGlass ? 'glass' : null,
-		showNotifications ? 'notifications' : null,
-		showFocus ? 'focus' : null,
-	].filter((k): k is string => k !== null);
-	const showAppearance = appearanceVisibleKeys.length > 0;
-
-	const showWifi = connectivitySectionMatch || matches('Wi-Fi');
-	const showBluetooth = connectivitySectionMatch || matches('Bluetooth');
-	const connectivityVisibleKeys = [
-		showWifi ? 'wifi' : null,
-		showBluetooth ? 'bluetooth' : null,
-	].filter((k): k is string => k !== null);
-	const showConnectivity = connectivityVisibleKeys.length > 0;
-	const showBattery =
-		connectivitySectionMatch ||
-		generalSectionMatch ||
-		matches('Battery') ||
-		matches('Low Power Mode');
-
-	const matchingWallpapers = WALLPAPERS.filter(wp => matches(wp.label));
-	const showWallpaper =
-		'wallpaper'.includes(q) || matches('Choose a New Wallpaper') || matchingWallpapers.length > 0;
-
-	const showAboutRow = generalSectionMatch || matches('About');
-	const showUpdateRow = generalSectionMatch || matches('Software Update');
-	const showStorageRow = generalSectionMatch || matches('Storage');
-	const generalVisibleKeys = [
-		showAboutRow ? 'about' : null,
-		showUpdateRow ? 'update' : null,
-		showStorageRow ? 'storage' : null,
-	].filter((k): k is string => k !== null);
-	const showGeneral = generalVisibleKeys.length > 0;
 
 	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
 	const storageSummary = formatStorageSummary(storageBreakdown);
@@ -253,6 +216,116 @@ export default function Settings() {
 			: 'On'
 		: 'Off';
 	const focusSummary = focusMode && activeFocus ? activeFocus : 'Off';
+
+	interface MobileSearchEntry {
+		id: SettingsPane;
+		label: string;
+		subtitle: string;
+		iconClass: string;
+		iconColor: string;
+		value?: string;
+		keywords: string[];
+	}
+
+	const mobileSearchEntries: MobileSearchEntry[] = [
+		{
+			id: 'account',
+			label: userName,
+			subtitle: 'Apple Account, iCloud+ & Passcode',
+			iconClass: 'info-circle',
+			iconColor: 'bg-ios-blue',
+			keywords: ['apple account', 'icloud', 'passcode', 'profile', 'avatar', 'handle', 'recovery'],
+		},
+		{
+			id: 'wifi',
+			label: 'Wi-Fi',
+			subtitle: 'Network & connectivity',
+			iconClass: 'wifi',
+			iconColor: 'bg-ios-blue',
+			value: wifi ? 'iLmi Network' : 'Off',
+			keywords: ['network', 'internet', 'wireless', 'connectivity'],
+		},
+		{
+			id: 'bluetooth',
+			label: 'Bluetooth',
+			subtitle: 'Wireless devices & AirDrop',
+			iconClass: 'bluetooth',
+			iconColor: 'bg-ios-blue',
+			value: bluetooth ? 'On' : 'Off',
+			keywords: ['airdrop', 'wireless', 'devices', 'connectivity'],
+		},
+		{
+			id: 'notifications',
+			label: 'Notifications',
+			subtitle: 'Alerts, banners & test delivery',
+			iconClass: 'bell',
+			iconColor: 'bg-ios-red',
+			value: notificationsSummary,
+			keywords: ['alerts', 'banners', 'delivery', 'notification center'],
+		},
+		{
+			id: 'focus',
+			label: 'Focus',
+			subtitle: 'Do Not Disturb, Work, Personal, Sleep',
+			iconClass: 'moon',
+			iconColor: 'bg-ios-indigo',
+			value: focusSummary,
+			keywords: ['do not disturb', 'dnd', 'work', 'personal', 'sleep'],
+		},
+		{
+			id: 'general',
+			label: 'General',
+			subtitle: 'About, Software Update, Storage & Reset',
+			iconClass: 'gear',
+			iconColor: 'bg-[#8e8e93]',
+			keywords: ['about', 'software update', 'version', 'backup', 'reset', 'time machine'],
+		},
+		{
+			id: 'display',
+			label: 'Display & Brightness',
+			subtitle: 'Appearance, Dark Mode, Brightness & Liquid Glass',
+			iconClass: 'sun',
+			iconColor: 'bg-ios-blue',
+			value: darkMode ? 'Dark' : 'Light',
+			keywords: ['appearance', 'dark mode', 'light mode', 'theme', 'brightness', 'liquid glass', 'glass tint', 'clear', 'tinted'],
+		},
+		{
+			id: 'wallpaper',
+			label: 'Wallpaper',
+			subtitle: 'Choose a New Wallpaper & built-in gallery',
+			iconClass: 'images',
+			iconColor: 'bg-[#30b0c7]',
+			value: currentWallpaperLabel,
+			keywords: ['background', 'big sur', 'dark stream', 'sunset', 'ocean', 'plum', 'aurora', 'custom'],
+		},
+		{
+			id: 'battery',
+			label: 'Battery',
+			subtitle: 'Battery level & Low Power Mode',
+			iconClass: 'battery',
+			iconColor: 'bg-ios-green',
+			value: lowPowerMode ? 'Low Power' : undefined,
+			keywords: ['power', 'energy', 'charging', 'low power mode'],
+		},
+		{
+			id: 'storage',
+			label: 'Storage',
+			subtitle: 'General · Local storage breakdown & photos',
+			iconClass: 'server',
+			iconColor: 'bg-[#636366]',
+			value: storageSummary,
+			keywords: ['files', 'photos', 'notes', 'disk', 'space', 'clear photos', 'backup'],
+		},
+	];
+
+	const filteredMobileEntries = q
+		? mobileSearchEntries.filter(
+				entry =>
+					entry.label.toLowerCase().includes(q) ||
+					entry.subtitle.toLowerCase().includes(q) ||
+					entry.keywords.some(kw => kw.includes(q))
+			)
+		: [];
 
 	const sidebarCategories: SidebarCategory[] = [
 		{
@@ -342,10 +415,18 @@ export default function Settings() {
 			cat.keywords.some(kw => kw.includes(sq))
 	);
 
-	const handleSelectCategory = (id: SettingsPane) => {
+	const handleSelectCategory = (id: SettingsPane, from: SettingsPane = 'root') => {
 		triggerHaptic('light');
 		if (id === 'storage') refreshStorage();
+		setParentPane(from);
 		setActivePane(id);
+	};
+
+	const handleMobileBack = () => {
+		triggerHaptic('light');
+		const target = parentPane;
+		setActivePane(target);
+		setParentPane('root');
 	};
 
 	return (
@@ -557,25 +638,22 @@ export default function Settings() {
 						</div>
 					) : (
 						<div
-							className={`@xl:hidden shrink-0 border-b ${
+							className={`@xl:hidden shrink-0 border-b backdrop-blur-xl ${
 								darkMode
-									? 'bg-[#1c1c1e]/95 border-white/10'
-									: 'bg-[#f2f2f7]/95 border-black/[0.08]'
+									? 'bg-[#1c1c1e]/92 border-white/10'
+									: 'bg-[#f2f2f7]/92 border-black/[0.08]'
 							}`}
 						>
 							<div className="md:max-w-2xl md:mx-auto w-full relative flex items-center justify-center h-11 px-2">
 								<button
 									type="button"
-									onClick={() => {
-										triggerHaptic('light');
-										setActivePane('root');
-									}}
+									onClick={handleMobileBack}
 									className="absolute left-2 inline-flex items-center gap-0.5 text-ios-blue text-[17px] leading-none font-normal active:opacity-60 py-2 pr-2"
 								>
 									<ChevronLeft aria-hidden="true" size={22} strokeWidth={2.2} className="-mr-0.5" />
-									<span>Settings</span>
+									<span>{MOBILE_PANE_TITLES[parentPane]}</span>
 								</button>
-								<h1 className="text-[17px] font-semibold tracking-[-0.02em] truncate px-24 text-center">
+								<h1 className="text-[17px] font-semibold tracking-[-0.02em] truncate px-28 text-center">
 									{MOBILE_PANE_TITLES[activePane]}
 								</h1>
 							</div>
@@ -658,20 +736,55 @@ export default function Settings() {
 							</div>
 						)}
 
-						{activePane === 'wallpaper' && (
-							<WallpaperPaneView
-								darkMode={darkMode}
-								wallpaper={wallpaper}
-								wallpapers={WALLPAPERS}
-								isCustomWallpaper={isCustomWallpaper}
-								onSelectWallpaper={setWallpaper}
-								onPickCustomWallpaper={() => wallpaperInputRef.current?.click()}
-							/>
+						{activePane === 'display' && (
+							<div key="display" className="ios-push-right">
+								<DisplayPaneView
+									darkMode={darkMode}
+									setDarkMode={setDarkMode}
+									glassTint={glassTint}
+									setGlassTint={setGlassTint}
+								/>
+							</div>
 						)}
 
-						{activePane === 'wifi' && <WifiPaneView darkMode={darkMode} />}
+						{activePane === 'general' && (
+							<div key="general" className="ios-push-right">
+								<GeneralPaneView
+									darkMode={darkMode}
+									updateState={updateState}
+									storageSummary={storageSummary}
+									onOpenAboutDialog={() => setShowAbout(true)}
+									onCheckUpdates={checkForUpdates}
+									onOpenStorage={() => handleSelectCategory('storage', 'general')}
+									onStorageError={setSettingsError}
+								/>
+							</div>
+						)}
 
-						{activePane === 'bluetooth' && <BluetoothPaneView darkMode={darkMode} />}
+						{activePane === 'wallpaper' && (
+							<div key="wallpaper" className="ios-push-right">
+								<WallpaperPaneView
+									darkMode={darkMode}
+									wallpaper={wallpaper}
+									wallpapers={WALLPAPERS}
+									isCustomWallpaper={isCustomWallpaper}
+									onSelectWallpaper={setWallpaper}
+									onPickCustomWallpaper={() => wallpaperInputRef.current?.click()}
+								/>
+							</div>
+						)}
+
+						{activePane === 'wifi' && (
+							<div key="wifi" className="ios-push-right">
+								<WifiPaneView darkMode={darkMode} />
+							</div>
+						)}
+
+						{activePane === 'bluetooth' && (
+							<div key="bluetooth" className="ios-push-right">
+								<BluetoothPaneView darkMode={darkMode} />
+							</div>
+						)}
 
 						{activePane === 'battery' && (
 							<div key="battery" className="ios-push-right">
@@ -697,143 +810,40 @@ export default function Settings() {
 						)}
 
 						{activePane === 'about' && (
-							<AboutPaneView
-								darkMode={darkMode}
-								updateState={updateState}
-								onCheckUpdates={checkForUpdates}
-								onOpenAboutDialog={() => setShowAbout(true)}
-								onStorageError={setSettingsError}
-							/>
+							<div key="about" className="ios-push-right">
+								<AboutPaneView
+									darkMode={darkMode}
+									updateState={updateState}
+									onCheckUpdates={checkForUpdates}
+									onOpenAboutDialog={() => setShowAbout(true)}
+									onStorageError={setSettingsError}
+								/>
+							</div>
 						)}
 
 						{activePane === 'root' && (
 							<>
-								{!q && (
-									<div className="@xl:hidden">
-										<button
-											type="button"
-											onClick={() => {
-												triggerHaptic('light');
-												setActivePane('account');
-											}}
-											className="w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] md:w-full md:max-w-2xl mx-4 sm:mx-6 md:mx-auto mb-6 flex items-center gap-4 px-4 py-3 text-left rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/5 dark:border-white/10 cursor-pointer active:scale-[0.99] transition-all"
-										>
-											<div className="relative shrink-0">
-												<div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-br from-ios-blue to-ios-indigo text-white text-xl font-bold shadow-md">
-													{userAvatar ? (
-														// eslint-disable-next-line @next/next/no-img-element
-														<img
-															src={userAvatar}
-															alt={userName}
-															className="w-full h-full object-cover"
-														/>
-													) : (
-														<span>{userName.trim().charAt(0).toUpperCase() || 'U'}</span>
-													)}
-												</div>
-											</div>
-											<div className="flex-1 min-w-0">
-												<h2 className={`text-lg font-semibold tracking-tight truncate ${theme.text}`}>
-													{userName}
-												</h2>
-												<p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-													Apple Account &amp; Passcode
-												</p>
-											</div>
-											<ChevronRight
-												aria-hidden="true"
-												size={15}
-												strokeWidth={2.2}
-												className="text-[#c7c7cc] dark:text-[#545458]"
-											/>
-										</button>
-									</div>
-								)}
-
-								{/* Appearance (Dark Mode toggle remains first .w-[51px].rounded-full switch in DOM) */}
-								{showAppearance && (
+								{/* Desktop-only Appearance toggle (keeps Dark Mode first .w-[51px].rounded-full switch in DOM on desktop) */}
+								<div className="hidden @xl:block">
 									<Section title="Appearance" darkMode={darkMode}>
-										{showDarkMode && (
-											<ListItem
-												label="Dark Mode"
-												iconClass="sun-moon"
-												iconColor="bg-[#3a3a3c]"
-												hasArrow={false}
+										<ListItem
+											label="Dark Mode"
+											iconClass="sun-moon"
+											iconColor="bg-[#3a3a3c]"
+											hasArrow={false}
+											darkMode={darkMode}
+											isLast
+											isLastDesktop
+										>
+											<Toggle
+												checked={darkMode}
+												onChange={toggleDarkMode}
 												darkMode={darkMode}
-												isLast={appearanceVisibleKeys[appearanceVisibleKeys.length - 1] === 'dark'}
-												isLastDesktop
-											>
-												<Toggle
-													checked={darkMode}
-													onChange={toggleDarkMode}
-													darkMode={darkMode}
-													label="Dark Mode"
-												/>
-											</ListItem>
-										)}
-										<div className="@xl:hidden">
-											{showLiquidGlass && (
-												<div
-													className={`px-4 py-3 ${
-														appearanceVisibleKeys[appearanceVisibleKeys.length - 1] !== 'glass'
-															? `border-b ${darkMode ? 'border-[#38383a]' : 'border-[#c6c6c8]/60'}`
-															: ''
-													}`}
-												>
-													<div className="flex items-center justify-between mb-1.5">
-														<label
-															htmlFor="settings-glass-tint-mobile"
-															className={`text-[15px] font-normal ${darkMode ? 'text-white' : 'text-black'}`}
-														>
-															Liquid Glass
-														</label>
-														<span className="text-[13px] tabular-nums text-[#8e8e93]">
-															{glassTint === 0 ? 'Clear' : glassTint === 100 ? 'Tinted' : `${glassTint}%`}
-														</span>
-													</div>
-													<div className="flex items-center gap-2.5">
-														<span className="text-[11px] text-[#8e8e93] shrink-0">Clear</span>
-														<input
-															id="settings-glass-tint-mobile"
-															type="range"
-															min={0}
-															max={100}
-															value={glassTint}
-															aria-label="Liquid Glass tint"
-															onChange={e => setGlassTint(Number(e.target.value))}
-															className="flex-1 accent-ios-blue cursor-pointer"
-														/>
-														<span className="text-[11px] text-[#8e8e93] shrink-0">Tinted</span>
-													</div>
-												</div>
-											)}
-											{showNotifications && (
-												<ListItem
-													label="Notifications"
-													iconClass="bell"
-													iconColor="bg-ios-red"
-													value={notificationsSummary}
-													darkMode={darkMode}
-													onClick={() => setActivePane('notifications')}
-													isLast={
-														appearanceVisibleKeys[appearanceVisibleKeys.length - 1] === 'notifications'
-													}
-												/>
-											)}
-											{showFocus && (
-												<ListItem
-													label="Focus"
-													iconClass="moon"
-													iconColor="bg-ios-indigo"
-													value={focusSummary}
-													darkMode={darkMode}
-													onClick={() => setActivePane('focus')}
-													isLast={appearanceVisibleKeys[appearanceVisibleKeys.length - 1] === 'focus'}
-												/>
-											)}
-										</div>
+												label="Dark Mode"
+											/>
+										</ListItem>
 									</Section>
-								)}
+								</div>
 
 								{/* Desktop-only Appearance cards (Light/Dark preview, Liquid Glass, Brightness, Desktop Wallpaper) */}
 								<AppearanceDesktopExtras
@@ -843,166 +853,149 @@ export default function Settings() {
 									setGlassTint={setGlassTint}
 									wallpaper={wallpaper}
 									wallpaperLabel={currentWallpaperLabel}
-									onOpenWallpaper={() => setActivePane('wallpaper')}
+									onOpenWallpaper={() => handleSelectCategory('wallpaper')}
 								/>
 
-								{/* Mobile-only root sections (Desktop accesses these via left sidebar) */}
+								{/* Mobile-only authentic iOS inset-grouped Settings root */}
 								<div className="@xl:hidden">
-									{/* Connectivity */}
-									{showConnectivity && (
-										<Section title="Connectivity" darkMode={darkMode}>
-											{showWifi && (
+									{q ? (
+										filteredMobileEntries.length > 0 ? (
+											<Section darkMode={darkMode}>
+												{filteredMobileEntries.map((entry, idx) => (
+													<ListItem
+														key={entry.id}
+														label={entry.label}
+														subtitle={entry.subtitle}
+														value={entry.value}
+														iconClass={entry.iconClass}
+														iconColor={entry.iconColor}
+														darkMode={darkMode}
+														onClick={() => handleSelectCategory(entry.id)}
+														isLast={idx === filteredMobileEntries.length - 1}
+													/>
+												))}
+											</Section>
+										) : (
+											<div className="px-5 py-10 text-center text-sm text-[#8e8e93]">
+												No Results for &ldquo;{searchQuery.trim()}&rdquo;
+											</div>
+										)
+									) : (
+										<>
+											{/* Apple Account Profile Card */}
+											<button
+												type="button"
+												onClick={() => handleSelectCategory('account')}
+												className="w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] md:w-full md:max-w-2xl mx-4 sm:mx-6 md:mx-auto mb-5 flex items-center gap-3.5 px-4 py-3 text-left rounded-[12px] bg-white dark:bg-[#1c1c1e] border border-black/[0.04] dark:border-white/[0.06] cursor-pointer active:scale-[0.99] transition-all"
+											>
+												<div className="relative shrink-0">
+													<div className="w-[58px] h-[58px] rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-br from-ios-blue to-ios-indigo text-white text-[22px] font-semibold shadow-sm">
+														{userAvatar ? (
+															// eslint-disable-next-line @next/next/no-img-element
+															<img
+																src={userAvatar}
+																alt={userName}
+																className="w-full h-full object-cover"
+															/>
+														) : (
+															<span>{userName.trim().charAt(0).toUpperCase() || 'U'}</span>
+														)}
+													</div>
+												</div>
+												<div className="flex-1 min-w-0">
+													<h2 className={`text-[19px] font-semibold leading-tight tracking-[-0.02em] truncate ${theme.text}`}>
+														{userName}
+													</h2>
+													<p className="text-[13px] text-[#8e8e93] truncate mt-0.5">
+														Apple Account, iCloud+ &amp; Passcode
+													</p>
+												</div>
+												<ChevronRight
+													aria-hidden="true"
+													size={16}
+													strokeWidth={2.2}
+													className="text-[#c7c7cc] dark:text-[#545458] shrink-0"
+												/>
+											</button>
+
+											{/* Group 1: Connectivity (Wi-Fi, Bluetooth) */}
+											<Section darkMode={darkMode}>
 												<ListItem
 													label="Wi-Fi"
 													iconClass="wifi"
 													iconColor="bg-ios-blue"
-													hasArrow={false}
+													value={wifi ? 'iLmi Network' : 'Off'}
 													darkMode={darkMode}
-													isLast={connectivityVisibleKeys[connectivityVisibleKeys.length - 1] === 'wifi'}
-												>
-													<Toggle
-														checked={wifi}
-														onChange={toggleWifi}
-														darkMode={darkMode}
-														label="Wi-Fi"
-													/>
-												</ListItem>
-											)}
-											{showBluetooth && (
+													onClick={() => handleSelectCategory('wifi')}
+												/>
 												<ListItem
 													label="Bluetooth"
 													iconClass="bluetooth"
 													iconColor="bg-ios-blue"
-													hasArrow={false}
+													value={bluetooth ? 'On' : 'Off'}
 													darkMode={darkMode}
-													isLast={
-														connectivityVisibleKeys[connectivityVisibleKeys.length - 1] === 'bluetooth'
-													}
-												>
-													<Toggle
-														checked={bluetooth}
-														onChange={toggleBluetooth}
-														darkMode={darkMode}
-														label="Bluetooth"
-													/>
-												</ListItem>
-											)}
-										</Section>
-									)}
-
-									{/* Battery */}
-									{showBattery && (
-										<Section darkMode={darkMode}>
-											<ListItem
-												label="Battery"
-												iconClass="battery"
-												iconColor="bg-ios-green"
-												value={lowPowerMode ? 'Low Power' : undefined}
-												darkMode={darkMode}
-												onClick={() => setActivePane('battery')}
-												isLast
-											/>
-										</Section>
-									)}
-
-									{/* Wallpaper */}
-									{showWallpaper && (
-										<Section title="Wallpaper" darkMode={darkMode}>
-											{matches('Choose a New Wallpaper') && (
-												<ListItem
-													label="Choose a New Wallpaper"
-													iconClass="images"
-													iconColor="bg-ios-green"
-													hasArrow={true}
-													darkMode={darkMode}
-													showSeparator={false}
-													onClick={() => wallpaperInputRef.current?.click()}
+													onClick={() => handleSelectCategory('bluetooth')}
+													isLast
 												/>
-											)}
+											</Section>
 
-											{/* Grid Area */}
-											<div
-												className={`p-4 pt-2 grid grid-cols-2 gap-3.5 ${darkMode ? 'bg-[#1c1c1e]' : 'bg-white'}`}
-											>
-												{isCustomWallpaper && (
-													<WallpaperOption
-														src={wallpaper}
-														label="Custom"
-														active={true}
-														onClick={() => wallpaperInputRef.current?.click()}
-														darkMode={darkMode}
-													/>
-												)}
-												{matchingWallpapers.map(wp => (
-													<WallpaperOption
-														key={wp.src}
-														src={wp.src}
-														label={wp.label}
-														active={wallpaper === wp.src}
-														onClick={() => setWallpaper(wp.src)}
-														darkMode={darkMode}
-													/>
-												))}
-											</div>
-										</Section>
-									)}
-
-									{/* General */}
-									{showGeneral && (
-										<Section title="General" darkMode={darkMode}>
-											{showAboutRow && (
+											{/* Group 2: Notifications & Focus */}
+											<Section darkMode={darkMode}>
 												<ListItem
-													label="About"
-													iconClass="info-circle"
-													iconColor="bg-ios-gray"
+													label="Notifications"
+													iconClass="bell"
+													iconColor="bg-ios-red"
+													value={notificationsSummary}
 													darkMode={darkMode}
-													onClick={() => setShowAbout(true)}
-													isLast={generalVisibleKeys[generalVisibleKeys.length - 1] === 'about'}
+													onClick={() => handleSelectCategory('notifications')}
 												/>
-											)}
-											{showUpdateRow && (
 												<ListItem
-													label="Software Update"
+													label="Focus"
+													iconClass="moon"
+													iconColor="bg-ios-indigo"
+													value={focusSummary}
+													darkMode={darkMode}
+													onClick={() => handleSelectCategory('focus')}
+													isLast
+												/>
+											</Section>
+
+											{/* Group 3: General, Display & Brightness, Wallpaper, Battery */}
+											<Section darkMode={darkMode}>
+												<ListItem
+													label="General"
 													iconClass="gear"
-													iconColor="bg-ios-gray"
+													iconColor="bg-[#8e8e93]"
 													darkMode={darkMode}
-													value={
-														updateState === 'checking'
-															? 'Checking…'
-															: updateState === 'done'
-																? 'Up to date'
-																: undefined
-													}
-													onClick={checkForUpdates}
-													isLast={generalVisibleKeys[generalVisibleKeys.length - 1] === 'update'}
+													onClick={() => handleSelectCategory('general')}
 												/>
-											)}
-											{showStorageRow && (
 												<ListItem
-													label="Storage"
-													iconClass="server"
-													iconColor="bg-ios-gray"
+													label="Display & Brightness"
+													iconClass="sun"
+													iconColor="bg-ios-blue"
+													value={darkMode ? 'Dark' : 'Light'}
 													darkMode={darkMode}
-													value={storageSummary}
-													onClick={() => {
-														refreshStorage();
-														setActivePane('storage');
-													}}
-													isLast={generalVisibleKeys[generalVisibleKeys.length - 1] === 'storage'}
+													onClick={() => handleSelectCategory('display')}
 												/>
-											)}
-										</Section>
-									)}
-
-									{q &&
-										!showAppearance &&
-										!showConnectivity &&
-										!showBattery &&
-										!showWallpaper &&
-										!showGeneral && (
-										<div className="px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-											No Results for &ldquo;{searchQuery.trim()}&rdquo;
-										</div>
+												<ListItem
+													label="Wallpaper"
+													iconClass="images"
+													iconColor="bg-[#30b0c7]"
+													value={currentWallpaperLabel}
+													darkMode={darkMode}
+													onClick={() => handleSelectCategory('wallpaper')}
+												/>
+												<ListItem
+													label="Battery"
+													iconClass="battery"
+													iconColor="bg-ios-green"
+													value={lowPowerMode ? 'Low Power' : undefined}
+													darkMode={darkMode}
+													onClick={() => handleSelectCategory('battery')}
+													isLast
+												/>
+											</Section>
+										</>
 									)}
 								</div>
 							</>

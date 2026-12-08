@@ -62,11 +62,11 @@ export function SafariToolbar({
 	const isSecure = Boolean(url && url.startsWith('https://'));
 
 	return (
-		<div className="shrink-0 order-last md:order-first flex flex-col bg-transparent md:border-b md:bg-[#f5f5f7]/90 md:dark:bg-[#1c1c1e]/90 md:border-black/10 md:dark:border-white/10">
-			<div className="ios-floating-dock-inset px-3 pt-1.5 md:p-0 flex flex-col gap-2 md:flex-row md:items-center md:gap-2 md:px-3 md:py-2">
+		<div className="absolute bottom-0 inset-x-0 z-20 pointer-events-none shrink-0 order-last @xl:static @xl:inset-auto @xl:z-auto @xl:pointer-events-auto @xl:order-first flex flex-col bg-transparent @xl:border-b @xl:bg-[#f5f5f7]/90 @xl:dark:bg-[#1c1c1e]/90 @xl:border-black/10 @xl:dark:border-white/10">
+			<div className="pb-[max(env(safe-area-inset-bottom),22px)] px-3 pt-1.5 @xl:p-0 flex flex-col gap-2 @xl:flex-row @xl:items-center @xl:gap-2 @xl:px-3 @xl:py-2">
 				{/* Address pill: iOS 26/27 Liquid Glass floating pill on mobile, centered in desktop Safari bar */}
-				<div className="shrink-0 md:p-0 md:order-2 md:flex-1 md:max-w-xl md:mx-auto flex items-center gap-2">
-					<div className="ios-glass-pill md:backdrop-blur-none md:shadow-none flex-1 flex items-center rounded-full md:rounded-lg px-4 md:px-3 h-[46px] md:h-8 md:bg-white/95 md:dark:bg-[#2c2c2e]/95 md:border-black/10 md:dark:border-white/15 min-w-0">
+				<div className="pointer-events-auto shrink-0 @xl:p-0 @xl:order-2 @xl:flex-1 @xl:max-w-xl @xl:mx-auto flex items-center gap-2">
+					<div className="ios-glass-pill @xl:bg-none! @xl:backdrop-blur-none! @xl:shadow-none! flex-1 flex items-center rounded-full @xl:rounded-lg px-4 @xl:px-3 h-[46px] @xl:h-8 @xl:bg-white/95! @xl:dark:bg-[#2c2c2e]/95! @xl:border-black/10! @xl:dark:border-white/15! min-w-0">
 						{editing ? (
 							<>
 								<input
@@ -83,7 +83,7 @@ export function SafariToolbar({
 									placeholder="Search or enter website"
 									aria-label="Address"
 									autoFocus
-									className="flex-1 bg-transparent border-none outline-none text-[15px] md:text-xs placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
+									className="flex-1 bg-transparent border-none outline-none text-[16px] @xl:text-xs placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
 								/>
 								{addressText && (
 									<button
@@ -100,12 +100,13 @@ export function SafariToolbar({
 						) : (
 							<>
 								<button
+									type="button"
 									onClick={() => {
 										setAddressText(url ?? '');
 										setEditing(true);
 									}}
 									aria-label={url ? `Address: ${url}. Tap to edit.` : 'Search or enter website'}
-									className="flex-1 flex items-center justify-center gap-1.5 text-[15px] md:text-xs truncate text-center active:opacity-60 transition-opacity min-w-0"
+									className="flex-1 flex items-center justify-center gap-1.5 text-[16px] @xl:text-xs truncate text-center active:opacity-60 transition-opacity min-w-0"
 								>
 									{isSecure && (
 										<Lock
@@ -133,6 +134,7 @@ export function SafariToolbar({
 								) : (
 									url && (
 										<button
+											type="button"
 											onClick={onReload}
 											aria-label="Reload page"
 											className="ml-2 shrink-0 active:opacity-50 transition-opacity"
@@ -153,7 +155,7 @@ export function SafariToolbar({
 							type="button"
 							onMouseDown={e => e.preventDefault()}
 							onClick={() => setEditing(false)}
-							className="text-ios-blue text-sm md:text-xs font-medium shrink-0 active:opacity-50 transition-opacity"
+							className="text-ios-blue text-[15px] @xl:text-xs font-medium shrink-0 px-1 active:opacity-50 transition-opacity"
 						>
 							Cancel
 						</button>
@@ -161,62 +163,67 @@ export function SafariToolbar({
 				</div>
 
 				{/* Action controls: iOS 26/27 floating Liquid Glass pill on mobile, split left/right on macOS */}
-				<div className="ios-glass-pill shrink-0 h-[48px] rounded-full flex items-center justify-around px-3 md:contents">
-					<div className="contents md:flex md:items-center md:gap-0.5 md:order-1">
+				<div className="ios-glass-pill pointer-events-auto shrink-0 h-[48px] rounded-full flex items-center justify-around px-3 @xl:contents">
+					<div className="contents @xl:flex @xl:items-center @xl:gap-0.5 @xl:order-1">
 						<button
+							type="button"
 							onClick={onGoBack}
 							disabled={!active || active.hi < 0}
 							aria-label="Go back"
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 @xl:w-8 @xl:h-8 @xl:rounded-md @xl:hover:bg-black/5 @xl:dark:hover:bg-white/10 text-ios-blue @xl:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 @xl:after:inset-0 after:content-['']"
 						>
-							<ChevronLeft aria-hidden="true" size={22} className="md:w-4 md:h-4" />
+							<ChevronLeft aria-hidden="true" size={22} className="@xl:w-4 @xl:h-4" />
 						</button>
 						<button
+							type="button"
 							onClick={onGoForward}
 							disabled={!active || active.hi >= active.history.length - 1}
 							aria-label="Go forward"
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 @xl:w-8 @xl:h-8 @xl:rounded-md @xl:hover:bg-black/5 @xl:dark:hover:bg-white/10 text-ios-blue @xl:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 @xl:after:inset-0 after:content-['']"
 						>
-							<ChevronRight aria-hidden="true" size={22} className="md:w-4 md:h-4" />
+							<ChevronRight aria-hidden="true" size={22} className="@xl:w-4 @xl:h-4" />
 						</button>
 					</div>
 
-					<div className="contents md:flex md:items-center md:gap-0.5 md:order-3">
+					<div className="contents @xl:flex @xl:items-center @xl:gap-0.5 @xl:order-3">
 						<button
+							type="button"
 							onClick={onOpenExternal}
 							disabled={!url}
 							aria-label="Open in browser"
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 @xl:w-8 @xl:h-8 @xl:rounded-md @xl:hover:bg-black/5 @xl:dark:hover:bg-white/10 text-ios-blue @xl:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 @xl:after:inset-0 after:content-['']"
 						>
-							<Share aria-hidden="true" size={20} className="md:w-4 md:h-4" />
+							<Share aria-hidden="true" size={20} className="@xl:w-4 @xl:h-4" />
 						</button>
 						<button
+							type="button"
 							onClick={onToggleBookmark}
 							disabled={!url}
 							aria-label={saved ? 'Remove bookmark' : 'Add bookmark'}
 							aria-pressed={saved}
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 @xl:w-8 @xl:h-8 @xl:rounded-md @xl:hover:bg-black/5 @xl:dark:hover:bg-white/10 text-ios-blue @xl:text-inherit flex items-center justify-center active:opacity-50 transition-opacity disabled:opacity-30 after:absolute after:-inset-2 @xl:after:inset-0 after:content-['']"
 						>
 							<Bookmark
 								aria-hidden="true"
 								size={20}
-								className={`md:w-4 md:h-4 ${saved ? 'text-ios-blue' : ''}`}
+								className={`@xl:w-4 @xl:h-4 ${saved ? 'text-ios-blue' : ''}`}
 								fill={saved ? 'currentColor' : 'none'}
 							/>
 						</button>
 						<button
+							type="button"
 							onClick={onShowOverview}
 							aria-label={`Show ${tabCount} tabs`}
-							className="relative w-11 h-11 md:w-8 md:h-8 md:rounded-md md:hover:bg-black/5 md:dark:hover:bg-white/10 text-ios-blue md:text-inherit flex items-center justify-center active:opacity-50 transition-opacity after:absolute after:-inset-2 md:after:inset-0 after:content-['']"
+							className="relative w-11 h-11 @xl:w-8 @xl:h-8 @xl:rounded-md @xl:hover:bg-black/5 @xl:dark:hover:bg-white/10 text-ios-blue @xl:text-inherit flex items-center justify-center active:opacity-50 transition-opacity after:absolute after:-inset-2 @xl:after:inset-0 after:content-['']"
 						>
-							<Copy aria-hidden="true" size={20} className="md:w-4 md:h-4" />
+							<Copy aria-hidden="true" size={20} className="@xl:w-4 @xl:h-4" />
 						</button>
 					</div>
 				</div>
 			</div>
 
 			{/* Desktop horizontal Tab Strip */}
-			<div className="hidden md:flex items-center gap-1 px-2 pb-1.5 pt-0.5 border-t border-black/5 dark:border-white/5 overflow-x-auto scrollbar-hide">
+			<div className="hidden @xl:flex items-center gap-1 px-2 pb-1.5 pt-0.5 border-t border-black/5 dark:border-white/5 overflow-x-auto scrollbar-hide">
 				{tabs.map(t => {
 					const tabUrl = currentUrl(t);
 					const label = tabUrl ? displayHost(tabUrl) : 'Start Page';

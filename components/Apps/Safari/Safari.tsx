@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Globe, Search } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settings';
 import { triggerHaptic } from '../../../utils/haptic';
 import {
@@ -16,6 +16,7 @@ import {
 	newTab,
 	normalizeUrl,
 	recordVisit,
+	resolveEmbeddableUrl,
 	saveBookmarks,
 	saveHistory,
 	toggleBookmark,
@@ -67,7 +68,7 @@ export default function Safari() {
 		const nextHistory = recordVisit(history, target);
 		setHistory(nextHistory);
 		if (historyCorruptedRef.current || !saveHistory(nextHistory)) setPersistError(true);
-		setLoading(true);
+		setLoading(!isLikelyFrameBlocked(target));
 		setEditing(false);
 	};
 
@@ -75,19 +76,22 @@ export default function Safari() {
 		if (!active || active.hi < 0) return;
 		triggerHaptic('light');
 		const nextHi = active.hi - 1;
+		const nextUrl = nextHi >= 0 ? (active.history[nextHi] ?? null) : null;
 		updateTab(active.id, { ...active, hi: nextHi });
-		setLoading(nextHi >= 0);
+		setLoading(nextUrl !== null && !isLikelyFrameBlocked(nextUrl));
 	};
 
 	const goForward = () => {
 		if (!active || active.hi >= active.history.length - 1) return;
 		triggerHaptic('light');
-		updateTab(active.id, { ...active, hi: active.hi + 1 });
-		setLoading(true);
+		const nextHi = active.hi + 1;
+		const nextUrl = active.history[nextHi] ?? null;
+		updateTab(active.id, { ...active, hi: nextHi });
+		setLoading(nextUrl !== null && !isLikelyFrameBlocked(nextUrl));
 	};
 
 	const reload = () => {
-		if (!url) return;
+		if (!url || frameBlocked) return;
 		triggerHaptic('light');
 		setLoading(true);
 		setReloadKey(k => k + 1);
@@ -150,7 +154,17 @@ export default function Safari() {
 
 	const handleSearchLoaded = useCallback(() => setLoading(false), []);
 	const searchQuery = url ? extractSearchQuery(url) : null;
-	const frameBlockedHint = url && !searchQuery ? isLikelyFrameBlocked(url) : false;
+	const embedUrl = url && !searchQuery ? resolveEmbeddableUrl(url) : null;
+	const frameBlocked = url && !searchQuery && !embedUrl ? isLikelyFrameBlocked(url) : false;
+	const iframeSrc = embedUrl ?? url;
+	const isSameOriginFrame = (() => {
+		if (!iframeSrc || typeof window === 'undefined') return false;
+		try {
+			return new URL(iframeSrc).origin === window.location.origin;
+		} catch {
+			return false;
+		}
+	})();
 
 	const favorites = [
 		...DEFAULT_FAVORITES,
@@ -160,8 +174,8 @@ export default function Safari() {
 
 	return (
 		<div
-			className={`safari-app w-full h-full flex flex-col overflow-hidden font-sans select-none ${
-				darkMode ? 'bg-black text-white' : 'bg-white text-black'
+			className={`safari-app @container relative w-full h-full flex flex-col overflow-hidden font-sans select-none ${
+				darkMode ? 'bg-black text-white' : 'bg-[#f2f2f7] @xl:bg-white text-black'
 			}`}
 		>
 			{persistError && (
@@ -200,33 +214,74 @@ export default function Safari() {
 						onNavigate={navigate}
 						onLoaded={handleSearchLoaded}
 					/>
-				) : (
-					<>
-						{frameBlockedHint && (
-							<div className="shrink-0 z-10 px-3 py-1.5 text-xs flex items-center justify-between gap-2 bg-[#f5f5f7] dark:bg-[#2c2c2e] border-b border-black/10 dark:border-white/10">
-								<span className="truncate text-gray-600 dark:text-gray-300">
-									{displayHost(url)} restricts embedded previews in browsers.
-								</span>
+				) : frameBlocked ? (
+					<div
+						className={`motion-fast-enter flex-1 flex items-center justify-center p-6 pb-32 @xl:pb-6 ${
+							darkMode
+								? 'bg-black @xl:bg-[#1c1c1e] text-white'
+								: 'bg-[#f2f2f7] @xl:bg-[#f5f5f7] text-black'
+						}`}
+					>
+						<div
+							className={`w-full max-w-sm rounded-2xl p-6 text-center border shadow-lg space-y-4 ${
+								darkMode
+									? 'bg-[#1c1c1e] @xl:bg-[#2c2c2e]/85 border-white/10'
+									: 'bg-white border-black/[0.06]'
+							}`}
+						>
+							<div className="w-12 h-12 mx-auto rounded-2xl bg-ios-blue/12 text-ios-blue flex items-center justify-center">
+								<Globe aria-hidden="true" size={24} />
+							</div>
+							<div className="space-y-1">
+								<h2 className="text-base font-semibold tracking-tight">{displayHost(url)}</h2>
+								<p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+									{displayHost(url)} blocks embedded previews in web browsers for security.
+								</p>
+							</div>
+							<div className="flex flex-col gap-2 pt-1">
 								<button
 									type="button"
 									onClick={openExternal}
-									className="inline-flex items-center gap-1 font-medium text-ios-blue shrink-0 hover:underline"
+									className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-ios-blue hover:brightness-110 text-white text-xs font-semibold py-2.5 px-4 active:scale-[0.98] transition-all"
 								>
-									Open Tab <ExternalLink aria-hidden="true" size={11} />
+									<span>Open in New Tab</span>
+									<ExternalLink aria-hidden="true" size={13} />
+								</button>
+								<button
+									type="button"
+									onClick={() => {
+										const topic = displayHost(url).split('.')[0] || displayHost(url);
+										navigate(topic);
+									}}
+									className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16] text-xs font-medium py-2 px-4 active:scale-[0.98] transition-all"
+								>
+									<Search aria-hidden="true" size={12} />
+									<span>Search &ldquo;{displayHost(url).split('.')[0] || displayHost(url)}&rdquo; in Safari</span>
 								</button>
 							</div>
-						)}
-						<div className="flex-1 relative">
-							<iframe
-								key={`${active?.id ?? 'none'}:${url}:${reloadKey}`}
-								src={url}
-								title="Browser"
-								sandbox="allow-scripts allow-forms allow-popups allow-downloads"
-								className="absolute inset-0 w-full h-full border-0 bg-white"
-								onLoad={() => setLoading(false)}
-							/>
 						</div>
-					</>
+					</div>
+				) : (
+					<div className="flex-1 relative">
+						<iframe
+							key={`${active?.id ?? 'none'}:${iframeSrc}:${reloadKey}`}
+							src={iframeSrc ?? undefined}
+							title="Browser"
+							sandbox={
+								isSameOriginFrame
+									? 'allow-scripts allow-forms allow-popups allow-downloads'
+									: 'allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-presentation'
+							}
+							allow={
+								embedUrl
+									? 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen'
+									: undefined
+							}
+							allowFullScreen={Boolean(embedUrl)}
+							className="absolute inset-0 w-full h-full border-0 bg-white"
+							onLoad={() => setLoading(false)}
+						/>
+					</div>
 				)}
 			</div>
 

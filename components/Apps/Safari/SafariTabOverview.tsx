@@ -23,9 +23,9 @@ export function SafariTabOverview({
 	const tabCountLabel = `${tabs.length} ${tabs.length === 1 ? 'Tab' : 'Tabs'}`;
 
 	return (
-		<div className="absolute inset-0 flex flex-col overflow-hidden bg-[#f2f2f7] dark:bg-black md:bg-[#f5f5f7] md:dark:bg-[#1e1e20]">
+		<div className="motion-fast-enter absolute inset-0 flex flex-col overflow-hidden bg-[#f2f2f7] dark:bg-black @xl:bg-[#f5f5f7] @xl:dark:bg-[#1e1e20]">
 			{/* macOS Desktop Top Header */}
-			<div className="hidden md:flex shrink-0 items-center justify-between px-6 pt-5 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+			<div className="hidden @xl:flex shrink-0 items-center justify-between px-6 pt-5 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
 				<h1 className="text-[22px] font-bold tracking-[-0.015em] text-gray-900 dark:text-white">
 					{tabCountLabel}
 				</h1>
@@ -51,9 +51,9 @@ export function SafariTabOverview({
 			</div>
 
 			{/* Scrollable Tab Cards Grid */}
-			<div className="flex-1 overflow-y-auto px-4 md:px-6 pt-4 md:pt-5 pb-6">
+			<div className="flex-1 overflow-y-auto px-4 @xl:px-6 pt-4 @xl:pt-5 pb-28 @xl:pb-6">
 				<div className="max-w-3xl mx-auto">
-					<div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+					<div className="grid grid-cols-2 @lg:grid-cols-3 gap-3.5">
 						{tabs.map(t => {
 							const u = currentUrl(t);
 							const isActive = active !== null && t.id === active.id;
@@ -64,13 +64,13 @@ export function SafariTabOverview({
 										isActive
 											? 'border-ios-blue ring-1 ring-ios-blue/30'
 											: 'border-black/[0.06] dark:border-white/10'
-									} bg-white dark:bg-[#1c1c1e] md:dark:bg-[#2a2a2c]`}
+									} bg-white dark:bg-[#1c1c1e] @xl:dark:bg-[#2a2a2c]`}
 								>
 									<button
 										type="button"
 										onClick={() => onOpenTab(t.id)}
 										aria-label={u ? `Open ${displayHost(u)}` : 'Open empty tab'}
-										className="w-full p-3.5 pr-9 text-left active:opacity-60 transition-opacity"
+										className="w-full p-3.5 pr-10 text-left active:opacity-60 transition-opacity"
 									>
 										<span
 											aria-hidden="true"
@@ -89,9 +89,9 @@ export function SafariTabOverview({
 										type="button"
 										onClick={() => onCloseTab(t.id)}
 										aria-label={u ? `Close ${displayHost(u)}` : 'Close tab'}
-										className="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-black/[0.08] dark:bg-white/[0.14] hover:bg-black/[0.15] dark:hover:bg-white/[0.22] text-gray-700 dark:text-gray-200 flex items-center justify-center active:scale-90 transition-all"
+										className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-black/[0.08] dark:bg-white/[0.14] hover:bg-black/[0.15] dark:hover:bg-white/[0.22] text-gray-700 dark:text-gray-200 flex items-center justify-center active:scale-90 transition-all after:absolute after:-inset-2 after:content-['']"
 									>
-										<X aria-hidden="true" size={13} strokeWidth={2.4} />
+										<X aria-hidden="true" size={14} strokeWidth={2.4} />
 									</button>
 								</div>
 							);
@@ -101,8 +101,8 @@ export function SafariTabOverview({
 			</div>
 
 			{/* iOS 26/27 Liquid Glass Floating Bottom Tab Overview Pill */}
-			<div className="md:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-				<div className="ios-glass-pill h-[52px] rounded-full grid grid-cols-3 items-center px-5">
+			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full grid grid-cols-3 items-center px-5">
 					<button
 						type="button"
 						onClick={onAddTab}

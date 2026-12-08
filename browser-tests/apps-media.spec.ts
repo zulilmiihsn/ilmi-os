@@ -37,10 +37,10 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 		await bootDesktop(page);
 		const safari = await openSafari(page);
 
-		// Start Page shows default Favorites and disabled navigation controls.
+		// Start Page shows embed-friendly default Favorites and disabled navigation controls.
 		await expect(safari.getByRole('heading', { name: 'Start Page' })).toBeVisible();
-		await expect(safari.getByRole('button', { name: 'Open apple.com' })).toBeVisible();
-		await expect(safari.getByRole('button', { name: 'Open github.com' })).toBeVisible();
+		await expect(safari.getByRole('button', { name: 'Open id.wikipedia.org' })).toBeVisible();
+		await expect(safari.getByRole('button', { name: 'Open openstreetmap.org' })).toBeVisible();
 		await expect(safari.getByRole('button', { name: 'Go back' })).toBeDisabled();
 
 		// Submit a bare hostname via the address bar -> normalized to https://example.com.
@@ -78,6 +78,26 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 		await safari.getByRole('button', { name: 'Add bookmark' }).click();
 		const removeBookmarkBtn = safari.getByRole('button', { name: 'Remove bookmark' });
 		await expect(removeBookmarkBtn).toHaveAttribute('aria-pressed', 'true');
+
+		// Frame-blocked host renders clean preview card (zero broken iframe); YouTube video embeds natively.
+		await addressBtn.click();
+		await safari.getByLabel('Address').fill('github.com');
+		await safari.getByLabel('Address').press('Enter');
+		await expect(safari.getByRole('button', { name: 'Open in New Tab' })).toBeVisible();
+		await expect(safari.locator('iframe[title="Browser"]')).toHaveCount(0);
+
+		await safari.getByRole('button', { name: 'Address: https://github.com. Tap to edit.' }).click();
+		await safari.getByLabel('Address').fill('https://youtu.be/dQw4w9WgXcQ');
+		await safari.getByLabel('Address').press('Enter');
+		await expect(safari.locator('iframe[title="Browser"]')).toHaveAttribute(
+			'src',
+			'https://www.youtube.com/embed/dQw4w9WgXcQ'
+		);
+
+		// Return to example.com before tab overview checks
+		await safari.getByRole('button', { name: 'Go back' }).click();
+		await safari.getByRole('button', { name: 'Go back' }).click();
+		await expect(addressBtn).toBeVisible();
 
 		// Tab Overview: create a second tab, switch back, then close the extra tab.
 		await safari.getByRole('button', { name: 'Show 1 tabs' }).click();

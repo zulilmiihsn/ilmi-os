@@ -13,6 +13,7 @@ import {
 	normalizeUrl,
 	parseWikiSearchResults,
 	recordVisit,
+	resolveEmbeddableUrl,
 	toggleBookmark,
 } from './browsing';
 
@@ -54,9 +55,21 @@ describe('safari browsing helpers', () => {
 		expect(toggleBookmark(['https://a.com'], 'https://a.com')).toEqual([]);
 	});
 
-	it('extracts search queries and flags frame-blocked hosts', () => {
+	it('extracts search queries, converts YouTube links to embeds, and flags frame-blocked hosts', () => {
 		expect(extractSearchQuery('https://duckduckgo.com/?q=apple%20macos')).toBe('apple macos');
 		expect(extractSearchQuery('https://example.com')).toBeNull();
+		expect(resolveEmbeddableUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(
+			'https://www.youtube.com/embed/dQw4w9WgXcQ'
+		);
+		expect(resolveEmbeddableUrl('https://youtu.be/dQw4w9WgXcQ')).toBe(
+			'https://www.youtube.com/embed/dQw4w9WgXcQ'
+		);
+		expect(resolveEmbeddableUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe(
+			'https://www.youtube.com/embed/dQw4w9WgXcQ'
+		);
+		expect(resolveEmbeddableUrl('https://www.youtube.com/watch?v=invalid')).toBeNull();
+		expect(isLikelyFrameBlocked('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(false);
+		expect(isLikelyFrameBlocked('https://www.youtube.com')).toBe(true);
 		expect(isLikelyFrameBlocked('https://www.apple.com/mac')).toBe(true);
 		expect(isLikelyFrameBlocked('https://github.com/org/repo')).toBe(true);
 		expect(isLikelyFrameBlocked('https://en.wikipedia.org/wiki/MacOS')).toBe(false);
