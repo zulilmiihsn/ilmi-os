@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { useAppsStore } from '../../../stores/apps';
-import { isIosApp } from '../../../types';
-import { triggerHaptic } from '../../../utils/haptic';
+import { useAppsStore } from '@/stores/apps';
+import { isIosApp } from '@/types';
+import { triggerHaptic } from '@/utils/haptic';
 import { findAppIconElement } from './gestureHelpers';
 
 interface UseAppLauncherProps {
@@ -30,6 +30,8 @@ export function useAppLauncher({
 	} | null>(null);
 
 	const openTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const isDraggingRef = useRef(isDragging);
+	isDraggingRef.current = isDragging;
 
 	// Clear a pending app-open if the home screen unmounts first.
 	useEffect(() => {
@@ -43,7 +45,7 @@ export function useAppLauncher({
 
 	const handleAppClick = useCallback(
 		(appId: string) => {
-			if (isDragging) return;
+			if (isDraggingRef.current) return;
 
 			const registeredApp = useAppsStore.getState().getAppById(appId);
 			if (!registeredApp || !isIosApp(registeredApp)) return;
@@ -86,7 +88,7 @@ export function useAppLauncher({
 				openTimeoutRef.current = null;
 			}, 260);
 		},
-		[isDragging, launchApp, setIsEditing, cancelPendingCloseRef]
+		[launchApp, setIsEditing, cancelPendingCloseRef]
 	);
 
 	// Cross-app requests (e.g. the Camera thumbnail opens Photos).

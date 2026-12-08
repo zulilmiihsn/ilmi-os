@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Bell } from 'lucide-react';
-import { useNotificationsStore, type NotificationItem } from '../../stores/notifications';
-import { triggerHaptic } from '../../utils/haptic';
+import { useNotificationsStore, type NotificationItem } from '@/stores/notifications';
+import { triggerHaptic } from '@/utils/haptic';
 
 interface NotificationBannerProps {
 	onOpenApp?: (appId: string) => void;

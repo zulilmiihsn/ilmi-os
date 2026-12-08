@@ -14,9 +14,10 @@ import {
 	SkipForward,
 	Zap,
 } from 'lucide-react';
-import { useNowPlayingStore } from '../../stores/nowPlaying';
-import { useControlCenterStore } from '../../stores/controlCenter';
-import { triggerHaptic } from '../../utils/haptic';
+import { useNowPlayingStore } from '@/stores/nowPlaying';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { triggerHaptic } from '@/utils/haptic';
+import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
 
 interface IslandToast {
 	label: string;
@@ -36,6 +37,7 @@ function DynamicIsland() {
 
 	const [expanded, setExpanded] = useState(false);
 	const [toast, setToast] = useState<IslandToast | null>(null);
+	const dialogRef = useRef<HTMLDivElement>(null);
 	const mountedRef = useRef(false);
 	const prevRef = useRef({ silentMode, activeFocus, airplaneMode, lowPowerMode });
 	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -104,6 +106,9 @@ function DynamicIsland() {
 	}, [currentTrack, expanded]);
 
 	const hasMusic = Boolean(currentTrack);
+	const isDialogOpen = expanded && hasMusic;
+	useFocusTrap(isDialogOpen, dialogRef);
+	useRestoreFocus(isDialogOpen, dialogRef);
 
 	const hueBg = currentTrack?.hue
 		? `linear-gradient(135deg, ${currentTrack.hue[0]}, ${currentTrack.hue[1]})`
@@ -121,7 +126,9 @@ function DynamicIsland() {
 			<div className="pointer-events-none fixed top-[max(env(safe-area-inset-top),9px)] left-1/2 -translate-x-1/2 z-[85] flex justify-center">
 				{expanded && currentTrack ? (
 					<div
+						ref={dialogRef}
 						role="dialog"
+						aria-modal="true"
 						aria-label="Now Playing Dynamic Island"
 						className="pointer-events-auto w-[min(344px,calc(100vw-20px))] rounded-[32px] bg-[#0b0b0d]/96 backdrop-blur-2xl border border-white/15 text-white p-4 shadow-[0_20px_50px_rgba(0,0,0,0.55)] transition-all duration-300 ease-[cubic-bezier(0.34,1.35,0.64,1)] animate-in fade-in zoom-in-95"
 					>
@@ -211,7 +218,7 @@ function DynamicIsland() {
 						}}
 						aria-label={hasMusic ? 'Expand Dynamic Island media controls' : 'Dynamic Island'}
 						tabIndex={hasMusic ? 0 : -1}
-						className={`pointer-events-auto flex items-center justify-between rounded-full bg-[#09090b] shadow-[0_2px_10px_rgba(0,0,0,0.35)] border border-white/5 text-white transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] focus:outline-none ${
+						className={`pointer-events-auto flex items-center justify-between rounded-full bg-[#09090b] shadow-[0_2px_10px_rgba(0,0,0,0.35)] border border-white/5 text-white transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/75 ${
 							toast
 								? 'w-[164px] h-[28px] px-3'
 								: hasMusic

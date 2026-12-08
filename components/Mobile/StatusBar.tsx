@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useId, memo } from 'react';
-import { getBatteryInfo, getNetworkInfo, getSignalStrength } from '../../utils/deviceInfo';
-import { useControlCenterStore } from '../../stores/controlCenter';
-import { useNotificationsStore } from '../../stores/notifications';
-import '../../types/navigator';
+import { getBatteryInfo, getNetworkInfo, getSignalStrength } from '@/utils/deviceInfo';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { useNotificationsStore } from '@/stores/notifications';
+import '@/types/navigator';
 import MobileClock from './MobileClock';
 import DynamicIsland from './DynamicIsland';
 import { AirplaneIcon } from './ControlCenter/ControlCenterIcons';

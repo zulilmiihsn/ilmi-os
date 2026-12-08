@@ -8,7 +8,7 @@ import {
 	moveToTrash,
 	subscribeFileSystemChanged,
 	type FileItem,
-} from '../../utils/fileSystem';
+} from '@/utils/fileSystem';
 import {
 	DESKTOP_POSITIONS_CHANGED_EVENT,
 	DESKTOP_POSITIONS_STORAGE_KEY,
@@ -18,7 +18,7 @@ import {
 	saveDesktopPositions,
 	snapDesktopIconToGrid,
 	type DesktopIconPoint,
-} from '../../utils/desktopIconPositions';
+} from '@/utils/desktopIconPositions';
 import { isEditableTextFile, requestOpenFileInTextEdit } from '../Apps/TextEdit/textEditBridge';
 import { LiveCalendarIcon, LiveClockIcon } from '../Mobile/LiveAppIcon';
 
@@ -85,12 +85,7 @@ function MacFolderIcon() {
 				strokeWidth="1"
 			/>
 			{/* Subtle top specular ridge */}
-			<path
-				d="M9 17.5H55"
-				stroke="rgba(255,255,255,0.45)"
-				strokeWidth="1"
-				strokeLinecap="round"
-			/>
+			<path d="M9 17.5H55" stroke="rgba(255,255,255,0.45)" strokeWidth="1" strokeLinecap="round" />
 		</svg>
 	);
 }
@@ -124,7 +119,10 @@ function MacFileIcon({ name }: { name: string }) {
 				stroke="rgba(15,23,42,0.16)"
 				strokeWidth="1"
 			/>
-			<path d="M35.5 4V13.5C35.5 15.1569 36.8431 16.5 38.5 16.5H48L35.5 4Z" fill={`url(#${foldId})`} />
+			<path
+				d="M35.5 4V13.5C35.5 15.1569 36.8431 16.5 38.5 16.5H48L35.5 4Z"
+				fill={`url(#${foldId})`}
+			/>
 			<rect x="14" y="23" width="22" height="2.4" rx="1.2" fill="#CBD5E1" />
 			<rect x="14" y="29" width="28" height="2.4" rx="1.2" fill="#CBD5E1" />
 			<rect x="14" y="35" width="24" height="2.4" rx="1.2" fill="#CBD5E1" />
@@ -145,10 +143,7 @@ function MacFileIcon({ name }: { name: string }) {
 	);
 }
 
-function DesktopIcons({
-	selectedId: controlledSelectedId,
-	onSelectId,
-}: DesktopIconsProps = {}) {
+function DesktopIcons({ selectedId: controlledSelectedId, onSelectId }: DesktopIconsProps = {}) {
 	const [items, setItems] = useState<FileItem[]>([]);
 	const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
 	const [iconMenu, setIconMenu] = useState<IconMenuState | null>(null);
@@ -158,6 +153,7 @@ function DesktopIcons({
 	const writeLockedRef = useRef(false);
 	const suppressNextClickRef = useRef(false);
 	const iconRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+	const dragCleanupRef = useRef<(() => void) | null>(null);
 	const dragSessionRef = useRef<{
 		id: string;
 		startX: number;
@@ -255,11 +251,21 @@ function DesktopIcons({
 	const viewportRef = useRef(viewport);
 	viewportRef.current = viewport;
 
+	useEffect(() => {
+		return () => {
+			dragCleanupRef.current?.();
+			dragCleanupRef.current = null;
+		};
+	}, []);
+
 	const startIconDrag = useCallback(
 		(item: FileItem, e: React.PointerEvent<HTMLButtonElement>) => {
 			if (e.button !== 0) return;
 			const origin = resolvedPositionsRef.current.get(item.id);
 			if (!origin) return;
+
+			dragCleanupRef.current?.();
+			dragCleanupRef.current = null;
 
 			dragSessionRef.current = {
 				id: item.id,
@@ -295,10 +301,17 @@ function DesktopIcons({
 				setDragState({ id: session.id, x: clamped.x, y: clamped.y });
 			};
 
-			const handlePointerUp = () => {
+			const cleanupListeners = () => {
 				window.removeEventListener('pointermove', handlePointerMove);
 				window.removeEventListener('pointerup', handlePointerUp);
 				window.removeEventListener('pointercancel', handlePointerUp);
+				if (dragCleanupRef.current === cleanupListeners) {
+					dragCleanupRef.current = null;
+				}
+			};
+
+			const handlePointerUp = () => {
+				cleanupListeners();
 
 				const session = dragSessionRef.current;
 				dragSessionRef.current = null;
@@ -335,6 +348,7 @@ function DesktopIcons({
 			window.addEventListener('pointermove', handlePointerMove);
 			window.addEventListener('pointerup', handlePointerUp);
 			window.addEventListener('pointercancel', handlePointerUp);
+			dragCleanupRef.current = cleanupListeners;
 		},
 		[setSelectedId]
 	);
@@ -379,8 +393,8 @@ function DesktopIcons({
 									? 'none'
 									: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
 							}}
-							className={`pointer-events-auto absolute top-0 left-0 w-[84px] min-h-[88px] flex flex-col items-center justify-start gap-1 group cursor-default rounded-md select-none touch-none will-change-transform focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/80 ${
-								isDraggingThis ? 'z-20 opacity-85' : 'z-0'
+							className={`pointer-events-auto absolute top-0 left-0 w-[84px] min-h-[88px] flex flex-col items-center justify-start gap-1 group cursor-default rounded-md select-none touch-none focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/80 ${
+								isDraggingThis ? 'z-20 opacity-85 will-change-transform' : 'z-0'
 							}`}
 							onPointerDown={e => startIconDrag(item, e)}
 							onClick={e => {

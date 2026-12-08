@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useControlCenterStore } from '../../stores/controlCenter';
-import { useSettingsStore } from '../../stores/settings';
-import { useNowPlayingStore } from '../../stores/nowPlaying';
-import { getBatteryInfo } from '../../utils/deviceInfo';
-import { useFocusTrap } from '../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../utils/hooks/useRestoreFocus';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { useSettingsStore } from '@/stores/settings';
+import { useNowPlayingStore } from '@/stores/nowPlaying';
+import { getBatteryInfo } from '@/utils/deviceInfo';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import ConnectivityGrid from './ControlCenter/ConnectivityGrid';
 import MediaBatterySection from './ControlCenter/MediaBatterySection';
 import SmoothSlider from './ControlCenter/SmoothSlider';
@@ -83,7 +83,7 @@ export default function ControlCenter() {
 		<>
 			{/* Overlay */}
 			<div
-				className={`control-center-overlay fixed top-7 left-0 right-0 bottom-0 z-[9990] bg-transparent ${
+				className={`fixed top-7 left-0 right-0 bottom-0 z-[9990] bg-transparent ${
 					isOpen ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'
 				}`}
 				onClick={close}
@@ -98,24 +98,26 @@ export default function ControlCenter() {
 				tabIndex={isOpen ? -1 : undefined}
 				className={`control-center fixed top-8 right-6 w-80 z-[9991] p-3.5 rounded-2xl border border-black/10 dark:border-white/15 bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-white shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] origin-top-right focus:outline-none ${
 					isOpen
-						? 'control-center-open backdrop-blur-2xl saturate-150 will-change-transform pointer-events-auto'
-						: 'control-center-closed pointer-events-none'
+						? 'backdrop-blur-2xl saturate-150 will-change-transform pointer-events-auto'
+						: 'pointer-events-none'
 				}`}
 				style={{
 					opacity: isOpen ? 1 : 0,
-					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -10px, 0) scale(0.92)',
+					transform: isOpen
+						? 'translate3d(0, 0, 0) scale(1)'
+						: 'translate3d(0, -10px, 0) scale(0.92)',
 					visibility: isOpen ? 'visible' : 'hidden',
 					transition:
 						'opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
 						(isOpen ? '0s' : '0.26s'),
 				}}
 				onClick={e => e.stopPropagation()}
-				data-debug="control-center"
 				role={isOpen ? 'dialog' : undefined}
+				aria-modal={isOpen ? true : undefined}
 				aria-label={isOpen ? 'Control Center' : undefined}
 				aria-hidden={!isOpen}
 			>
-				<div className="control-center-content">
+				<div>
 					{/* Top Section: Authentic macOS 2-Column Bento (Connectivity List + Focus & Quick Tiles) */}
 					<ConnectivityGrid
 						wifiEnabled={wifiEnabled}

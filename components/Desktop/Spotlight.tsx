@@ -3,10 +3,10 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Image from 'next/image';
 import { Calculator, Check, Clock, FileText, Folder, Search } from 'lucide-react';
-import { useAppsStore } from '../../stores/apps';
-import { isMacosApp } from '../../types';
-import { searchItems } from '../../utils/fileSystem';
-import { evaluateMathExpression, type SpotlightMathResult } from '../../utils/spotlightMath';
+import { useAppsStore } from '@/stores/apps';
+import { isMacosApp } from '@/types';
+import { searchItems } from '@/utils/fileSystem';
+import { evaluateMathExpression, type SpotlightMathResult } from '@/utils/spotlightMath';
 import {
 	clearSpotlightRecentQueries,
 	createEmptySpotlightUsage,
@@ -15,9 +15,9 @@ import {
 	recordAppLaunch,
 	recordSpotlightQuery,
 	type SpotlightUsage,
-} from '../../utils/spotlightHistory';
-import { useFocusTrap } from '../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../utils/hooks/useRestoreFocus';
+} from '@/utils/spotlightHistory';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 
 interface SpotlightProps {
 	isOpen: boolean;
@@ -46,6 +46,8 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 	const usageRef = useRef<SpotlightUsage>(usage);
 	const queryRef = useRef(query);
 	queryRef.current = query;
+	const isOpenRef = useRef(isOpen);
+	isOpenRef.current = isOpen;
 	const allApps = useAppsStore(state => state.apps);
 	useFocusTrap(isOpen, containerRef);
 	useRestoreFocus(isOpen, containerRef);
@@ -97,10 +99,17 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 	);
 
 	const copyCalcResult = useCallback(
-		(formatted: string) => {
+		async (formatted: string) => {
 			clearCopyTimer();
 			persistCurrentQuery();
-			navigator.clipboard?.writeText(formatted).catch(() => {});
+			const clipboard = navigator.clipboard;
+			if (!clipboard?.writeText) return;
+			try {
+				await clipboard.writeText(formatted);
+			} catch {
+				return;
+			}
+			if (!isOpenRef.current) return;
 			setCopied(true);
 			copyTimerRef.current = setTimeout(() => {
 				copyTimerRef.current = null;
@@ -124,9 +133,7 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 	}, []);
 
 	const frequentApps = useMemo(() => {
-		const usedApps = allApps.filter(
-			app => isMacosApp(app) && (usage.appCounts[app.id] ?? 0) > 0
-		);
+		const usedApps = allApps.filter(app => isMacosApp(app) && (usage.appCounts[app.id] ?? 0) > 0);
 		return rankAppsByUsage(usedApps, usage.appCounts).slice(0, 4);
 	}, [allApps, usage.appCounts]);
 
@@ -143,7 +150,9 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 						subtitle: calcMatch.expression,
 						kind: 'calculator',
 						calc: calcMatch,
-						onSelect: () => copyCalcResult(calcMatch.formatted),
+						onSelect: () => {
+							void copyCalcResult(calcMatch.formatted);
+						},
 					},
 				]
 			: [];
@@ -254,10 +263,11 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 			<div
 				ref={containerRef}
 				role={isOpen ? 'dialog' : undefined}
+				aria-modal={isOpen ? true : undefined}
 				aria-label={isOpen ? 'Spotlight Search' : undefined}
 				aria-hidden={!isOpen}
-				className={`spotlight-container fixed top-[20%] left-1/2 w-[min(600px,calc(100vw-2rem))] z-[10001] will-change-[transform,opacity] ${
-					isOpen ? 'pointer-events-auto' : 'pointer-events-none'
+				className={`spotlight-container fixed top-[20%] left-1/2 w-[min(600px,calc(100vw-2rem))] z-[10001] ${
+					isOpen ? 'pointer-events-auto will-change-[transform,opacity]' : 'pointer-events-none'
 				}`}
 				// Visibility (not just opacity) keeps the closed bar out of
 				// keyboard focus. The delayed hide preserves the exit

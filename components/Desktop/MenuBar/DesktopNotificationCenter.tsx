@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Bell } from 'lucide-react';
-import { useNotificationsStore } from '../../../stores/notifications';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
+import { useNotificationsStore } from '@/stores/notifications';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 
 interface DesktopNotificationCenterProps {
 	isOpen: boolean;
@@ -44,9 +44,12 @@ export default function DesktopNotificationCenter({
 	const [dismissingIds, setDismissingIds] = useState<Set<string>>(() => new Set());
 	const [clearingAll, setClearingAll] = useState(false);
 	const [dragState, setDragState] = useState<{ id: string; dx: number } | null>(null);
-	const dragStartRef = useRef<{ id: string; x: number; y: number; locked: 'x' | 'y' | null } | null>(
-		null
-	);
+	const dragStartRef = useRef<{
+		id: string;
+		x: number;
+		y: number;
+		locked: 'x' | 'y' | null;
+	} | null>(null);
 	const suppressClickIdRef = useRef<string | null>(null);
 	const timersRef = useRef<Set<number>>(new Set());
 
@@ -145,9 +148,10 @@ export default function DesktopNotificationCenter({
 			ref={panelRef}
 			tabIndex={isOpen ? -1 : undefined}
 			role={isOpen ? 'dialog' : undefined}
+			aria-modal={isOpen ? true : undefined}
 			aria-label="Notification Center"
 			aria-hidden={!isOpen}
-			className="fixed top-[28px] right-0 bottom-0 w-[392px] max-w-[100vw] pl-[36px] pr-[16px] pt-[10px] pb-[44px] z-[9990] flex flex-col gap-3 overflow-y-auto overflow-x-hidden macos-scrollbar select-none focus:outline-none"
+			className="fixed top-[28px] right-0 bottom-0 w-[392px] max-w-[100vw] pl-[36px] pr-[16px] pt-[10px] pb-[44px] z-[9990] flex flex-col gap-3 overflow-y-auto overflow-x-hidden select-none focus:outline-none"
 			style={{
 				transform: isOpen ? 'translate3d(0, 0, 0)' : 'translate3d(420px, 0, 0)',
 				opacity: isOpen ? 1 : 0,
@@ -164,9 +168,7 @@ export default function DesktopNotificationCenter({
 			{/* Notifications Header + Cards */}
 			<div>
 				<div className="flex items-center justify-between px-1 mb-2">
-					<span className="text-[12px] font-semibold text-white/95 drop-shadow">
-						Notifications
-					</span>
+					<span className="text-[12px] font-semibold text-white/95 drop-shadow">Notifications</span>
 					{notifications.length > 0 && (
 						<button
 							type="button"
@@ -204,7 +206,9 @@ export default function DesktopNotificationCenter({
 										transitionDelay: `${staggerDelayMs}ms`,
 									}}
 								>
-									<div className={isExiting ? 'overflow-hidden min-h-0' : 'overflow-visible min-h-0'}>
+									<div
+										className={isExiting ? 'overflow-hidden min-h-0' : 'overflow-visible min-h-0'}
+									>
 										<div
 											data-notification-card={item.title}
 											onDragStart={e => e.preventDefault()}
@@ -296,7 +300,9 @@ export default function DesktopNotificationCenter({
 													</div>
 													<div className="min-w-0 flex-1">
 														<div className="flex items-baseline justify-between gap-2">
-															<span className="text-[13px] font-semibold truncate">{item.title}</span>
+															<span className="text-[13px] font-semibold truncate">
+																{item.title}
+															</span>
 															<span className="text-[11px] text-gray-500 dark:text-gray-400 shrink-0">
 																{item.time}
 															</span>

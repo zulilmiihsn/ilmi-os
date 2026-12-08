@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { getBatteryInfo } from '../../../utils/deviceInfo';
-import type { BatteryManager } from '../../../types/navigator';
+import { getBatteryInfo } from '@/utils/deviceInfo';
+import type { BatteryManager } from '@/types/navigator';
 
 export function useSystemStatus() {
 	const [batteryLevel, setBatteryLevel] = useState<number | null>(null);

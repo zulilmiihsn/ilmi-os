@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useFocusTrap } from '../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 
 interface AboutMacModalProps {
 	isOpen: boolean;
@@ -66,7 +66,9 @@ export default function AboutMacModal({ isOpen, onClose, onMoreInfo }: AboutMacM
 				onClick={e => e.stopPropagation()}
 				style={{
 					width: 348,
-					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 8px, 0) scale(0.95)',
+					transform: isOpen
+						? 'translate3d(0, 0, 0) scale(1)'
+						: 'translate3d(0, 8px, 0) scale(0.95)',
 					transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
 				}}
 				className="relative rounded-2xl bg-[#f5f5f7]/95 dark:bg-[#242426]/95 backdrop-blur-2xl text-neutral-900 dark:text-neutral-100 border border-black/10 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.34)] overflow-hidden select-none"
@@ -108,16 +110,37 @@ export default function AboutMacModal({ isOpen, onClose, onMoreInfo }: AboutMacM
 					<div className="mb-4 flex items-center justify-center" aria-hidden="true">
 						<svg width="112" height="72" viewBox="0 0 112 72" fill="none">
 							<defs>
-								<linearGradient id="aboutMacBezel" x1="14" y1="6" x2="98" y2="60" gradientUnits="userSpaceOnUse">
+								<linearGradient
+									id="aboutMacBezel"
+									x1="14"
+									y1="6"
+									x2="98"
+									y2="60"
+									gradientUnits="userSpaceOnUse"
+								>
 									<stop offset="0%" stopColor="#2c2c30" />
 									<stop offset="100%" stopColor="#141416" />
 								</linearGradient>
-								<linearGradient id="aboutMacScreen" x1="18" y1="10" x2="94" y2="56" gradientUnits="userSpaceOnUse">
+								<linearGradient
+									id="aboutMacScreen"
+									x1="18"
+									y1="10"
+									x2="94"
+									y2="56"
+									gradientUnits="userSpaceOnUse"
+								>
 									<stop offset="0%" stopColor="#1d4e89" />
 									<stop offset="55%" stopColor="#2b7a9b" />
 									<stop offset="100%" stopColor="#d96b43" />
 								</linearGradient>
-								<linearGradient id="aboutMacBase" x1="4" y1="62" x2="108" y2="62" gradientUnits="userSpaceOnUse">
+								<linearGradient
+									id="aboutMacBase"
+									x1="4"
+									y1="62"
+									x2="108"
+									y2="62"
+									gradientUnits="userSpaceOnUse"
+								>
 									<stop offset="0%" stopColor="#b9bdc4" />
 									<stop offset="50%" stopColor="#e3e5ea" />
 									<stop offset="100%" stopColor="#aeb3bc" />

@@ -2,8 +2,8 @@
 
 import { useRef, useCallback, useEffect } from 'react';
 import { DragStartEvent, DragEndEvent, DragOverEvent } from '@dnd-kit/core';
-import { triggerHaptic } from '../../../utils/haptic';
-import { IOS_LAYOUT } from '../../../constants';
+import { triggerHaptic } from '@/utils/haptic';
+import { IOS_LAYOUT } from '@/constants';
 
 interface UseDragHandlersProps {
 	iosAppPositions: Record<string, number>;

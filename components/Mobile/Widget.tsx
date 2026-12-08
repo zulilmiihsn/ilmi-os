@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect, memo } from 'react';
-import { getBatteryInfo } from '../../utils/deviceInfo';
-import { useControlCenterStore } from '../../stores/controlCenter';
+import { getBatteryInfo } from '@/utils/deviceInfo';
+import { useControlCenterStore } from '@/stores/controlCenter';
 
 interface WidgetProps {
 	type?: 'battery' | 'calendar' | 'weather';
@@ -76,10 +76,11 @@ function Widget({ type = 'battery' }: WidgetProps) {
 
 	const clampedBattery = Math.max(0, Math.min(100, batteryLevel));
 	const strokeOffset = RING_CIRCUMFERENCE * (1 - clampedBattery / 100);
-	const ringColor = batteryCharging
-		? '#34c759'
-		: lowPowerMode
-			? '#ffcc00'
+	// Match StatusBar iOS 18 priority: Low Power Mode yellow (even while charging) > charging green > low-battery red > normal green
+	const ringColor = lowPowerMode
+		? '#ffcc00'
+		: batteryCharging
+			? '#34c759'
 			: clampedBattery <= 20
 				? '#ff3b30'
 				: '#34c759';

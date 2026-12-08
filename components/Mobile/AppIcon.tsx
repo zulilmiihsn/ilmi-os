@@ -3,7 +3,7 @@
 import { useState, useRef, memo } from 'react';
 import { AppWindow } from 'lucide-react';
 import Image from 'next/image';
-import type { AppMetadata } from '../../types';
+import type { AppMetadata } from '@/types';
 import { LiveCalendarIcon, LiveClockIcon } from './LiveAppIcon';
 
 interface AppIconProps {

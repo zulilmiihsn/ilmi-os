@@ -5,11 +5,11 @@ import { DndContext, DragOverlay, MeasuringStrategy } from '@dnd-kit/core';
 
 import { ErrorBoundary } from '../../ErrorBoundary';
 import LockScreen, { consumeBootAutoLock } from '../../Desktop/LockScreen';
-import { useAppsStore } from '../../../stores/apps';
-import { isIosApp } from '../../../types';
-import { useSettingsStore } from '../../../stores/settings';
-import { getAppComponent } from '../../../utils/appComponents';
-import { triggerHaptic } from '../../../utils/haptic';
+import { useAppsStore } from '@/stores/apps';
+import { isIosApp } from '@/types';
+import { useSettingsStore } from '@/stores/settings';
+import { getAppComponent } from '@/utils/appComponents';
+import { triggerHaptic } from '@/utils/haptic';
 import HomeScreenDock from './HomeScreenDock';
 import HomeScreenPagination from './HomeScreenPagination';
 import HomeScreenPages, { DragOverlayAppIcon } from './HomeScreenPages';
@@ -346,12 +346,7 @@ function HomeScreen() {
 				onOpenApp={handleAppClick}
 			/>
 
-			<LockScreen
-				isOpen={isLocked}
-				wallpaper={wallpaper}
-				variant="ios"
-				onUnlock={handleUnlock}
-			/>
+			<LockScreen isOpen={isLocked} wallpaper={wallpaper} variant="ios" onUnlock={handleUnlock} />
 		</ErrorBoundary>
 	);
 }

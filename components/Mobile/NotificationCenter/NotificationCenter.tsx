@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useRef, forwardRef, memo, useImperativeHandle } from 'react';
 import Image from 'next/image';
-import { useNotificationsStore } from '../../../stores/notifications';
-import { useControlCenterStore } from '../../../stores/controlCenter';
-import { useSettingsStore, isImageWallpaper } from '../../../stores/settings';
-import { triggerHaptic } from '../../../utils/haptic';
-import { useFocusTrap, useRestoreFocus } from '../../../utils/hooks';
+import { useNotificationsStore } from '@/stores/notifications';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { useSettingsStore, isImageWallpaper } from '@/stores/settings';
+import { triggerHaptic } from '@/utils/haptic';
+import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
 import NotificationList from './NotificationList';
 
 interface NotificationCenterProps {
@@ -192,22 +192,6 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			handleTouchCancel();
 		};
 
-		const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-			if (!isOpen || e.key !== 'Tab' || !e.shiftKey) return;
-			const root = internalRef.current;
-			if (!root || document.activeElement !== root) return;
-			const items = Array.from(
-				root.querySelectorAll<HTMLElement>(
-					'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-				)
-			).filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null);
-			const last = items[items.length - 1];
-			if (last) {
-				e.preventDefault();
-				last.focus();
-			}
-		};
-
 		return (
 			<div
 				ref={internalRef}
@@ -216,7 +200,6 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 				aria-modal={isOpen ? true : undefined}
 				aria-label="Notification Center"
 				aria-hidden={!isOpen}
-				onKeyDown={handleContainerKeyDown}
 				className="ios-cover-sheet fixed inset-0 z-80 flex flex-col justify-between select-none overflow-hidden focus:outline-none"
 				style={{
 					contain: 'layout style',
@@ -248,7 +231,6 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 							alt="Lockscreen Wallpaper"
 							fill
 							className="object-cover"
-							priority
 							unoptimized
 						/>
 					) : (
@@ -262,7 +244,9 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 				<div
 					className="w-full pt-[max(env(safe-area-inset-top),3.5rem)] pb-2 flex flex-col items-center justify-center shrink-0"
 					style={{
-						transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -10px, 0) scale(0.96)',
+						transform: isOpen
+							? 'translate3d(0, 0, 0) scale(1)'
+							: 'translate3d(0, -10px, 0) scale(0.96)',
 						transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
 					}}
 				>

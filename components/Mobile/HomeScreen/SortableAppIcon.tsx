@@ -4,7 +4,7 @@ import React, { memo, useCallback } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import AppIcon from '../AppIcon';
-import type { AppMetadata } from '../../../types';
+import type { AppMetadata } from '@/types';
 
 interface SortableAppIconProps {
 	app: AppMetadata;

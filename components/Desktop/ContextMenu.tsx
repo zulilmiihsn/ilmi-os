@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useSettingsStore } from '../../stores/settings';
-import { createUniqueFolder } from '../../utils/fileSystem';
-import { cleanUpDesktopPositions } from '../../utils/desktopIconPositions';
+import { useSettingsStore } from '@/stores/settings';
+import { createUniqueFolder } from '@/utils/fileSystem';
+import { cleanUpDesktopPositions } from '@/utils/desktopIconPositions';
 
 interface ContextMenuProps {
 	x: number;

@@ -2,7 +2,7 @@
 
 import { memo, ComponentType } from 'react';
 import StatusBar from '../StatusBar';
-import { useIsDarkStatusBarOverride } from '../../../utils/hooks/useDarkStatusBar';
+import { useIsDarkStatusBarOverride } from '@/utils/hooks/useDarkStatusBar';
 
 interface StatusBarColors {
 	backgroundColor: string;
@@ -138,7 +138,9 @@ function HomeScreenAppContainer({
 				<span
 					aria-hidden="true"
 					className={`ios-bottom-bar-handle w-[134px] h-[5px] rounded-full transition-colors duration-300 pointer-events-none ${
-						effectiveStatusBar.textColor === '#ffffff' ? 'bg-white/60' : 'bg-black/35 dark:bg-white/60'
+						effectiveStatusBar.textColor === '#ffffff'
+							? 'bg-white/60'
+							: 'bg-black/35 dark:bg-white/60'
 					}`}
 				/>
 			</button>

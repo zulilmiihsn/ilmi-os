@@ -1,11 +1,11 @@
 'use client';
 
 import type React from 'react';
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import ControlCenter from './ControlCenter';
-import { useControlCenterStore } from '../../stores/controlCenter';
-import { useWindowsStore } from '../../stores/windows';
-import MenuDropdown from './MenuDropdown';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { useWindowsStore } from '@/stores/windows';
+import MenuDropdown, { type MenuItem } from './MenuDropdown';
 import Spotlight from './Spotlight';
 import SystemTray, { type TrayPopover } from './MenuBar/SystemTray';
 import DesktopNotificationCenter from './MenuBar/DesktopNotificationCenter';
@@ -13,6 +13,7 @@ import { buildMenus } from './MenuBar/menuData';
 import { useSystemStatus } from './MenuBar/useSystemStatus';
 
 const MENU_ORDER = ['apple', 'app', 'file', 'edit', 'view', 'window', 'help'] as const;
+const EMPTY_MENU_ITEMS: MenuItem[] = [];
 
 export default function MenuBar() {
 	const { batteryCharging, batteryColor, batteryFillWidth } = useSystemStatus();
@@ -73,17 +74,24 @@ export default function MenuBar() {
 		return () => window.removeEventListener('keydown', handleKeyDown);
 	}, [activeMenu]);
 
+	const handleToggleSpotlight = useCallback(() => {
+		setActiveMenu(null);
+		setActiveTrayPopover(null);
+		setIsNotificationCenterOpen(false);
+		closeControlCenter();
+		setIsSpotlightOpen(prev => !prev);
+	}, [closeControlCenter]);
+
+	const handleCloseMenu = useCallback(() => setActiveMenu(null), []);
+	const handleCloseTrayPopover = useCallback(() => setActiveTrayPopover(null), []);
+	const handleCloseNotificationCenter = useCallback(() => setIsNotificationCenterOpen(false), []);
+	const handleCloseSpotlight = useCallback(() => setIsSpotlightOpen(false), []);
+	const handleOpenSpotlight = useCallback(() => setIsSpotlightOpen(true), []);
+
 	useEffect(() => {
-		function handleToggleSpotlight() {
-			setActiveMenu(null);
-			setActiveTrayPopover(null);
-			setIsNotificationCenterOpen(false);
-			closeControlCenter();
-			setIsSpotlightOpen(prev => !prev);
-		}
 		window.addEventListener('ilmi:toggle-spotlight', handleToggleSpotlight);
 		return () => window.removeEventListener('ilmi:toggle-spotlight', handleToggleSpotlight);
-	}, [closeControlCenter]);
+	}, [handleToggleSpotlight]);
 
 	function handleToggleControlCenter(e: React.MouseEvent) {
 		e.preventDefault();
@@ -111,14 +119,6 @@ export default function MenuBar() {
 		setIsNotificationCenterOpen(prev => !prev);
 	}
 
-	function handleToggleSpotlight() {
-		setActiveMenu(null);
-		setActiveTrayPopover(null);
-		setIsNotificationCenterOpen(false);
-		closeControlCenter();
-		setIsSpotlightOpen(prev => !prev);
-	}
-
 	const menus = buildMenus({
 		activeAppName,
 		activeWindow,
@@ -129,7 +129,7 @@ export default function MenuBar() {
 		maximizeWindow,
 		focusWindow,
 		updateWindow,
-		onOpenSpotlight: () => setIsSpotlightOpen(true),
+		onOpenSpotlight: handleOpenSpotlight,
 	});
 
 	const handleMenuClick = (menuId: string) => {
@@ -176,9 +176,13 @@ export default function MenuBar() {
 							</svg>
 						</button>
 						<MenuDropdown
-							items={menus.apple?.getItems() ?? []}
+							items={
+								activeMenu === 'apple'
+									? (menus.apple?.getItems() ?? EMPTY_MENU_ITEMS)
+									: EMPTY_MENU_ITEMS
+							}
 							isOpen={activeMenu === 'apple'}
-							onClose={() => setActiveMenu(null)}
+							onClose={handleCloseMenu}
 							onRestoreFocus={() => menuButtonRefs.current.apple?.focus({ preventScroll: true })}
 						/>
 					</div>
@@ -207,9 +211,9 @@ export default function MenuBar() {
 										{menu.label}
 									</button>
 									<MenuDropdown
-										items={menu.getItems()}
+										items={activeMenu === key ? menu.getItems() : EMPTY_MENU_ITEMS}
 										isOpen={activeMenu === key}
-										onClose={() => setActiveMenu(null)}
+										onClose={handleCloseMenu}
 										onRestoreFocus={() =>
 											menuButtonRefs.current[key]?.focus({ preventScroll: true })
 										}
@@ -227,7 +231,7 @@ export default function MenuBar() {
 					onToggleNotificationCenter={handleToggleNotificationCenter}
 					activeTrayPopover={activeTrayPopover}
 					onToggleTrayPopover={handleToggleTrayPopover}
-					onCloseTrayPopover={() => setActiveTrayPopover(null)}
+					onCloseTrayPopover={handleCloseTrayPopover}
 					batteryCharging={batteryCharging}
 					batteryColor={batteryColor}
 					batteryFillWidth={batteryFillWidth}
@@ -238,11 +242,11 @@ export default function MenuBar() {
 			<ControlCenter />
 			<DesktopNotificationCenter
 				isOpen={isNotificationCenterOpen}
-				onClose={() => setIsNotificationCenterOpen(false)}
+				onClose={handleCloseNotificationCenter}
 				batteryLevel={batteryFillWidth}
 				batteryCharging={batteryCharging}
 			/>
-			<Spotlight isOpen={isSpotlightOpen} onClose={() => setIsSpotlightOpen(false)} />
+			<Spotlight isOpen={isSpotlightOpen} onClose={handleCloseSpotlight} />
 		</>
 	);
 }

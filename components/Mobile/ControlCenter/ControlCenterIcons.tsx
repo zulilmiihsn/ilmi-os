@@ -206,11 +206,7 @@ export function OrientationLockIcon({ size = 29, className }: IconProps) {
 }
 
 /** Apple SF Symbol: bell.fill / bell.slash.fill (solid bell + masked knockout slash) */
-export function SilentBellIcon({
-	muted,
-	size = 25,
-	className,
-}: IconProps & { muted: boolean }) {
+export function SilentBellIcon({ muted, size = 25, className }: IconProps & { muted: boolean }) {
 	const maskId = useId();
 	return (
 		<svg
@@ -341,48 +337,16 @@ export function SunMaxFillIcon({ size = 25, className }: IconProps) {
 			<rect x="11.05" y="18.7" width="1.9" height="3.1" rx="0.95" />
 			<rect x="2.2" y="11.05" width="3.1" height="1.9" rx="0.95" />
 			<rect x="18.7" y="11.05" width="3.1" height="1.9" rx="0.95" />
-			<rect
-				x="11.05"
-				y="2.2"
-				width="1.9"
-				height="3.1"
-				rx="0.95"
-				transform="rotate(45 12 12)"
-			/>
-			<rect
-				x="11.05"
-				y="18.7"
-				width="1.9"
-				height="3.1"
-				rx="0.95"
-				transform="rotate(45 12 12)"
-			/>
-			<rect
-				x="11.05"
-				y="2.2"
-				width="1.9"
-				height="3.1"
-				rx="0.95"
-				transform="rotate(-45 12 12)"
-			/>
-			<rect
-				x="11.05"
-				y="18.7"
-				width="1.9"
-				height="3.1"
-				rx="0.95"
-				transform="rotate(-45 12 12)"
-			/>
+			<rect x="11.05" y="2.2" width="1.9" height="3.1" rx="0.95" transform="rotate(45 12 12)" />
+			<rect x="11.05" y="18.7" width="1.9" height="3.1" rx="0.95" transform="rotate(45 12 12)" />
+			<rect x="11.05" y="2.2" width="1.9" height="3.1" rx="0.95" transform="rotate(-45 12 12)" />
+			<rect x="11.05" y="18.7" width="1.9" height="3.1" rx="0.95" transform="rotate(-45 12 12)" />
 		</svg>
 	);
 }
 
 /** Apple SF Symbol: speaker.wave.*.fill / speaker.slash.fill */
-export function SpeakerVolumeIcon({
-	value,
-	size = 25,
-	className,
-}: IconProps & { value: number }) {
+export function SpeakerVolumeIcon({ value, size = 25, className }: IconProps & { value: number }) {
 	const maskId = useId();
 	const muted = value <= 0;
 	return (
@@ -489,11 +453,7 @@ export function CalculatorGlyph({ size = 25, className }: IconProps) {
 }
 
 /** Apple SF Symbol: flashlight.off.fill / flashlight.on.fill */
-export function FlashlightGlyph({
-	active,
-	size = 25,
-	className,
-}: IconProps & { active: boolean }) {
+export function FlashlightGlyph({ active, size = 25, className }: IconProps & { active: boolean }) {
 	const maskId = useId();
 	return (
 		<svg
@@ -552,10 +512,7 @@ export function LowPowerBatteryGlyph({ size = 26, className }: IconProps) {
 				strokeWidth="1.65"
 			/>
 			<rect x="4.6" y="8.9" width="7.2" height="6.2" rx="1.2" fill="currentColor" />
-			<path
-				d="M21.1 10.1v3.8c.75-.3 1.2-.95 1.2-1.9s-.45-1.6-1.2-1.9Z"
-				fill="currentColor"
-			/>
+			<path d="M21.1 10.1v3.8c.75-.3 1.2-.95 1.2-1.9s-.45-1.6-1.2-1.9Z" fill="currentColor" />
 		</svg>
 	);
 }

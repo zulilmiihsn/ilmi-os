@@ -3,9 +3,9 @@
 import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { AppWindow } from 'lucide-react';
-import { useAppsStore } from '../../stores/apps';
-import { useFocusTrap } from '../../utils/hooks/useFocusTrap';
-import type { WindowState } from '../../types';
+import { useAppsStore } from '@/stores/apps';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import type { WindowState } from '@/types';
 
 interface AppSwitcherProps {
 	windows: WindowState[];

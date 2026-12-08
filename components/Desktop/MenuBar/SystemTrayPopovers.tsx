@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Lock, Wifi } from 'lucide-react';
-import { useControlCenterStore } from '../../../stores/controlCenter';
+import { useControlCenterStore } from '@/stores/controlCenter';
 
 interface BatteryPopoverProps {
 	isOpen: boolean;
@@ -178,7 +178,11 @@ export function WifiPopover({ isOpen, onClose }: WifiPopoverProps) {
 							</span>
 							<span className="text-[12.5px] font-medium truncate">{activeNetwork}</span>
 						</div>
-						<Lock aria-hidden="true" size={11} className="text-gray-500 dark:text-gray-400 shrink-0" />
+						<Lock
+							aria-hidden="true"
+							size={11}
+							className="text-gray-500 dark:text-gray-400 shrink-0"
+						/>
 					</div>
 
 					<div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mt-2.5 mb-1">

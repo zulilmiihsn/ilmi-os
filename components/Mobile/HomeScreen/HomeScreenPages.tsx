@@ -3,8 +3,8 @@
 import { memo, useMemo, type HTMLAttributes } from 'react';
 import { useDndContext } from '@dnd-kit/core';
 import { SortableContext } from '@dnd-kit/sortable';
-import type { AppMetadata } from '../../../types';
-import { DRAG } from '../../../constants';
+import type { AppMetadata } from '@/types';
+import { DRAG } from '@/constants';
 import AppIcon from '../AppIcon';
 import Widget from '../Widget';
 import SortableAppIcon from './SortableAppIcon';

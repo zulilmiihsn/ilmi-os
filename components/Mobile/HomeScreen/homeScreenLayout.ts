@@ -1,6 +1,6 @@
 import { closestCenter, pointerWithin, type CollisionDetection } from '@dnd-kit/core';
 import type { SortingStrategy } from '@dnd-kit/sortable';
-import { IOS_LAYOUT } from '../../../constants';
+import { IOS_LAYOUT } from '@/constants';
 import { computeOccupiedShift } from './gridShift';
 
 // Helper to generate empty slot IDs
@@ -56,12 +56,7 @@ export const getStatusBarColors = (appId: string | null, darkMode: boolean) => {
 	if (appId === 'maps') {
 		return { backgroundColor: 'transparent', textColor: darkMode ? '#ffffff' : '#000000' };
 	}
-	if (
-		appId === 'terminal' ||
-		appId === 'calculator' ||
-		appId === 'clock' ||
-		appId === 'flappy'
-	) {
+	if (appId === 'terminal' || appId === 'calculator' || appId === 'clock' || appId === 'flappy') {
 		return { backgroundColor: '#000000', textColor: '#ffffff' };
 	}
 	if (!darkMode && IOS_GROUPED_LIGHT_APPS.has(appId)) {

@@ -1,10 +1,10 @@
 'use client';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
-import { useWindowsStore } from '../../../stores/windows';
-import type { WindowState } from '../../../types';
-import { WINDOW } from '../../../constants';
-import { computeSnapRect, detectSnapZone, type SnapZone } from '../../../utils/windowSnap';
+import { useWindowsStore } from '@/stores/windows';
+import type { WindowState } from '@/types';
+import { WINDOW } from '@/constants';
+import { computeSnapRect, detectSnapZone, type SnapZone } from '@/utils/windowSnap';
 
 export type ResizeDirection = 'e' | 's' | 'w' | 'se' | 'sw';
 

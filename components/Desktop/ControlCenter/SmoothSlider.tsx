@@ -20,7 +20,6 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 	const containerRef = useRef<HTMLDivElement>(null);
 	const fillRef = useRef<HTMLDivElement>(null);
 	const [isDragging, setIsDragging] = useState(false);
-	const dragStartRef = useRef({ x: 0, initialValue: 0, width: 0 });
 
 	// Keep fill bar visually synced when value changes externally
 	useEffect(() => {
@@ -35,12 +34,6 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 			setIsDragging(true);
 
 			const rect = containerRef.current.getBoundingClientRect();
-			dragStartRef.current = {
-				x: clientX,
-				initialValue: value,
-				width: rect.width,
-			};
-
 			const offsetX = Math.max(0, Math.min(rect.width, clientX - rect.left));
 			const percentage = Math.round((offsetX / rect.width) * 100);
 
@@ -50,7 +43,7 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 			}
 			onChange(percentage);
 		},
-		[value, onChange]
+		[onChange]
 	);
 
 	const handleMove = useCallback(
@@ -87,12 +80,14 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 		window.addEventListener('touchmove', onTouchMove);
 		window.addEventListener('mouseup', onEnd);
 		window.addEventListener('touchend', onEnd);
+		window.addEventListener('touchcancel', onEnd);
 
 		return () => {
 			window.removeEventListener('mousemove', onMouseMove);
 			window.removeEventListener('touchmove', onTouchMove);
 			window.removeEventListener('mouseup', onEnd);
 			window.removeEventListener('touchend', onEnd);
+			window.removeEventListener('touchcancel', onEnd);
 		};
 	}, [isDragging, handleMove]);
 

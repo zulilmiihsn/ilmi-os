@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useEffect, useRef } from 'react';
 
 export interface MenuItem {
@@ -7,7 +9,6 @@ export interface MenuItem {
 	disabled?: boolean;
 	shortcut?: string;
 	checked?: boolean;
-	submenu?: MenuItem[];
 }
 
 interface MenuDropdownProps {
@@ -15,7 +16,6 @@ interface MenuDropdownProps {
 	isOpen: boolean;
 	onClose: () => void;
 	onRestoreFocus?: () => void;
-	position?: { left: number; top: number };
 }
 
 export default function MenuDropdown({
@@ -117,6 +117,7 @@ export default function MenuDropdown({
 					<button
 						key={index}
 						type="button"
+						role="menuitem"
 						className="w-full text-left flex items-center justify-between px-3 py-1 text-[13px] leading-none hover:bg-ios-blue hover:text-white focus:bg-ios-blue focus:text-white focus:outline-none transition-colors rounded-[5px] mx-1 mb-[1px] cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit"
 						onClick={e => {
 							e.stopPropagation();

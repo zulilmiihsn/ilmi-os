@@ -1,10 +1,11 @@
 'use client';
 
 import { useRef, useCallback, useEffect } from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	animateAppCloseToIcon,
 	applyAppDragTransform,
+	cancelSnapAppContainer,
 	cancelTopPanelRelease,
 	releaseTopPanel,
 	resetAppContainerStyles,
@@ -68,6 +69,31 @@ export function useHomeScreenGestures({
 	isNotificationCenterOpenRef.current = Boolean(isNotificationCenterOpen);
 	isControlCenterOpenRef.current = Boolean(isControlCenterOpen);
 
+	const latestRef = useRef({
+		isDragging,
+		isEditing,
+		currentApp,
+		appToOpen,
+		currentPage,
+		setCurrentPage,
+		setIsNotificationCenterOpen,
+		setIsControlCenterOpen,
+		onOpenNotificationCenter,
+		onOpenControlCenter,
+	});
+	latestRef.current = {
+		isDragging,
+		isEditing,
+		currentApp,
+		appToOpen,
+		currentPage,
+		setCurrentPage,
+		setIsNotificationCenterOpen,
+		setIsControlCenterOpen,
+		onOpenNotificationCenter,
+		onOpenControlCenter,
+	};
+
 	const schedulePageTransform = useCallback(
 		(targetX: number) => {
 			pendingPageXRef.current = targetX;
@@ -112,6 +138,7 @@ export function useHomeScreenGestures({
 	useEffect(() => {
 		const nc = notificationCenterRef?.current;
 		const cc = controlCenterRef?.current;
+		const appContainer = appContainerRef.current;
 		return () => {
 			if (pageDragRafRef.current !== null) cancelAnimationFrame(pageDragRafRef.current);
 			if (closeAnimationTimeoutRef.current) {
@@ -120,8 +147,9 @@ export function useHomeScreenGestures({
 			}
 			cancelTopPanelRelease(nc);
 			cancelTopPanelRelease(cc);
+			cancelSnapAppContainer(appContainer);
 		};
-	}, [notificationCenterRef, controlCenterRef]);
+	}, [notificationCenterRef, controlCenterRef, appContainerRef]);
 
 	const cancelPendingClose = useCallback(() => {
 		if (closeAnimationTimeoutRef.current) {
@@ -154,6 +182,9 @@ export function useHomeScreenGestures({
 		}, 350);
 	}, [closeApp, setCurrentApp, cancelPendingClose, appContainerRef, currentApp, appToOpen]);
 
+	const triggerCloseAppRef = useRef(triggerCloseApp);
+	triggerCloseAppRef.current = triggerCloseApp;
+
 	// Bottom pointer handlers for Home Indicator
 	const handleBottomPointerDown = useCallback(
 		(e: React.PointerEvent) => {
@@ -166,6 +197,7 @@ export function useHomeScreenGestures({
 
 			bottomPointerStartRef.current = { y: e.clientY, time: Date.now() };
 			if (appContainerRef.current) {
+				cancelSnapAppContainer(appContainerRef.current);
 				appContainerRef.current.style.transition = 'none';
 			}
 		},
@@ -235,193 +267,245 @@ export function useHomeScreenGestures({
 	// sensor delay elapses and activates the drag guards.
 	const iconTouchRef = useRef(false);
 
-	const handleTouchStart = (e: React.TouchEvent) => {
-		if (isAnimatingCloseRef.current) return;
-		const touch = e.touches[0];
-		if (!touch) return;
-		const target = e.target as HTMLElement | null;
-		iconTouchRef.current = Boolean(target?.closest?.('[data-app-id]'));
-		const isBottomTarget = Boolean(target?.closest?.('.ios-bottom-bar'));
-		const isBottom = touch.clientY >= window.innerHeight - 85 || isBottomTarget;
-		const isStatusBarTouch = Boolean(target?.closest?.('.ios-statusbar'));
-		const isInteractiveButton = Boolean(target?.closest?.('button, [data-app-id]'));
-		const isTopSwipe = isStatusBarTouch || (touch.clientY <= 90 && !isInteractiveButton);
-		const isTopRight = touch.clientX > window.innerWidth * 0.58;
+	const isDraggingActive = useCallback(
+		() => Boolean(isDraggingRef?.current || latestRef.current.isDragging),
+		[isDraggingRef]
+	);
 
-		if (isTopSwipe) {
-			cancelTopPanelRelease(
-				isTopRight ? controlCenterRef?.current : notificationCenterRef?.current
-			);
-		}
+	const handleTouchStart = useCallback(
+		(e: React.TouchEvent) => {
+			if (isAnimatingCloseRef.current) return;
+			const touch = e.touches[0];
+			if (!touch) return;
+			const target = e.target as HTMLElement | null;
+			iconTouchRef.current = Boolean(target?.closest?.('[data-app-id]'));
+			const isBottomTarget = Boolean(target?.closest?.('.ios-bottom-bar'));
+			const isBottom = touch.clientY >= window.innerHeight - 85 || isBottomTarget;
+			const isStatusBarTouch = Boolean(target?.closest?.('.ios-statusbar'));
+			const isInteractiveButton = Boolean(target?.closest?.('button, [data-app-id]'));
+			const isTopSwipe = isStatusBarTouch || (touch.clientY <= 90 && !isInteractiveButton);
+			const isTopRight = touch.clientX > window.innerWidth * 0.58;
+			const { currentApp: activeCurrentApp, appToOpen: activeAppToOpen } = latestRef.current;
+			const isBottomSwipe = Boolean((activeCurrentApp || activeAppToOpen) && isBottom);
 
-		touchStartRef.current = {
-			x: touch.clientX,
-			y: touch.clientY,
-			startTime: Date.now(),
-			isBottomSwipe: Boolean((currentApp || appToOpen) && isBottom),
-			isTopSwipe,
-			isTopRight,
-			didTrackTopPanel: false,
-			isPageSwipe: false,
-		};
-	};
-
-	const dragging = () => isDraggingRef?.current || isDragging;
-
-	const handleTouchMove = (e: React.TouchEvent) => {
-		if (dragging() || !touchStartRef.current) return;
-
-		const touch = touchStartRef.current;
-		const moveTouch = e.touches[0];
-		if (!moveTouch) return;
-		const cx = moveTouch.clientX;
-		const cy = moveTouch.clientY;
-		const deltaX = cx - touch.x;
-		const deltaY = cy - touch.y; // Positive when pulled DOWN
-
-		// Top Swipe Down Real-Time Panel Tracking
-		if (touch.isTopSwipe && deltaY > 0) {
-			touch.didTrackTopPanel = true;
-			trackTopPanelPull(
-				touch.isTopRight ? controlCenterRef?.current : notificationCenterRef?.current,
-				cy
-			);
-			return;
-		}
-
-		// Close App Swipe Logic
-		if (touch.isBottomSwipe && appContainerRef.current) {
-			const swipeUpY = touch.y - cy;
-			if (swipeUpY > 0) {
-				appContainerRef.current.style.transition = 'none';
-				applyAppDragTransform(appContainerRef.current, swipeUpY);
+			if (isTopSwipe) {
+				cancelTopPanelRelease(
+					isTopRight ? controlCenterRef?.current : notificationCenterRef?.current
+				);
 			}
-			return;
-		}
 
-		// Home Screen Horizontal Page Tracking with Edge Rubber-Banding.
-		// Outside edit mode, swiping horizontally from anywhere (including over icons)
-		// smoothly slides pages like real iOS. Inside edit mode, icon touches drag icons.
-		if (
-			!currentApp &&
-			!appToOpen &&
-			(!isEditing || !iconTouchRef.current) &&
-			!touch.isTopSwipe &&
-			!isNotificationCenterOpen &&
-			!isControlCenterOpen &&
-			pagesSliderRef?.current
-		) {
-			if (!touch.isPageSwipe && Math.abs(deltaX) > 6 && Math.abs(deltaX) > Math.abs(deltaY)) {
-				touch.isPageSwipe = true;
+			if (isBottomSwipe && appContainerRef.current) {
+				cancelSnapAppContainer(appContainerRef.current);
 			}
-			if (touch.isPageSwipe) {
-				const atStartEdge = currentPage === 0 && deltaX > 0;
-				const atEndEdge = currentPage === 1 && deltaX < 0;
-				const effectiveDx = atStartEdge || atEndEdge ? deltaX * 0.28 : deltaX;
-				schedulePageTransform(-currentPage * window.innerWidth + effectiveDx);
+
+			touchStartRef.current = {
+				x: touch.clientX,
+				y: touch.clientY,
+				startTime: Date.now(),
+				isBottomSwipe,
+				isTopSwipe,
+				isTopRight,
+				didTrackTopPanel: false,
+				isPageSwipe: false,
+			};
+		},
+		[appContainerRef, controlCenterRef, notificationCenterRef]
+	);
+
+	const handleTouchMove = useCallback(
+		(e: React.TouchEvent) => {
+			if (isDraggingActive() || !touchStartRef.current) return;
+
+			const touch = touchStartRef.current;
+			const moveTouch = e.touches[0];
+			if (!moveTouch) return;
+			const cx = moveTouch.clientX;
+			const cy = moveTouch.clientY;
+			const deltaX = cx - touch.x;
+			const deltaY = cy - touch.y; // Positive when pulled DOWN
+
+			// Top Swipe Down Real-Time Panel Tracking
+			if (touch.isTopSwipe && deltaY > 0) {
+				touch.didTrackTopPanel = true;
+				trackTopPanelPull(
+					touch.isTopRight ? controlCenterRef?.current : notificationCenterRef?.current,
+					cy
+				);
+				return;
 			}
-		}
-	};
 
-	const handleTouchEnd = (e: React.TouchEvent) => {
-		cancelPageDragRaf();
-		const startedOnIcon = iconTouchRef.current;
-		iconTouchRef.current = false;
-		if (dragging() || !touchStartRef.current || isAnimatingCloseRef.current) {
-			if (pagesSliderRef?.current) {
-				pagesSliderRef.current.style.transition = '';
-				pagesSliderRef.current.style.transform = `translateX(-${currentPage * 100}vw)`;
+			// Close App Swipe Logic
+			if (touch.isBottomSwipe && appContainerRef.current) {
+				const swipeUpY = touch.y - cy;
+				if (swipeUpY > 0) {
+					appContainerRef.current.style.transition = 'none';
+					applyAppDragTransform(appContainerRef.current, swipeUpY);
+				}
+				return;
 			}
-			snapWallpaperToPage(currentPage);
-			touchStartRef.current = null;
-			return;
-		}
 
-		const touch = touchStartRef.current;
-		touchStartRef.current = null;
+			const {
+				currentApp: activeCurrentApp,
+				appToOpen: activeAppToOpen,
+				isEditing: activeEditing,
+				currentPage: activePage,
+			} = latestRef.current;
 
-		const endTouch = e.changedTouches[0];
-		if (!endTouch) return;
-		const deltaX = endTouch.clientX - touch.x;
-		const deltaY = endTouch.clientY - touch.y; // Positive when pulled down
-		const elapsed = Math.max(1, Date.now() - touch.startTime);
-
-		// Top Swipe Down Release (Snaps Open or Snaps Back)
-		if (touch.isTopSwipe) {
-			const verticalVelocity = deltaY / elapsed;
-			const isDeliberateSwipe =
-				(deltaY >= 50 || (deltaY >= 30 && verticalVelocity > 0.25)) && deltaY > Math.abs(deltaX);
-			if (isDeliberateSwipe || touch.didTrackTopPanel) {
-				if (touch.isTopRight) {
-					if (isDeliberateSwipe) {
-						isControlCenterOpenRef.current = true;
-						isNotificationCenterOpenRef.current = false;
-						setIsControlCenterOpen?.(true);
-						setIsNotificationCenterOpen?.(false);
-						onOpenControlCenter?.();
-					} else {
-						isControlCenterOpenRef.current = false;
-						setIsControlCenterOpen?.(false);
-					}
-					releaseTopPanel(
-						controlCenterRef?.current,
-						isDeliberateSwipe,
-						() => isControlCenterOpenRef.current
-					);
-				} else {
-					if (isDeliberateSwipe) {
-						isNotificationCenterOpenRef.current = true;
-						isControlCenterOpenRef.current = false;
-						setIsNotificationCenterOpen?.(true);
-						setIsControlCenterOpen?.(false);
-						onOpenNotificationCenter?.();
-					} else {
-						isNotificationCenterOpenRef.current = false;
-						setIsNotificationCenterOpen?.(false);
-					}
-					releaseTopPanel(
-						notificationCenterRef?.current,
-						isDeliberateSwipe,
-						() => isNotificationCenterOpenRef.current
-					);
+			// Home Screen Horizontal Page Tracking with Edge Rubber-Banding.
+			// Outside edit mode, swiping horizontally from anywhere (including over icons)
+			// smoothly slides pages like real iOS. Inside edit mode, icon touches drag icons.
+			if (
+				!activeCurrentApp &&
+				!activeAppToOpen &&
+				(!activeEditing || !iconTouchRef.current) &&
+				!touch.isTopSwipe &&
+				!isNotificationCenterOpenRef.current &&
+				!isControlCenterOpenRef.current &&
+				pagesSliderRef?.current
+			) {
+				if (!touch.isPageSwipe && Math.abs(deltaX) > 6 && Math.abs(deltaX) > Math.abs(deltaY)) {
+					touch.isPageSwipe = true;
+				}
+				if (touch.isPageSwipe) {
+					const atStartEdge = activePage === 0 && deltaX > 0;
+					const atEndEdge = activePage === 1 && deltaX < 0;
+					const effectiveDx = atStartEdge || atEndEdge ? deltaX * 0.28 : deltaX;
+					schedulePageTransform(-activePage * window.innerWidth + effectiveDx);
 				}
 			}
-			return;
-		}
+		},
+		[
+			appContainerRef,
+			controlCenterRef,
+			isDraggingActive,
+			notificationCenterRef,
+			pagesSliderRef,
+			schedulePageTransform,
+		]
+	);
 
-		// Page Swipe Logic (when on home screen). Outside edit mode, horizontal
-		// swipes work from anywhere; inside edit mode, icon touches belong to drag.
-		if (!currentApp && !appToOpen && (!isEditing || !startedOnIcon)) {
-			const horizontalVelocity = Math.abs(deltaX) / elapsed;
-			const SWIPE_THRESHOLD = window.innerWidth * 0.25;
-			const isFastFlick = Math.abs(deltaX) > 25 && horizontalVelocity > 0.25;
-			let nextPage = currentPage;
-			if ((deltaX < -SWIPE_THRESHOLD || (deltaX < 0 && isFastFlick)) && currentPage < 1) {
-				nextPage = 1;
-			} else if ((deltaX > SWIPE_THRESHOLD || (deltaX > 0 && isFastFlick)) && currentPage > 0) {
-				nextPage = 0;
-			}
-			if (pagesSliderRef?.current) {
-				pagesSliderRef.current.style.transition = '';
-				pagesSliderRef.current.style.transform = `translateX(-${nextPage * 100}vw)`;
-			}
-			snapWallpaperToPage(nextPage);
-			if (nextPage !== currentPage) {
-				setCurrentPage(nextPage);
-			}
-		}
+	const handleTouchEnd = useCallback(
+		(e: React.TouchEvent) => {
+			cancelPageDragRaf();
+			const startedOnIcon = iconTouchRef.current;
+			iconTouchRef.current = false;
+			const {
+				currentApp: activeCurrentApp,
+				appToOpen: activeAppToOpen,
+				isEditing: activeEditing,
+				currentPage: activePage,
+				setCurrentPage: setPage,
+				setIsControlCenterOpen: setControlCenterOpen,
+				setIsNotificationCenterOpen: setNotificationCenterOpen,
+				onOpenControlCenter: openControlCenter,
+				onOpenNotificationCenter: openNotificationCenter,
+			} = latestRef.current;
 
-		// Close App Swipe Logic (Swiping UP from bottom)
-		const activeApp = currentApp || appToOpen;
-		if (touch.isBottomSwipe && activeApp && appContainerRef.current) {
-			const swipeUpDistance = touch.y - endTouch.clientY; // Positive when swiped UP
-			if (swipeUpDistance > 25) {
-				triggerCloseApp();
-			} else {
-				snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef);
+			if (isDraggingActive() || !touchStartRef.current || isAnimatingCloseRef.current) {
+				if (pagesSliderRef?.current) {
+					pagesSliderRef.current.style.transition = '';
+					pagesSliderRef.current.style.transform = `translateX(-${activePage * 100}vw)`;
+				}
+				snapWallpaperToPage(activePage);
+				touchStartRef.current = null;
+				return;
 			}
-		}
-	};
+
+			const touch = touchStartRef.current;
+			touchStartRef.current = null;
+
+			const endTouch = e.changedTouches[0];
+			if (!endTouch) return;
+			const deltaX = endTouch.clientX - touch.x;
+			const deltaY = endTouch.clientY - touch.y; // Positive when pulled down
+			const elapsed = Math.max(1, Date.now() - touch.startTime);
+
+			// Top Swipe Down Release (Snaps Open or Snaps Back)
+			if (touch.isTopSwipe) {
+				const verticalVelocity = deltaY / elapsed;
+				const isDeliberateSwipe =
+					(deltaY >= 50 || (deltaY >= 30 && verticalVelocity > 0.25)) && deltaY > Math.abs(deltaX);
+				if (isDeliberateSwipe || touch.didTrackTopPanel) {
+					if (touch.isTopRight) {
+						if (isDeliberateSwipe) {
+							isControlCenterOpenRef.current = true;
+							isNotificationCenterOpenRef.current = false;
+							setControlCenterOpen?.(true);
+							setNotificationCenterOpen?.(false);
+							openControlCenter?.();
+						} else {
+							isControlCenterOpenRef.current = false;
+							setControlCenterOpen?.(false);
+						}
+						releaseTopPanel(
+							controlCenterRef?.current,
+							isDeliberateSwipe,
+							() => isControlCenterOpenRef.current
+						);
+					} else {
+						if (isDeliberateSwipe) {
+							isNotificationCenterOpenRef.current = true;
+							isControlCenterOpenRef.current = false;
+							setNotificationCenterOpen?.(true);
+							setControlCenterOpen?.(false);
+							openNotificationCenter?.();
+						} else {
+							isNotificationCenterOpenRef.current = false;
+							setNotificationCenterOpen?.(false);
+						}
+						releaseTopPanel(
+							notificationCenterRef?.current,
+							isDeliberateSwipe,
+							() => isNotificationCenterOpenRef.current
+						);
+					}
+				}
+				return;
+			}
+
+			// Page Swipe Logic (when on home screen). Outside edit mode, horizontal
+			// swipes work from anywhere; inside edit mode, icon touches belong to drag.
+			if (!activeCurrentApp && !activeAppToOpen && (!activeEditing || !startedOnIcon)) {
+				const horizontalVelocity = Math.abs(deltaX) / elapsed;
+				const SWIPE_THRESHOLD = window.innerWidth * 0.25;
+				const isFastFlick = Math.abs(deltaX) > 25 && horizontalVelocity > 0.25;
+				let nextPage = activePage;
+				if ((deltaX < -SWIPE_THRESHOLD || (deltaX < 0 && isFastFlick)) && activePage < 1) {
+					nextPage = 1;
+				} else if ((deltaX > SWIPE_THRESHOLD || (deltaX > 0 && isFastFlick)) && activePage > 0) {
+					nextPage = 0;
+				}
+				if (pagesSliderRef?.current) {
+					pagesSliderRef.current.style.transition = '';
+					pagesSliderRef.current.style.transform = `translateX(-${nextPage * 100}vw)`;
+				}
+				snapWallpaperToPage(nextPage);
+				if (nextPage !== activePage) {
+					setPage(nextPage);
+				}
+			}
+
+			// Close App Swipe Logic (Swiping UP from bottom)
+			const activeApp = activeCurrentApp || activeAppToOpen;
+			if (touch.isBottomSwipe && activeApp && appContainerRef.current) {
+				const swipeUpDistance = touch.y - endTouch.clientY; // Positive when swiped UP
+				if (swipeUpDistance > 25) {
+					triggerCloseAppRef.current();
+				} else {
+					snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef);
+				}
+			}
+		},
+		[
+			appContainerRef,
+			cancelPageDragRaf,
+			controlCenterRef,
+			isDraggingActive,
+			notificationCenterRef,
+			pagesSliderRef,
+			snapWallpaperToPage,
+		]
+	);
 
 	// Mouse-drag page swiping (outside edit mode) so sliding pages on desktop
 	// browsers works fluidly without accidentally triggering icon jiggle mode.
@@ -435,7 +519,7 @@ export function useHomeScreenGestures({
 
 	const handleHomePointerDown = (e: React.PointerEvent) => {
 		if (e.pointerType !== 'mouse' || e.button !== 0) return;
-		if (isEditing || dragging() || currentApp || appToOpen) return;
+		if (isEditing || isDraggingActive() || currentApp || appToOpen) return;
 		if (isNotificationCenterOpen || isControlCenterOpen) return;
 		const target = e.target as HTMLElement | null;
 		if (target?.closest?.('.ios-statusbar, .ios-dock')) return;
@@ -444,7 +528,7 @@ export function useHomeScreenGestures({
 
 	const handleHomePointerMove = (e: React.PointerEvent) => {
 		if (e.pointerType !== 'mouse' || !mouseSwipeRef.current) return;
-		if (isEditing || dragging()) {
+		if (isEditing || isDraggingActive()) {
 			mouseSwipeRef.current = null;
 			return;
 		}

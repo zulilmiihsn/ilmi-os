@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useRef, useEffect, forwardRef, memo, useImperativeHandle } from 'react';
-import { useControlCenterStore } from '../../../stores/controlCenter';
-import { useSettingsStore } from '../../../stores/settings';
-import { triggerHaptic } from '../../../utils/haptic';
-import { useFocusTrap, useRestoreFocus } from '../../../utils/hooks';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { useSettingsStore } from '@/stores/settings';
+import { triggerHaptic } from '@/utils/haptic';
+import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
 import VerticalSlider from './VerticalSlider';
 import ControlCenterConnectivity from './ControlCenterConnectivity';
 import ControlCenterMedia from './ControlCenterMedia';
@@ -137,7 +137,6 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 				internalRef.current.style.opacity = '';
 			}
 			if (backdropRef.current) {
-				delete backdropRef.current.dataset.lastFilter;
 				backdropRef.current.style.transition = '';
 				backdropRef.current.style.opacity = '';
 				backdropRef.current.style.backdropFilter = '';
@@ -212,22 +211,6 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 			handleTouchCancel();
 		};
 
-		const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-			if (!isOpen || e.key !== 'Tab' || !e.shiftKey) return;
-			const root = internalRef.current;
-			if (!root || document.activeElement !== root) return;
-			const items = Array.from(
-				root.querySelectorAll<HTMLElement>(
-					'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-				)
-			).filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null);
-			const last = items[items.length - 1];
-			if (last) {
-				e.preventDefault();
-				last.focus();
-			}
-		};
-
 		return (
 			<>
 				{/* Sibling non-transformed frosted backdrop: CSS classes own resting open/closed states so gesture cleanup never wipes blur */}
@@ -250,7 +233,6 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 					aria-modal={isOpen ? true : undefined}
 					aria-label="Control Center"
 					aria-hidden={!isOpen}
-					onKeyDown={handleContainerKeyDown}
 					onClick={e => {
 						if (e.target === e.currentTarget) {
 							triggerHaptic('light');
@@ -269,75 +251,81 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 				>
 					<div className="w-full max-w-[375px] mx-auto space-y-3 pb-6 pt-4">
 						{/* Row 1: 2x2 Connectivity Bento + 2x2 Now Playing Bento */}
-					<div
-						className="grid grid-cols-2 gap-3"
-						style={{
-							transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -10px, 0) scale(0.95)',
-							transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
-							transitionDelay: isOpen ? '20ms' : '0ms',
-						}}
-					>
-						<ControlCenterConnectivity
-							airplaneMode={airplaneMode}
-							airdrop={airdrop}
-							wifi={wifi}
-							bluetooth={bluetooth}
-							onToggleAirplaneMode={toggleAirplaneMode}
-							onToggleAirdrop={toggleAirdrop}
-							onToggleWifi={toggleWifi}
-							onToggleBluetooth={toggleBluetooth}
-						/>
-						<ControlCenterMedia />
-					</div>
+						<div
+							className="grid grid-cols-2 gap-3"
+							style={{
+								transform: isOpen
+									? 'translate3d(0, 0, 0) scale(1)'
+									: 'translate3d(0, -10px, 0) scale(0.95)',
+								transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
+								transitionDelay: isOpen ? '20ms' : '0ms',
+							}}
+						>
+							<ControlCenterConnectivity
+								airplaneMode={airplaneMode}
+								airdrop={airdrop}
+								wifi={wifi}
+								bluetooth={bluetooth}
+								onToggleAirplaneMode={toggleAirplaneMode}
+								onToggleAirdrop={toggleAirdrop}
+								onToggleWifi={toggleWifi}
+								onToggleBluetooth={toggleBluetooth}
+							/>
+							<ControlCenterMedia />
+						</div>
 
-					{/* Row 2: Orientation + Silent Mode + Focus Capsule + Dual Vertical Sliders */}
-					<div
-						className="grid grid-cols-2 gap-3 items-stretch"
-						style={{
-							transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -14px, 0) scale(0.94)',
-							transition: 'transform 0.44s cubic-bezier(0.22, 1, 0.36, 1)',
-							transitionDelay: isOpen ? '55ms' : '0ms',
-						}}
-					>
-						<ControlCenterFocusSection
-							orientationLock={orientationLock}
-							silentMode={silentMode}
-							activeFocus={activeFocus}
-							onToggleOrientationLock={toggleOrientationLock}
-							onToggleSilentMode={toggleSilentMode}
-							onSetActiveFocus={setActiveFocus}
-						/>
+						{/* Row 2: Orientation + Silent Mode + Focus Capsule + Dual Vertical Sliders */}
+						<div
+							className="grid grid-cols-2 gap-3 items-stretch"
+							style={{
+								transform: isOpen
+									? 'translate3d(0, 0, 0) scale(1)'
+									: 'translate3d(0, -14px, 0) scale(0.94)',
+								transition: 'transform 0.44s cubic-bezier(0.22, 1, 0.36, 1)',
+								transitionDelay: isOpen ? '55ms' : '0ms',
+							}}
+						>
+							<ControlCenterFocusSection
+								orientationLock={orientationLock}
+								silentMode={silentMode}
+								activeFocus={activeFocus}
+								onToggleOrientationLock={toggleOrientationLock}
+								onToggleSilentMode={toggleSilentMode}
+								onSetActiveFocus={setActiveFocus}
+							/>
 
-						{/* Right Column: Volume & Brightness Vertical Liquid Sliders */}
-						<div className="grid grid-cols-2 gap-3">
-							<VerticalSlider value={volume} onChange={setVolume} icon="speaker" label="Volume" />
-							<VerticalSlider
-								value={brightness}
-								onChange={setBrightness}
-								icon="sun"
-								label="Brightness"
+							{/* Right Column: Volume & Brightness Vertical Liquid Sliders */}
+							<div className="grid grid-cols-2 gap-3">
+								<VerticalSlider value={volume} onChange={setVolume} icon="speaker" label="Volume" />
+								<VerticalSlider
+									value={brightness}
+									onChange={setBrightness}
+									icon="sun"
+									label="Brightness"
+								/>
+							</div>
+						</div>
+
+						{/* Row 3 & 4: 4-Column Grid of Liquid Glass Bubble Buttons */}
+						<div
+							style={{
+								transform: isOpen
+									? 'translate3d(0, 0, 0) scale(1)'
+									: 'translate3d(0, -18px, 0) scale(0.93)',
+								transition: 'transform 0.46s cubic-bezier(0.22, 1, 0.36, 1)',
+								transitionDelay: isOpen ? '90ms' : '0ms',
+							}}
+						>
+							<ControlCenterQuickGrid
+								flashlight={flashlight}
+								darkMode={darkMode}
+								onToggleFlashlight={toggleFlashlight}
+								onToggleDarkMode={toggleDarkMode}
+								onClose={onClose}
+								onOpenApp={onOpenApp}
 							/>
 						</div>
 					</div>
-
-					{/* Row 3 & 4: 4-Column Grid of Liquid Glass Bubble Buttons */}
-					<div
-						style={{
-							transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -18px, 0) scale(0.93)',
-							transition: 'transform 0.46s cubic-bezier(0.22, 1, 0.36, 1)',
-							transitionDelay: isOpen ? '90ms' : '0ms',
-						}}
-					>
-						<ControlCenterQuickGrid
-							flashlight={flashlight}
-							darkMode={darkMode}
-							onToggleFlashlight={toggleFlashlight}
-							onToggleDarkMode={toggleDarkMode}
-							onClose={onClose}
-							onOpenApp={onOpenApp}
-						/>
-					</div>
-				</div>
 
 					{/* Home Indicator Handle */}
 					<div className="w-full pb-2 flex justify-center items-center">

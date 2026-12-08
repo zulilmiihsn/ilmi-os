@@ -1,16 +1,16 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef, memo, type ComponentType } from 'react';
-import { useWindowsStore } from '../../stores/windows';
-import { useAppsStore } from '../../stores/apps';
-import type { WindowState } from '../../types';
-import { getAppComponent } from '../../utils/appComponents';
-import { TIMING, WINDOW } from '../../constants';
+import { useWindowsStore } from '@/stores/windows';
+import { useAppsStore } from '@/stores/apps';
+import type { WindowState } from '@/types';
+import { getAppComponent } from '@/utils/appComponents';
+import { TIMING, WINDOW } from '@/constants';
 import { useWindowDragResize } from './Window/useWindowDragResize';
 import WindowHeader from './Window/WindowHeader';
 import SnapPreviewOverlay from './Window/SnapPreviewOverlay';
-import type { ExposeTile } from '../../utils/exposeLayout';
-import { computeTileRect, type TileAction } from '../../utils/windowSnap';
+import type { ExposeTile } from '@/utils/exposeLayout';
+import { computeTileRect, type TileAction } from '@/utils/windowSnap';
 
 interface WindowProps {
 	window: WindowState;
@@ -287,8 +287,7 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 		windowStyle.transform = `translate3d(${exposeTile.x}px, ${exposeTile.y}px, 0) scale(${exposeTile.scale})`;
 		windowStyle.transformOrigin = 'top left';
 		windowStyle.opacity = 1;
-		windowStyle.transition =
-			'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
+		windowStyle.transition = 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
 	} else if ((isMinimizing || isRestoring) && interactionRef.current.minimizeTarget) {
 		// Pure GPU scale+translate from resting box to Dock rect — zero width/height layout reflow.
 		const target = interactionRef.current.minimizeTarget;
@@ -333,8 +332,7 @@ function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps)
 					: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, border-radius 220ms ease';
 	}
 
-	const isMaximizedFull =
-		windowState.isMaximized && !exposeTile && !isMinimizing && !isRestoring;
+	const isMaximizedFull = windowState.isMaximized && !exposeTile && !isMinimizing && !isRestoring;
 
 	const isAnimatingTransform =
 		isDragging ||

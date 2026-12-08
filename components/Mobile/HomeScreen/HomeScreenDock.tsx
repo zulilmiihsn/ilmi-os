@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable';
 import SortableAppIcon from './SortableAppIcon';
-import type { AppMetadata } from '../../../types';
+import type { AppMetadata } from '@/types';
 
 interface HomeScreenDockProps {
 	apps: AppMetadata[];

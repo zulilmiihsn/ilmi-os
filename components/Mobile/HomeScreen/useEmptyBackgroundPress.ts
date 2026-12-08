@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useCallback, useEffect } from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 
 // iOS long-press on empty home area enters edit mode; a quick tap on empty
 // area leaves it. Icons keep their dnd-kit sensors — this only arms on
@@ -96,8 +96,8 @@ export function useEmptyBackgroundPress({
 
 	const handleEmptyPressEnd = useCallback(() => {
 		const rec = emptyPressRef.current;
-		emptyPressRef.current = null;
 		clearEmptyPressTimer();
+		emptyPressRef.current = null;
 		if (rec && !rec.moved && Date.now() - rec.time < TAP_MS && isEditing) {
 			setIsEditing(false);
 		}

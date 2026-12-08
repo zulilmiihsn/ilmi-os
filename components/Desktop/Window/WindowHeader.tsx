@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { WindowState } from '../../../types';
-import type { TileAction } from '../../../utils/windowSnap';
+import type { WindowState } from '@/types';
+import type { TileAction } from '@/utils/windowSnap';
 
 const TILE_POPOVER_OPEN_DELAY_MS = 350;
 const TILE_POPOVER_CLOSE_DELAY_MS = 180;

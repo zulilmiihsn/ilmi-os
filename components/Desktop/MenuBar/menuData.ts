@@ -1,9 +1,9 @@
-import type { WindowState } from '../../../types';
-import { WINDOW } from '../../../constants';
-import { useAppsStore } from '../../../stores/apps';
-import { useSettingsStore } from '../../../stores/settings';
-import { useWindowsStore } from '../../../stores/windows';
-import { createUniqueFolder } from '../../../utils/fileSystem';
+import type { WindowState } from '@/types';
+import { WINDOW } from '@/constants';
+import { useAppsStore } from '@/stores/apps';
+import { useSettingsStore } from '@/stores/settings';
+import { useWindowsStore } from '@/stores/windows';
+import { createUniqueFolder } from '@/utils/fileSystem';
 import type { MenuItem } from '../MenuDropdown';
 
 export interface MenuDefinition {

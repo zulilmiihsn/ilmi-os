@@ -2,14 +2,14 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { detectDevice } from '../utils/deviceDetection';
-import { debounce } from '../utils/debounce';
-import { RESIZE } from '../constants';
-import type { DeviceInfo } from '../types';
-import { computeLiquidGlassCssVars, useSettingsStore } from '../stores/settings';
-import { useCloudStore } from '../stores/cloud';
-import { subscribeCrossTabSync } from '../utils/crossTabSync';
-import { startRemindersScheduler } from '../utils/remindersScheduler';
+import { detectDevice } from '@/utils/deviceDetection';
+import { debounce } from '@/utils/debounce';
+import { RESIZE } from '@/constants';
+import type { DeviceInfo } from '@/types';
+import { computeLiquidGlassCssVars, useSettingsStore } from '@/stores/settings';
+import { useCloudStore } from '@/stores/cloud';
+import { subscribeCrossTabSync } from '@/utils/crossTabSync';
+import { startRemindersScheduler } from '@/utils/remindersScheduler';
 import BootScreen from '../components/BootScreen';
 
 const Desktop = dynamic(() => import('../components/Desktop/Desktop'), {

@@ -3,8 +3,8 @@
 import React from 'react';
 import Image from 'next/image';
 import { Music } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
-import { useNowPlayingStore } from '../../../stores/nowPlaying';
+import { triggerHaptic } from '@/utils/haptic';
+import { useNowPlayingStore } from '@/stores/nowPlaying';
 import {
 	AirPlayAudioIcon,
 	BackwardFillIcon,

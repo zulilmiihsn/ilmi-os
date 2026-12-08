@@ -1,6 +1,6 @@
 'use client';
 
-import { computeSnapRect, type SnapZone } from '../../../utils/windowSnap';
+import { computeSnapRect, type SnapZone } from '@/utils/windowSnap';
 
 interface SnapPreviewOverlayProps {
 	zone: SnapZone | null;

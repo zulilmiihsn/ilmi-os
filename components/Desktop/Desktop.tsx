@@ -11,20 +11,20 @@ import AppSwitcher from './AppSwitcher';
 import AboutMacModal from './AboutMacModal';
 import LockScreen, { consumeBootAutoLock } from './LockScreen';
 import NotificationBanner from '../Mobile/NotificationBanner';
-import { useWindowsStore } from '../../stores/windows';
-import { useAppsStore } from '../../stores/apps';
-import { useSettingsStore, isImageWallpaper } from '../../stores/settings';
-import { WINDOW } from '../../constants';
-import { createAppAlias } from '../../utils/fileSystem';
+import { useWindowsStore } from '@/stores/windows';
+import { useAppsStore } from '@/stores/apps';
+import { useSettingsStore, isImageWallpaper } from '@/stores/settings';
+import { WINDOW } from '@/constants';
+import { createAppAlias } from '@/utils/fileSystem';
 import {
 	DESKTOP_ICON_HEIGHT,
 	DESKTOP_ICON_WIDTH,
 	loadDesktopPositionsResult,
 	setDesktopIconPosition,
 	snapDesktopIconToGrid,
-} from '../../utils/desktopIconPositions';
-import { isMacosApp } from '../../types';
-import { layoutExposeTiles } from '../../utils/exposeLayout';
+} from '@/utils/desktopIconPositions';
+import { isMacosApp } from '@/types';
+import { layoutExposeTiles } from '@/utils/exposeLayout';
 import {
 	findTopVisibleWindow,
 	initialSwitcherIndex,
@@ -34,8 +34,8 @@ import {
 	orderWindowsForSwitcher,
 	resolveDesktopShortcut,
 	resolveSwitcherKey,
-} from '../../utils/desktopShortcuts';
-import type { WindowState } from '../../types';
+} from '@/utils/desktopShortcuts';
+import type { WindowState } from '@/types';
 import DesktopIcons from './DesktopIcons';
 
 interface SwitcherState {
@@ -109,6 +109,14 @@ function Desktop() {
 		},
 		[exitExpose]
 	);
+
+	const handleCloseContextMenu = useCallback(() => setContextMenu(null), []);
+	const handleCloseAbout = useCallback(() => setIsAboutOpen(false), []);
+	const handleAboutMoreInfo = useCallback(() => {
+		setIsAboutOpen(false);
+		window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: 'settings' }));
+	}, []);
+	const handleUnlock = useCallback(() => setIsLocked(false), []);
 
 	useEffect(() => {
 		const commitHighlighted = () => {
@@ -368,21 +376,14 @@ function Desktop() {
 				<Dock />
 				<NotificationBanner />
 				{contextMenu && (
-					<ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)} />
+					<ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={handleCloseContextMenu} />
 				)}
 				<AboutMacModal
 					isOpen={isAboutOpen}
-					onClose={() => setIsAboutOpen(false)}
-					onMoreInfo={() => {
-						setIsAboutOpen(false);
-						window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: 'settings' }));
-					}}
+					onClose={handleCloseAbout}
+					onMoreInfo={handleAboutMoreInfo}
 				/>
-				<LockScreen
-					isOpen={isLocked}
-					wallpaper={wallpaper}
-					onUnlock={() => setIsLocked(false)}
-				/>
+				<LockScreen isOpen={isLocked} wallpaper={wallpaper} onUnlock={handleUnlock} />
 			</div>
 		</ErrorBoundary>
 	);

@@ -3,159 +3,27 @@
 import { memo, useCallback, useMemo, useRef, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { AppWindow } from 'lucide-react';
-import { useAppsStore } from '../../stores/apps';
-import { isMacosApp } from '../../types';
-import { useWindowsStore } from '../../stores/windows';
-import { useControlCenterStore } from '../../stores/controlCenter';
-import type { AppMetadata, WindowState } from '../../types';
-import { WINDOW } from '../../constants';
+import { useAppsStore } from '@/stores/apps';
+import { isMacosApp, type AppMetadata, type WindowState } from '@/types';
+import { useWindowsStore } from '@/stores/windows';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { WINDOW } from '@/constants';
 import {
 	TRASH_FOLDER_ID,
 	emptyTrash,
 	getTrashItems,
 	subscribeFileSystemChanged,
-} from '../../utils/fileSystem';
-import { requestFinderNavigation } from '../Apps/Finder/finderNavigation';
-import { LiveCalendarIcon, LiveClockIcon } from '../Mobile/LiveAppIcon';
+} from '@/utils/fileSystem';
+import { requestFinderNavigation } from '@/components/Apps/Finder/finderNavigation';
+import { LiveCalendarIcon, LiveClockIcon } from '@/components/Mobile/LiveAppIcon';
 import LaunchpadOverlay, { getMacosDisplayName } from './LaunchpadOverlay';
+import { LaunchpadIconSvg, TrashIconSvg } from './DockIcons';
+import DockContextMenu, { type DockContextMenuState } from './DockContextMenu';
 
 // Configuration for dock physics (GPU transform-only magnification — zero layout reflow)
 const BASE_SIZE = 48; // Base size of icons in px
 const MAX_SCALE = 1.48; // Maximum scale factor (pure GPU transform)
 const INFLUENCE_RADIUS = 140; // Distance of effect in px
-
-type DockContextMenuState =
-	| {
-			kind: 'app';
-			app: AppMetadata;
-			anchorX: number;
-			bottomOffset: number;
-	  }
-	| {
-			kind: 'trash';
-			anchorX: number;
-			bottomOffset: number;
-	  };
-
-function LaunchpadIconSvg() {
-	return (
-		<svg
-			viewBox="0 0 64 64"
-			aria-hidden="true"
-			className="w-full h-full p-1 drop-shadow-[0_2px_4px_rgba(0,0,0,0.22)]"
-		>
-			<defs>
-				<linearGradient id="launchpad-bg" x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0%" stopColor="#f5f7fa" stopOpacity="0.96" />
-					<stop offset="100%" stopColor="#d6dce6" stopOpacity="0.92" />
-				</linearGradient>
-			</defs>
-			<rect
-				x="4"
-				y="4"
-				width="56"
-				height="56"
-				rx="14"
-				fill="url(#launchpad-bg)"
-				stroke="rgba(255,255,255,0.65)"
-				strokeWidth="1.5"
-			/>
-			{/* Row 1 */}
-			<rect x="13" y="13" width="10.5" height="10.5" rx="3" fill="#ff5f57" />
-			<rect x="26.75" y="13" width="10.5" height="10.5" rx="3" fill="#ff9f0a" />
-			<rect x="40.5" y="13" width="10.5" height="10.5" rx="3" fill="#ffd60a" />
-			{/* Row 2 */}
-			<rect x="13" y="26.75" width="10.5" height="10.5" rx="3" fill="#34c759" />
-			<rect x="26.75" y="26.75" width="10.5" height="10.5" rx="3" fill="#32ade6" />
-			<rect x="40.5" y="26.75" width="10.5" height="10.5" rx="3" fill="#007aff" />
-			{/* Row 3 */}
-			<rect x="13" y="40.5" width="10.5" height="10.5" rx="3" fill="#5e5ce6" />
-			<rect x="26.75" y="40.5" width="10.5" height="10.5" rx="3" fill="#ff375f" />
-			<rect x="40.5" y="40.5" width="10.5" height="10.5" rx="3" fill="#8e8e93" />
-		</svg>
-	);
-}
-
-function TrashIconSvg({ full }: { full: boolean }) {
-	return (
-		<svg
-			viewBox="0 0 64 64"
-			aria-hidden="true"
-			className="w-full h-full p-1 drop-shadow-[0_3px_6px_rgba(0,0,0,0.28)]"
-		>
-			<defs>
-				<linearGradient id="trash-body" x1="0" y1="0" x2="1" y2="0">
-					<stop offset="0%" stopColor="#d8dee8" stopOpacity="0.88" />
-					<stop offset="35%" stopColor="#f5f7fb" stopOpacity="0.92" />
-					<stop offset="70%" stopColor="#cfd6e2" stopOpacity="0.86" />
-					<stop offset="100%" stopColor="#aab3c2" stopOpacity="0.9" />
-				</linearGradient>
-				<linearGradient id="trash-rim" x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-					<stop offset="100%" stopColor="#bcc5d4" stopOpacity="0.92" />
-				</linearGradient>
-				<linearGradient id="trash-inner" x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0%" stopColor="#6f7887" stopOpacity="0.72" />
-					<stop offset="100%" stopColor="#9aa3b2" stopOpacity="0.45" />
-				</linearGradient>
-			</defs>
-			{/* Base shadow */}
-			<ellipse cx="32" cy="56" rx="16" ry="3.2" fill="rgba(0,0,0,0.18)" />
-			{/* Tapered translucent mesh bin body */}
-			<path
-				d="M15 15 L49 15 L45 53 C44.7 55.6 39 57.5 32 57.5 C25 57.5 19.3 55.6 19 53 Z"
-				fill="url(#trash-body)"
-				stroke="rgba(255,255,255,0.6)"
-				strokeWidth="1.2"
-			/>
-			{/* Subtle vertical mesh ribs */}
-			<g stroke="rgba(110,120,136,0.34)" strokeWidth="1.2" strokeLinecap="round">
-				<line x1="22.5" y1="19" x2="24.2" y2="53.5" />
-				<line x1="27.2" y1="19.5" x2="28.1" y2="54.2" />
-				<line x1="32" y1="19.8" x2="32" y2="54.5" />
-				<line x1="36.8" y1="19.5" x2="35.9" y2="54.2" />
-				<line x1="41.5" y1="19" x2="39.8" y2="53.5" />
-			</g>
-			{/* Subtle horizontal mesh rings */}
-			<g stroke="rgba(255,255,255,0.42)" strokeWidth="0.9" fill="none">
-				<path d="M16.5 27 Q32 30 47.5 27" />
-				<path d="M17.6 38 Q32 41 46.4 38" />
-				<path d="M18.6 48 Q32 51 45.4 48" />
-			</g>
-			{/* Inner hollow opening */}
-			<ellipse cx="32" cy="14.5" rx="17" ry="4.5" fill="url(#trash-inner)" />
-			{/* Crumpled paper when Trash contains items */}
-			{full && (
-				<g>
-					<path
-						d="M19 15 C19.5 10.5 24 8.5 27.5 10.5 C30 8 36 8.2 38.5 11 C42 9.5 45.5 11.5 45 15.2 C41 17.5 23 17.5 19 15 Z"
-						fill="#f8fafc"
-						stroke="#cbd5e1"
-						strokeWidth="0.9"
-					/>
-					<path
-						d="M24 14.2 L28.5 10.8 L33 14.5 L37.5 11.2 L41.5 14.6"
-						fill="none"
-						stroke="#94a3b8"
-						strokeWidth="0.9"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					/>
-				</g>
-			)}
-			{/* Top metallic rim */}
-			<ellipse
-				cx="32"
-				cy="14.5"
-				rx="17.5"
-				ry="4.8"
-				fill="none"
-				stroke="url(#trash-rim)"
-				strokeWidth="2.4"
-			/>
-		</svg>
-	);
-}
 
 const DOCK_TOOLTIP_CLASS =
 	'dock-tooltip pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md bg-white/90 dark:bg-[#1e1e20]/90 text-gray-900 dark:text-white border border-black/10 dark:border-white/15 backdrop-blur-md px-2.5 py-1 text-xs font-medium opacity-0 shadow-lg transition-[opacity,translate] duration-200 ease-out group-hover:opacity-100 group-hover:translate-y-0 group-hover:delay-150';
@@ -191,16 +59,16 @@ function Dock() {
 
 	const pinnedApps = useMemo(() => {
 		const byId = new Map(allApps.filter(isMacosApp).map(app => [app.id, app]));
-		return dockPinnedIds
-			.map(id => byId.get(id))
-			.filter((app): app is AppMetadata => Boolean(app));
+		return dockPinnedIds.map(id => byId.get(id)).filter((app): app is AppMetadata => Boolean(app));
 	}, [allApps, dockPinnedIds]);
 
 	const openWindowAppIds = useMemo(() => new Set(windows.map(w => w.appId)), [windows]);
 
 	const dynamicRunningApps = useMemo(
 		() =>
-			allApps.filter(app => isMacosApp(app) && !pinnedSet.has(app.id) && openWindowAppIds.has(app.id)),
+			allApps.filter(
+				app => isMacosApp(app) && !pinnedSet.has(app.id) && openWindowAppIds.has(app.id)
+			),
 		[allApps, pinnedSet, openWindowAppIds]
 	);
 
@@ -218,8 +86,6 @@ function Dock() {
 
 	const dockRef = useRef<HTMLDivElement>(null);
 	const iconRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
-	const launchpadTriggerRef = useRef<HTMLButtonElement | null>(null);
-	const contextMenuRef = useRef<HTMLDivElement>(null);
 
 	const [bouncingAppId, setBouncingAppId] = useState<string | null>(null);
 	const [launchpadOpen, setLaunchpadOpen] = useState(false);
@@ -268,37 +134,6 @@ function Dock() {
 			if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current);
 		};
 	}, [triggerDockBounce]);
-
-	// Close Dock context menu on Escape or click outside.
-	useEffect(() => {
-		if (!contextMenu) return;
-
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				event.preventDefault();
-				setContextMenu(null);
-			}
-		};
-
-		const handlePointerDown = (event: MouseEvent) => {
-			const target = event.target;
-			if (
-				contextMenuRef.current &&
-				target instanceof Node &&
-				contextMenuRef.current.contains(target)
-			) {
-				return;
-			}
-			setContextMenu(null);
-		};
-
-		document.addEventListener('keydown', handleKeyDown);
-		document.addEventListener('mousedown', handlePointerDown);
-		return () => {
-			document.removeEventListener('keydown', handleKeyDown);
-			document.removeEventListener('mousedown', handlePointerDown);
-		};
-	}, [contextMenu]);
 
 	const isAppActiveInDock = useCallback(
 		(appId: string) => runningApps.includes(appId) || openWindowAppIds.has(appId),
@@ -350,6 +185,37 @@ function Dock() {
 			}
 		},
 		[focusWindow, launchApp, openWindow, triggerDockBounce, updateWindow]
+	);
+
+	const handleCloseLaunchpad = useCallback(() => {
+		setLaunchpadOpen(false);
+	}, []);
+
+	const handleCloseContextMenu = useCallback(() => {
+		setContextMenu(null);
+	}, []);
+
+	const handleLaunchpadApp = useCallback(
+		(app: AppMetadata, originEl?: HTMLElement | null) => {
+			launchOrFocusApp(app, originEl, true);
+		},
+		[launchOrFocusApp]
+	);
+
+	const handleContextShowApp = useCallback(
+		(app: AppMetadata) => {
+			const iconEl = iconRefs.current.get(`app:${app.id}`) ?? null;
+			launchOrFocusApp(app, iconEl, false);
+		},
+		[launchOrFocusApp]
+	);
+
+	const handleContextOpenApp = useCallback(
+		(app: AppMetadata) => {
+			const iconEl = iconRefs.current.get(`app:${app.id}`) ?? null;
+			launchOrFocusApp(app, iconEl, true);
+		},
+		[launchOrFocusApp]
 	);
 
 	const handleHideApp = useCallback(
@@ -535,7 +401,11 @@ function Dock() {
 					else iconRefs.current.delete(`app:${app.id}`);
 				}}
 				className={`dock-item group relative rounded-2xl flex items-center justify-center active:scale-90 ${
-					bouncingAppId === app.id ? 'dock-bounce' : forceRunningDot ? 'animate-in zoom-in-95 duration-200' : ''
+					bouncingAppId === app.id
+						? 'dock-bounce'
+						: forceRunningDot
+							? 'animate-in zoom-in-95 duration-200'
+							: ''
 				}`}
 				style={{ width: `${BASE_SIZE}px`, height: `${BASE_SIZE}px` }}
 				onClick={e => {
@@ -586,8 +456,7 @@ function Dock() {
 
 	const contextAppRunning =
 		contextMenu?.kind === 'app' ? isAppActiveInDock(contextMenu.app.id) : false;
-	const contextAppPinned =
-		contextMenu?.kind === 'app' ? pinnedSet.has(contextMenu.app.id) : false;
+	const contextAppPinned = contextMenu?.kind === 'app' ? pinnedSet.has(contextMenu.app.id) : false;
 	const canPinContextApp = contextMenu?.kind === 'app' && !contextAppPinned;
 	const canUnpinContextApp =
 		contextMenu?.kind === 'app' && contextAppPinned && contextMenu.app.id !== 'finder';
@@ -606,7 +475,6 @@ function Dock() {
 					<button
 						type="button"
 						ref={el => {
-							launchpadTriggerRef.current = el;
 							if (el) iconRefs.current.set('special:launchpad', el);
 							else iconRefs.current.delete('special:launchpad');
 						}}
@@ -670,160 +538,28 @@ function Dock() {
 
 			{/* Right-click context menu positioned cleanly above the target Dock icon */}
 			{contextMenu && (
-				<div
-					ref={contextMenuRef}
-					role="menu"
-					aria-label={
-						contextMenu.kind === 'trash'
-							? 'Trash options'
-							: `${getMacosDisplayName(contextMenu.app)} options`
-					}
-					className="fixed z-[9999] min-w-[168px] -translate-x-1/2 py-1.5 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] text-[13px] select-none animate-in fade-in zoom-in-95 duration-150"
-					style={{
-						left: `${contextMenu.anchorX}px`,
-						bottom: `${contextMenu.bottomOffset}px`,
-					}}
-					onClick={e => e.stopPropagation()}
-					onContextMenu={e => {
-						e.preventDefault();
-						e.stopPropagation();
-					}}
-				>
-					{contextMenu.kind === 'trash' ? (
-						<>
-							<button
-								type="button"
-								role="menuitem"
-								className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-								onClick={() => {
-									dispatchOpenTrash();
-									setContextMenu(null);
-								}}
-							>
-								Open Trash
-							</button>
-							<div className="h-px my-1 mx-2.5 bg-black/10 dark:bg-white/12" />
-							<button
-								type="button"
-								role="menuitem"
-								disabled={trashCount === 0}
-								className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors duration-75"
-								onClick={() => {
-									emptyTrash();
-									setContextMenu(null);
-								}}
-							>
-								Empty Trash
-							</button>
-						</>
-					) : contextAppRunning ? (
-						<>
-							<button
-								type="button"
-								role="menuitem"
-								className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-								onClick={() => {
-									const iconEl = iconRefs.current.get(`app:${contextMenu.app.id}`) ?? null;
-									launchOrFocusApp(contextMenu.app, iconEl, false);
-									setContextMenu(null);
-								}}
-							>
-								Show
-							</button>
-							<button
-								type="button"
-								role="menuitem"
-								className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-								onClick={() => {
-									handleHideApp(contextMenu.app.id);
-									setContextMenu(null);
-								}}
-							>
-								Hide
-							</button>
-							{(canPinContextApp || canUnpinContextApp) && (
-								<>
-									<div className="h-px my-1 mx-2.5 bg-black/10 dark:bg-white/12" />
-									{canPinContextApp ? (
-										<button
-											type="button"
-											role="menuitem"
-											className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-											onClick={() => {
-												pinAppToDock(contextMenu.app.id);
-												setContextMenu(null);
-											}}
-										>
-											Keep in Dock
-										</button>
-									) : (
-										<button
-											type="button"
-											role="menuitem"
-											className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-											onClick={() => {
-												unpinAppFromDock(contextMenu.app.id);
-												setContextMenu(null);
-											}}
-										>
-											Remove from Dock
-										</button>
-									)}
-								</>
-							)}
-							<div className="h-px my-1 mx-2.5 bg-black/10 dark:bg-white/12" />
-							<button
-								type="button"
-								role="menuitem"
-								className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-								onClick={() => {
-									handleQuitApp(contextMenu.app.id);
-									setContextMenu(null);
-								}}
-							>
-								Quit
-							</button>
-						</>
-					) : (
-						<>
-							<button
-								type="button"
-								role="menuitem"
-								className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-								onClick={() => {
-									const iconEl = iconRefs.current.get(`app:${contextMenu.app.id}`) ?? null;
-									launchOrFocusApp(contextMenu.app, iconEl, true);
-									setContextMenu(null);
-								}}
-							>
-								Open
-							</button>
-							{canUnpinContextApp && (
-								<>
-									<div className="h-px my-1 mx-2.5 bg-black/10 dark:bg-white/12" />
-									<button
-										type="button"
-										role="menuitem"
-										className="w-[calc(100%-0.5rem)] text-left px-3 py-1.5 mx-1 rounded-md cursor-default text-gray-900 dark:text-gray-100 hover:bg-ios-blue hover:text-white transition-colors duration-75"
-										onClick={() => {
-											unpinAppFromDock(contextMenu.app.id);
-											setContextMenu(null);
-										}}
-									>
-										Remove from Dock
-									</button>
-								</>
-							)}
-						</>
-					)}
-				</div>
+				<DockContextMenu
+					contextMenu={contextMenu}
+					trashCount={trashCount}
+					isRunning={contextAppRunning}
+					canPin={canPinContextApp}
+					canUnpin={canUnpinContextApp}
+					onClose={handleCloseContextMenu}
+					onOpenTrash={dispatchOpenTrash}
+					onEmptyTrash={emptyTrash}
+					onShowApp={handleContextShowApp}
+					onOpenApp={handleContextOpenApp}
+					onHideApp={handleHideApp}
+					onPinApp={pinAppToDock}
+					onUnpinApp={unpinAppFromDock}
+					onQuitApp={handleQuitApp}
+				/>
 			)}
 
 			<LaunchpadOverlay
 				isOpen={launchpadOpen}
-				onClose={() => setLaunchpadOpen(false)}
-				onLaunchApp={(app, originEl) => launchOrFocusApp(app, originEl, true)}
-				returnFocusRef={launchpadTriggerRef}
+				onClose={handleCloseLaunchpad}
+				onLaunchApp={handleLaunchpadApp}
 			/>
 		</>
 	);

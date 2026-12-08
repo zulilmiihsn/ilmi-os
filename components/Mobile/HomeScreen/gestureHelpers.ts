@@ -1,6 +1,18 @@
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
+
+const snapAppContainerTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+export function cancelSnapAppContainer(container: HTMLElement | null | undefined): void {
+	if (!container) return;
+	const timer = snapAppContainerTimers.get(container);
+	if (timer !== undefined) {
+		clearTimeout(timer);
+		snapAppContainerTimers.delete(container);
+	}
+}
 
 export function applyAppDragTransform(container: HTMLDivElement, swipeUpPx: number): void {
+	cancelSnapAppContainer(container);
 	const progress = Math.min(100, (swipeUpPx / window.innerHeight) * 100);
 	const scale = Math.max(0.76, 1 - progress * 0.0045);
 	container.style.transform = `translate3d(0, -${progress}%, 0) scale(${scale})`;
@@ -15,12 +27,14 @@ export function snapAppContainerOpen(
 	isAnimatingCloseRef: { current: boolean },
 	transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s ease'
 ): void {
+	cancelSnapAppContainer(container);
 	container.style.transition = transition;
 	container.style.transform = 'translate3d(0, 0, 0) scale(1)';
 	container.style.opacity = '1';
 	container.style.borderRadius = '';
 
-	setTimeout(() => {
+	const timer = setTimeout(() => {
+		snapAppContainerTimers.delete(container);
 		if (container && !isAnimatingCloseRef.current) {
 			container.style.transition = '';
 			container.style.transform = '';
@@ -28,6 +42,7 @@ export function snapAppContainerOpen(
 			container.style.borderRadius = '';
 		}
 	}, 300);
+	snapAppContainerTimers.set(container, timer);
 }
 
 const topPanelReleaseTimers = new WeakMap<HTMLDivElement, ReturnType<typeof setTimeout>>();
@@ -155,8 +170,7 @@ export function releaseTopPanel(
 		setBackdropProgress(backdrop, 0);
 		backdrop.style.pointerEvents = 'none';
 	}
-	panel.style.transition =
-		'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease';
+	panel.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease';
 	panel.style.transform = backdrop
 		? 'translate3d(0, -32px, 0) scale(0.94)'
 		: 'translate3d(0, -100%, 0)';
@@ -181,6 +195,7 @@ export function releaseTopPanel(
 }
 
 export function animateAppCloseToIcon(container: HTMLDivElement, activeApp: string | null): void {
+	cancelSnapAppContainer(container);
 	container.style.pointerEvents = 'none';
 	container.style.willChange = 'transform, opacity';
 	container.style.transition =
@@ -201,6 +216,7 @@ export function animateAppCloseToIcon(container: HTMLDivElement, activeApp: stri
 }
 
 export function resetAppContainerStyles(container: HTMLDivElement): void {
+	cancelSnapAppContainer(container);
 	container.style.transition = '';
 	container.style.transform = '';
 	container.style.transformOrigin = '';

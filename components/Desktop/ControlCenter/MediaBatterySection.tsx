@@ -115,7 +115,14 @@ export default function MediaBatterySection({
 					>
 						{batteryCharging && (
 							<defs>
-								<mask id={batteryMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="25" height="12">
+								<mask
+									id={batteryMaskId}
+									maskUnits="userSpaceOnUse"
+									x="0"
+									y="0"
+									width="25"
+									height="12"
+								>
 									<rect x="0" y="0" width="25" height="12" fill="white" />
 									<path
 										d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z"
@@ -159,10 +166,7 @@ export default function MediaBatterySection({
 							fillOpacity="0.45"
 						/>
 						{batteryCharging && (
-							<path
-								d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z"
-								fill="currentColor"
-							/>
+							<path d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z" fill="currentColor" />
 						)}
 					</svg>
 					<span className="text-[11.5px] font-normal text-gray-700 dark:text-white/80 tabular-nums">

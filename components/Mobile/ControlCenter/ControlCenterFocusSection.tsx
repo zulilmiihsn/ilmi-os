@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	BedFillIcon,
 	BriefcaseFillIcon,

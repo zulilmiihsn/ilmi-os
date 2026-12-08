@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { useControlCenterStore } from '../../../stores/controlCenter';
-import { triggerHaptic } from '../../../utils/haptic';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	CalculatorGlyph,
 	CameraGlyph,

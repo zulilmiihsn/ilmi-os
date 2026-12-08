@@ -3,7 +3,7 @@
 import { memo } from 'react';
 import Image from 'next/image';
 import StatusBar from '../StatusBar';
-import { isImageWallpaper } from '../../../stores/settings';
+import { isImageWallpaper } from '@/stores/settings';
 
 interface HomeScreenHeaderProps {
 	wallpaper: string;

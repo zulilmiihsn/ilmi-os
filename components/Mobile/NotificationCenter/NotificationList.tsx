@@ -3,8 +3,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Bell } from 'lucide-react';
 import Image from 'next/image';
-import type { NotificationItem } from '../../../stores/notifications';
-import { triggerHaptic } from '../../../utils/haptic';
+import type { NotificationItem } from '@/stores/notifications';
+import { triggerHaptic } from '@/utils/haptic';
 
 interface NotificationListProps {
 	notifications: NotificationItem[];
@@ -31,12 +31,17 @@ export default function NotificationList({
 	onDismiss,
 	onClearAll,
 }: NotificationListProps) {
-	const [dismissingIds, setDismissingIds] = useState<Map<string, 'left' | 'right'>>(() => new Map());
+	const [dismissingIds, setDismissingIds] = useState<Map<string, 'left' | 'right'>>(
+		() => new Map()
+	);
 	const [isClearingAll, setIsClearingAll] = useState(false);
 	const [dragState, setDragState] = useState<{ id: string; dx: number } | null>(null);
-	const pointerStartRef = useRef<{ id: string; x: number; y: number; locked: 'x' | 'y' | null } | null>(
-		null
-	);
+	const pointerStartRef = useRef<{
+		id: string;
+		x: number;
+		y: number;
+		locked: 'x' | 'y' | null;
+	} | null>(null);
 	const suppressClickIdRef = useRef<string | null>(null);
 	const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
@@ -269,7 +274,11 @@ export default function NotificationList({
 													unoptimized
 												/>
 											) : (
-												<Bell aria-hidden="true" size={18} className="text-gray-800 dark:text-white" />
+												<Bell
+													aria-hidden="true"
+													size={18}
+													className="text-gray-800 dark:text-white"
+												/>
 											)}
 										</div>
 

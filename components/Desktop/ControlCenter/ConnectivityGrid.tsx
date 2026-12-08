@@ -175,10 +175,7 @@ export default function ConnectivityGrid({
 								: 'bg-white/55 border-black/8 text-gray-700 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
 						}`}
 					>
-						<DarkModeGlyph
-							size={19}
-							className={darkMode ? 'text-[#3898ff]' : 'text-gray-700'}
-						/>
+						<DarkModeGlyph size={19} className={darkMode ? 'text-[#3898ff]' : 'text-gray-700'} />
 						<span className="text-[10px] font-medium tracking-[-0.01em] leading-none whitespace-nowrap">
 							Dark
 						</span>

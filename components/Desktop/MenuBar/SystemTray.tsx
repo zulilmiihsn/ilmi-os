@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import type React from 'react';
 import { Search } from 'lucide-react';
-import { useControlCenterStore } from '../../../stores/controlCenter';
+import { useControlCenterStore } from '@/stores/controlCenter';
 import DesktopClock from '../DesktopClock';
 import { BatteryPopover, WifiPopover } from './SystemTrayPopovers';
 
@@ -69,7 +69,14 @@ export default function SystemTray({
 					>
 						{batteryCharging && (
 							<defs>
-								<mask id={batteryMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="25" height="12">
+								<mask
+									id={batteryMaskId}
+									maskUnits="userSpaceOnUse"
+									x="0"
+									y="0"
+									width="25"
+									height="12"
+								>
 									<rect x="0" y="0" width="25" height="12" fill="white" />
 									<path
 										d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z"
@@ -117,10 +124,7 @@ export default function SystemTray({
 						/>
 						{/* Crisp SF-style monochrome charging bolt */}
 						{batteryCharging && (
-							<path
-								d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z"
-								fill="currentColor"
-							/>
+							<path d="M12.1 1.0L7.9 6.5h2.8L9.9 11.0l4.2-5.5h-2.8L12.1 1.0Z" fill="currentColor" />
 						)}
 					</svg>
 				</button>
