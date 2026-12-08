@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { triggerHaptic } from '../../../utils/haptic';
 import { CameraMode, CAMERA_MODES } from './types';
 
@@ -10,25 +10,37 @@ interface CameraModeSelectorProps {
 }
 
 export const CameraModeSelector: React.FC<CameraModeSelectorProps> = ({ mode, setMode }) => {
+	const tabRefs = useRef<Partial<Record<CameraMode, HTMLButtonElement | null>>>({});
+
+	useEffect(() => {
+		const activeEl = tabRefs.current[mode];
+		if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+			activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+		}
+	}, [mode]);
+
 	return (
-		<div className="@xl:hidden shrink-0 bg-black pt-3 pb-1 px-4 z-20 flex justify-center">
+		<div className="@xl:hidden shrink-0 bg-black pt-2.5 pb-1 px-3 z-20 flex justify-center">
 			<div
 				role="tablist"
 				aria-label="Camera modes"
-				className="flex items-center justify-center gap-5"
+				className="ios-glass-pill-dark max-w-full overflow-x-auto no-scrollbar snap-x snap-mandatory rounded-full p-1 flex items-center gap-0.5"
 			>
 				{CAMERA_MODES.map(m => (
 					<button
 						key={m}
+						ref={el => {
+							tabRefs.current[m] = el;
+						}}
 						type="button"
 						onClick={() => {
 							triggerHaptic('light');
 							setMode(m);
 						}}
-						className={`text-[11px] uppercase tracking-[0.08em] transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+						className={`shrink-0 snap-center whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] uppercase tracking-[0.07em] transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
 							mode === m
-								? 'text-[#ffd60a] font-semibold scale-105'
-								: 'text-white/75 font-medium hover:text-white scale-100'
+								? 'ios-glass-tab-active-dark text-[#ffd60a] font-semibold'
+								: 'text-white/75 font-medium hover:text-white'
 						}`}
 						aria-label={`Switch to ${m} mode`}
 						role="tab"

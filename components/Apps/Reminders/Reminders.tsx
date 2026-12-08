@@ -116,6 +116,7 @@ export default function Reminders() {
 
 	const [selectedView, setSelectedView] = useState<SelectedView>({ type: 'smart', id: 'today' });
 	const [mobileView, setMobileView] = useState<'lists' | 'detail'>('lists');
+	const [hasNavigated, setHasNavigated] = useState(false);
 	const [isEditingLists, setIsEditingLists] = useState(false);
 	const [searchQuery, setSearchQuery] = useState('');
 	const [showCompleted, setShowCompleted] = useState(false);
@@ -130,6 +131,7 @@ export default function Reminders() {
 	const [draftFlagged, setDraftFlagged] = useState(false);
 	const [draftListId, setDraftListId] = useState('');
 	const addTitleInputRef = useRef<HTMLInputElement | null>(null);
+	const mobileAddTitleInputRef = useRef<HTMLInputElement | null>(null);
 
 	// Inline title/notes/schedule editing state
 	const [editingId, setEditingId] = useState<string | null>(null);
@@ -342,6 +344,7 @@ export default function Reminders() {
 
 	const openView = (nextView: SelectedView) => {
 		flushPendingCompletions();
+		setHasNavigated(true);
 		setSelectedView(nextView);
 		setMobileView('detail');
 		setIsEditingLists(false);
@@ -367,7 +370,11 @@ export default function Reminders() {
 		setDraftFlagged(selectedView.type === 'smart' && selectedView.id === 'flagged');
 		setIsAddingReminder(true);
 		window.requestAnimationFrame(() => {
-			addTitleInputRef.current?.focus();
+			if (addTitleInputRef.current && addTitleInputRef.current.offsetParent !== null) {
+				addTitleInputRef.current.focus();
+			} else {
+				mobileAddTitleInputRef.current?.focus();
+			}
 		});
 	};
 
@@ -493,6 +500,7 @@ export default function Reminders() {
 			setAddListError(null);
 			setIsEditingLists(false);
 			setIsAddListOpen(false);
+			setHasNavigated(true);
 			setSelectedView({ type: 'list', id: created.list.id });
 			setMobileView('detail');
 		} else {
@@ -571,8 +579,12 @@ export default function Reminders() {
 				<aside
 					aria-label="Reminder lists"
 					className={`${
-						mobileView === 'lists' ? 'flex' : 'hidden @xl:flex'
-					} flex-col w-full @xl:w-[250px] shrink-0 h-full overflow-hidden border-b @xl:border-b-0 @xl:border-r ${
+						mobileView === 'lists'
+							? hasNavigated
+								? 'flex ios-push-left'
+								: 'flex'
+							: 'hidden @xl:flex'
+					} relative flex-col w-full @xl:w-[250px] shrink-0 h-full overflow-hidden @xl:border-r ${
 						darkMode
 							? 'bg-black @xl:bg-[#161618] border-white/10'
 							: 'bg-[#f2f2f7] @xl:bg-[#f5f5f7] border-black/10'
@@ -610,14 +622,18 @@ export default function Reminders() {
 							<div
 								className={`relative flex-1 flex items-center rounded-[10px] @xl:rounded-lg px-2.5 h-9 @xl:h-8 transition-colors ${
 									darkMode
-										? 'bg-[#1c1c1e] @xl:bg-white/[0.08] focus-within:bg-[#2c2c2e] @xl:focus-within:bg-white/[0.12]'
-										: 'bg-[#e3e3e8]/80 @xl:bg-black/[0.06] focus-within:bg-[#e3e3e8] @xl:focus-within:bg-black/[0.09]'
+										? 'bg-[#767680]/24 @xl:bg-white/[0.08] @xl:focus-within:bg-white/[0.12]'
+										: 'bg-[#767680]/12 @xl:bg-black/[0.06] @xl:focus-within:bg-black/[0.09]'
 								}`}
 							>
 								<Search
 									aria-hidden="true"
 									size={15}
-									className={darkMode ? 'text-[#98989d] shrink-0' : 'text-[#8e8e93] shrink-0'}
+									className={
+										darkMode
+											? 'text-[#ebebf5]/60 @xl:text-[#98989d] shrink-0'
+											: 'text-[#3c3c43]/60 @xl:text-[#8e8e93] shrink-0'
+									}
 								/>
 								<input
 									type="search"
@@ -626,10 +642,10 @@ export default function Reminders() {
 									onChange={e => setSearchQuery(e.target.value)}
 									placeholder="Search"
 									aria-label="Search reminders"
-									className={`w-full bg-transparent text-[15px] @xl:text-[13px] pl-2 pr-5 outline-none ${
+									className={`w-full bg-transparent text-[17px] @xl:text-[13px] leading-tight pl-2 pr-5 outline-none appearance-none [&::-webkit-search-cancel-button]:hidden ${
 										darkMode
-											? 'text-[#f5f5f7] placeholder:text-[#8e8e93]'
-											: 'text-[#1d1d1f] placeholder:text-[#8e8e93]'
+											? 'text-[#f5f5f7] placeholder:text-[#ebebf5]/60 @xl:placeholder:text-[#8e8e93]'
+											: 'text-[#1d1d1f] placeholder:text-[#3c3c43]/60 @xl:placeholder:text-[#8e8e93]'
 									}`}
 								/>
 								{searchQuery.length > 0 && (
@@ -637,13 +653,13 @@ export default function Reminders() {
 										type="button"
 										onClick={() => setSearchQuery('')}
 										aria-label="Clear search"
-										className={`absolute right-2 p-0.5 rounded-full transition-colors ${
+										className={`absolute right-2 p-0.5 rounded-full transition-colors after:absolute after:-inset-2 after:content-[''] ${
 											darkMode
-												? 'text-[#98989d] hover:text-white'
-												: 'text-[#8e8e93] hover:text-[#1d1d1f]'
+												? 'text-[#ebebf5]/60 @xl:text-[#98989d] hover:text-white'
+												: 'text-[#3c3c43]/60 @xl:text-[#8e8e93] hover:text-[#1d1d1f]'
 										}`}
 									>
-										<X aria-hidden="true" size={12} />
+										<X aria-hidden="true" size={14} className="@xl:w-3 @xl:h-3" />
 									</button>
 								)}
 							</div>
@@ -660,7 +676,7 @@ export default function Reminders() {
 					</div>
 
 					{/* Scrollable Smart Lists, Custom Lists & Inline Mobile Search Results */}
-					<div className="flex-1 overflow-y-auto px-4 @xl:px-3 pb-3">
+					<div className="flex-1 overflow-y-auto px-4 @xl:px-3 pb-24 @xl:pb-3">
 						{hasSearch && (
 							<div className="@xl:hidden pt-1 space-y-2.5">
 								<div className="flex items-center justify-between px-1">
@@ -998,13 +1014,13 @@ export default function Reminders() {
 								</div>
 								<ul
 									role="list"
-									className={`rounded-xl overflow-hidden divide-y @xl:rounded-none @xl:overflow-visible @xl:divide-y-0 @xl:space-y-0.5 @xl:bg-transparent @xl:shadow-none ${
+									className={`rounded-xl overflow-hidden @xl:rounded-none @xl:overflow-visible @xl:space-y-0.5 @xl:bg-transparent @xl:shadow-none ${
 										darkMode
-											? 'bg-[#1c1c1e] divide-white/[0.08]'
-											: 'bg-white divide-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+											? 'bg-[#1c1c1e]'
+											: 'bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
 									}`}
 								>
-									{data.lists.map(list => {
+									{data.lists.map((list, idx) => {
 										const palette = REMINDER_COLOR_HEX[list.color];
 										const colorHex = darkMode ? palette.dark : palette.light;
 										const count = getListIncompleteCount(data.reminders, list.id);
@@ -1012,9 +1028,18 @@ export default function Reminders() {
 											!hasSearch &&
 											selectedView.type === 'list' &&
 											selectedView.id === list.id;
+										const isLastList = idx === data.lists.length - 1;
 
 										return (
-											<li key={list.id} className="group flex items-center @xl:gap-1">
+											<li key={list.id} className="group relative flex items-center @xl:gap-1">
+												{!isLastList && (
+													<span
+														aria-hidden="true"
+														className={`@xl:hidden pointer-events-none absolute bottom-0 right-0 left-[54px] h-px ${
+															darkMode ? 'bg-white/[0.08]' : 'bg-black/[0.08]'
+														}`}
+													/>
+												)}
 												{isEditingLists && data.lists.length > 1 && (
 													<button
 														type="button"
@@ -1094,12 +1119,13 @@ export default function Reminders() {
 					</div>
 
 					{/* iOS 26/27 Liquid Glass Floating Lists Pill Bar */}
-					<div className="flex @xl:hidden ios-floating-dock-inset flex-col shrink-0 px-4 pt-1.5 select-none">
-						<div className="ios-glass-pill h-[52px] rounded-full flex items-center justify-between px-4 gap-3">
+					<div className="flex @xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe flex-col px-4 pt-1.5 select-none">
+						<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full flex items-center justify-between px-4 gap-3">
 							<button
 								type="button"
 								onClick={() => {
 									setIsEditingLists(false);
+									setHasNavigated(true);
 									setMobileView('detail');
 									openNewReminderForm();
 								}}
@@ -1152,8 +1178,8 @@ export default function Reminders() {
 				<main
 					aria-label={headerInfo.title}
 					className={`${
-						mobileView === 'detail' ? 'flex' : 'hidden @xl:flex'
-					} flex-col flex-1 min-w-0 h-full overflow-hidden ${
+						mobileView === 'detail' ? 'flex ios-push-right' : 'hidden @xl:flex'
+					} relative flex-col flex-1 min-w-0 h-full overflow-hidden ${
 						darkMode ? 'bg-black @xl:bg-[#1e1e20]' : 'bg-white'
 					}`}
 				>
@@ -1177,6 +1203,7 @@ export default function Reminders() {
 							<button
 								type="button"
 								onClick={() => {
+									setHasNavigated(true);
 									setMobileView('lists');
 									setSearchQuery('');
 								}}
@@ -1255,12 +1282,16 @@ export default function Reminders() {
 					</header>
 
 					{/* Reminder List & Inline Add Row */}
-					<div className="flex-1 overflow-y-auto px-5 py-2 select-text">
+					<div
+						className={`flex-1 overflow-y-auto px-5 py-2 select-text ${
+							canAddReminders ? 'pb-24 @xl:pb-4' : 'pb-[max(env(safe-area-inset-bottom),2rem)] @xl:pb-4'
+						}`}
+					>
 						{isAddingReminder && canAddReminders && (
 							<form
 								onSubmit={handleCreateReminder}
 								aria-label="New reminder"
-								className={`mb-2 rounded-lg px-2.5 py-2.5 border transition-colors ${
+								className={`hidden @xl:block mb-2 rounded-lg px-2.5 py-2.5 border transition-colors ${
 									darkMode
 										? 'bg-white/[0.04] border-white/10'
 										: 'bg-[#f8f8fa] border-black/[0.08]'
@@ -1336,7 +1367,7 @@ export default function Reminders() {
 													}
 												}}
 												aria-label="Due time"
-												title="Set alert time to trigger a live macOS notification"
+												title="Set alert time to trigger a live notification"
 												className={`h-6 rounded-md px-1.5 text-[11px] border outline-none ${
 													darkMode
 														? 'bg-[#2c2c2e] border-white/10 text-[#f5f5f7] [color-scheme:dark]'
@@ -1512,7 +1543,7 @@ export default function Reminders() {
 										? 'Try a different keyword or clear the search filter.'
 										: isCompletedSmartView
 											? 'Completed reminders will appear here once checked off.'
-											: 'Click + to add a reminder with a date, alert time, or priority.'}
+											: 'Add a reminder below with a date, alert time, or priority.'}
 								</p>
 							</div>
 						) : (
@@ -1578,8 +1609,8 @@ export default function Reminders() {
 
 											{/* Reminder Body */}
 											<div className="flex-1 min-w-0">
-												{isEditing ? (
-													<div className="space-y-1.5">
+												{isEditing && (
+													<div className="hidden @xl:block space-y-1.5">
 														<input
 															type="text"
 															value={editTitle}
@@ -1666,103 +1697,102 @@ export default function Reminders() {
 															</button>
 														</div>
 													</div>
-												) : (
-													<>
-														<button
-															type="button"
-															onClick={() => startEditingReminder(item)}
-															className="block w-full text-left group/title"
-														>
-															<p className="text-[14px] leading-snug break-words">
-																{prioritySymbol && (
-																	<span
-																		style={{ color: itemAccent }}
-																		className="font-bold tracking-tight mr-1.5"
-																	>
-																		{prioritySymbol}
-																	</span>
-																)}
+												)}
+												<div className={isEditing ? '@xl:hidden' : ''}>
+													<button
+														type="button"
+														onClick={() => startEditingReminder(item)}
+														className="block w-full text-left group/title"
+													>
+														<p className="text-[14px] leading-snug break-words">
+															{prioritySymbol && (
 																<span
-																	className={`font-medium transition-colors ${
-																		isVisuallyCompleted
-																			? 'line-through text-[#8e8e93]'
+																	style={{ color: itemAccent }}
+																	className="font-bold tracking-tight mr-1.5"
+																>
+																	{prioritySymbol}
+																</span>
+															)}
+															<span
+																className={`font-medium transition-colors ${
+																	isVisuallyCompleted
+																		? 'line-through text-[#8e8e93]'
+																		: darkMode
+																			? 'text-[#f5f5f7]'
+																			: 'text-[#1d1d1f]'
+																}`}
+															>
+																{item.title}
+															</span>
+															{isPendingComplete && (
+																<span className="ml-1.5 text-[11px] font-medium text-ios-blue">
+																	Completed · Click circle to undo
+																</span>
+															)}
+														</p>
+													</button>
+
+													{item.notes.length > 0 && (
+														<p
+															className={`mt-0.5 text-xs leading-relaxed break-words ${
+																isVisuallyCompleted ? 'line-through ' : ''
+															}${darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'}`}
+														>
+															{item.notes}
+														</p>
+													)}
+
+													{(item.dueDate !== null ||
+														(showListBadgeOnRows && ownerList)) && (
+														<div className="mt-1.5 flex flex-wrap items-center gap-2">
+															{item.dueDate !== null && (
+																<span
+																	className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded ${
+																		overdue
+																			? darkMode
+																				? 'bg-[#ff453a]/15 text-[#ff453a]'
+																				: 'bg-[#ff3b30]/10 text-[#ff3b30]'
 																			: darkMode
-																				? 'text-[#f5f5f7]'
-																				: 'text-[#1d1d1f]'
+																				? 'bg-white/[0.06] text-[#aeaeb2]'
+																				: 'bg-black/[0.05] text-[#6e6e73]'
 																	}`}
 																>
-																	{item.title}
-																</span>
-																{isPendingComplete && (
-																	<span className="ml-1.5 text-[11px] font-medium text-ios-blue">
-																		Completed · Click circle to undo
+																	{item.dueTime ? (
+																		<Clock aria-hidden="true" size={11} />
+																	) : (
+																		<Calendar aria-hidden="true" size={11} />
+																	)}
+																	<span>
+																		{formatDueDateLabel(item.dueDate, today)}
+																		{item.dueTime ? `, ${formatDueTimeLabel(item.dueTime)}` : ''}
 																	</span>
-																)}
-															</p>
-														</button>
-
-														{item.notes.length > 0 && (
-															<p
-																className={`mt-0.5 text-xs leading-relaxed break-words ${
-																	isVisuallyCompleted ? 'line-through ' : ''
-																}${darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'}`}
-															>
-																{item.notes}
-															</p>
-														)}
-
-														{(item.dueDate !== null ||
-															(showListBadgeOnRows && ownerList)) && (
-															<div className="mt-1.5 flex flex-wrap items-center gap-2">
-																{item.dueDate !== null && (
-																	<span
-																		className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded ${
-																			overdue
-																				? darkMode
-																					? 'bg-[#ff453a]/15 text-[#ff453a]'
-																					: 'bg-[#ff3b30]/10 text-[#ff3b30]'
-																				: darkMode
-																					? 'bg-white/[0.06] text-[#aeaeb2]'
-																					: 'bg-black/[0.05] text-[#6e6e73]'
-																		}`}
-																	>
-																		{item.dueTime ? (
-																			<Clock aria-hidden="true" size={11} />
-																		) : (
-																			<Calendar aria-hidden="true" size={11} />
-																		)}
-																		<span>
-																			{formatDueDateLabel(item.dueDate, today)}
-																			{item.dueTime ? `, ${formatDueTimeLabel(item.dueTime)}` : ''}
-																		</span>
-																		{item.notifiedAt && !item.completed && (
-																			<Bell
-																				aria-label="Notification sent"
-																				size={10}
-																				className="ml-0.5 text-ios-blue"
-																			/>
-																		)}
-																	</span>
-																)}
-
-																{showListBadgeOnRows && ownerList && (
-																	<span
-																		className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-																			darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'
-																		}`}
-																	>
-																		<span
-																			aria-hidden="true"
-																			style={{ backgroundColor: itemAccent }}
-																			className="w-2 h-2 rounded-full shrink-0"
+																	{item.notifiedAt && !item.completed && (
+																		<Bell
+																			aria-label="Notification sent"
+																			size={10}
+																			className="ml-0.5 text-ios-blue"
 																		/>
-																		<span>{ownerList.name}</span>
-																	</span>
-																)}
-															</div>
-														)}
-													</>
-												)}
+																	)}
+																</span>
+															)}
+
+															{showListBadgeOnRows && ownerList && (
+																<span
+																	className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+																		darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'
+																	}`}
+																>
+																	<span
+																		aria-hidden="true"
+																		style={{ backgroundColor: itemAccent }}
+																		className="w-2 h-2 rounded-full shrink-0"
+																	/>
+																	<span>{ownerList.name}</span>
+																</span>
+															)}
+														</div>
+													)}
+												</div>
 											</div>
 
 											{/* Row Actions: Flag & Delete */}
@@ -1812,8 +1842,8 @@ export default function Reminders() {
 
 					{/* iOS 26/27 Liquid Glass Floating Bottom Pill */}
 					{canAddReminders && (
-						<div className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-							<div className="ios-glass-pill h-[52px] rounded-full flex items-center justify-between px-4">
+						<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 flex justify-start select-none">
+							<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full inline-flex items-center px-4 w-fit">
 								<button
 									type="button"
 									onClick={openNewReminderForm}
@@ -1833,6 +1863,377 @@ export default function Reminders() {
 					)}
 				</main>
 			</div>
+
+			{/* Mobile iOS New Reminder Bottom Sheet */}
+			{isAddingReminder && canAddReminders && (
+				<div
+					className="@xl:hidden motion-smooth-fade absolute inset-0 z-40 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+					onClick={() => setIsAddingReminder(false)}
+				>
+					<form
+						onSubmit={handleCreateReminder}
+						aria-label="New reminder"
+						onClick={e => e.stopPropagation()}
+						onKeyDown={e => {
+							if (e.key === 'Escape') {
+								e.stopPropagation();
+								setIsAddingReminder(false);
+							}
+						}}
+						className={`motion-smooth-sheet w-full max-h-[88%] flex flex-col rounded-t-[26px] pb-[max(env(safe-area-inset-bottom),1.5rem)] shadow-2xl border-t overflow-hidden ${
+							darkMode
+								? 'bg-[#1c1c1e] border-white/10 text-[#f5f5f7]'
+								: 'bg-[#f2f2f7] border-black/10 text-[#1d1d1f]'
+						}`}
+					>
+						<div
+							aria-hidden="true"
+							className="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mt-2.5 shrink-0"
+						/>
+						<div
+							className={`flex items-center justify-between px-4 pt-2 pb-3 border-b shrink-0 ${
+								darkMode ? 'border-white/10' : 'border-black/8'
+							}`}
+						>
+							<button
+								type="button"
+								onClick={() => setIsAddingReminder(false)}
+								className="text-[17px] text-ios-blue font-normal active:opacity-50 transition-opacity"
+							>
+								Cancel
+							</button>
+							<h2 className="text-[17px] font-semibold">New Reminder</h2>
+							<button
+								type="submit"
+								disabled={draftTitle.trim().length === 0}
+								className="text-[17px] text-ios-blue font-semibold active:opacity-50 transition-opacity disabled:opacity-40"
+							>
+								Add
+							</button>
+						</div>
+
+						<div className="flex-1 overflow-y-auto p-4 pb-6 space-y-4">
+							<div
+								className={`rounded-xl overflow-hidden divide-y ${
+									darkMode
+										? 'bg-[#2c2c2e] divide-white/10'
+										: 'bg-white divide-black/8 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+								}`}
+							>
+								<input
+									ref={mobileAddTitleInputRef}
+									type="text"
+									value={draftTitle}
+									onChange={e => setDraftTitle(e.target.value)}
+									placeholder="New Reminder"
+									aria-label="Reminder title"
+									required
+									className={`w-full min-h-[44px] px-3.5 py-2.5 bg-transparent text-[16px] font-medium outline-none ${
+										darkMode
+											? 'text-[#f5f5f7] placeholder:text-[#8e8e93]'
+											: 'text-[#1d1d1f] placeholder:text-[#8e8e93]'
+									}`}
+								/>
+								<input
+									type="text"
+									value={draftNotes}
+									onChange={e => setDraftNotes(e.target.value)}
+									placeholder="Notes"
+									aria-label="Reminder notes"
+									className={`w-full min-h-[44px] px-3.5 py-2.5 bg-transparent text-[16px] outline-none ${
+										darkMode
+											? 'text-[#aeaeb2] placeholder:text-[#636366]'
+											: 'text-[#6e6e73] placeholder:text-[#aeaeb2]'
+									}`}
+								/>
+							</div>
+
+							<div
+								className={`rounded-xl overflow-hidden divide-y ${
+									darkMode
+										? 'bg-[#2c2c2e] divide-white/10'
+										: 'bg-white divide-black/8 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+								}`}
+							>
+								<label className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-3">
+									<span className="text-[16px]">Date</span>
+									<input
+										type="date"
+										value={draftDueDate}
+										onChange={e => setDraftDueDate(e.target.value)}
+										aria-label="Due date"
+										className={`text-[16px] bg-transparent outline-none text-right ${
+											darkMode ? 'text-[#f5f5f7] [color-scheme:dark]' : 'text-[#1d1d1f]'
+										}`}
+									/>
+								</label>
+								<label className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-3">
+									<span className="text-[16px]">Time</span>
+									<input
+										type="time"
+										value={draftDueTime}
+										onChange={e => {
+											const nextTime = e.target.value;
+											setDraftDueTime(nextTime);
+											if (nextTime && !draftDueDate) {
+												setDraftDueDate(today);
+											}
+										}}
+										aria-label="Due time"
+										title="Set alert time to trigger a live notification"
+										className={`text-[16px] bg-transparent outline-none text-right ${
+											darkMode ? 'text-[#f5f5f7] [color-scheme:dark]' : 'text-[#1d1d1f]'
+										}`}
+									/>
+								</label>
+								<div className="min-h-[44px] px-3.5 py-2 flex items-center gap-2">
+									<button
+										type="button"
+										onClick={() => {
+											const preset = computeOffsetDateTime(1);
+											setDraftDueDate(preset.dueDate);
+											setDraftDueTime(preset.dueTime);
+										}}
+										className={`h-8 px-3 rounded-lg text-[13px] font-medium transition-colors active:scale-95 ${
+											darkMode
+												? 'bg-white/10 text-[#f5f5f7]'
+												: 'bg-black/[0.06] text-[#1d1d1f]'
+										}`}
+									>
+										In 1m
+									</button>
+									<button
+										type="button"
+										onClick={() => setDraftDueDate(addDaysToDateString(today, 1))}
+										className={`h-8 px-3 rounded-lg text-[13px] font-medium transition-colors active:scale-95 ${
+											draftDueDate === addDaysToDateString(today, 1)
+												? 'bg-ios-blue text-white'
+												: darkMode
+													? 'bg-white/10 text-[#f5f5f7]'
+													: 'bg-black/[0.06] text-[#1d1d1f]'
+										}`}
+									>
+										Tomorrow
+									</button>
+								</div>
+							</div>
+
+							<div
+								className={`rounded-xl overflow-hidden divide-y ${
+									darkMode
+										? 'bg-[#2c2c2e] divide-white/10'
+										: 'bg-white divide-black/8 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+								}`}
+							>
+								<div className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2">
+									<span className="text-[16px]">Priority</span>
+									<div
+										role="group"
+										aria-label="Priority"
+										className={`inline-flex items-center rounded-lg p-0.5 ${
+											darkMode ? 'bg-black/30' : 'bg-[#f2f2f7]'
+										}`}
+									>
+										{REMINDER_PRIORITIES.map(level => (
+											<button
+												key={level}
+												type="button"
+												onClick={() => setDraftPriority(level)}
+												aria-pressed={draftPriority === level}
+												className={`min-h-[32px] px-2.5 rounded-md text-[13px] font-semibold transition-colors ${
+													draftPriority === level
+														? 'bg-ios-blue text-white'
+														: darkMode
+															? 'text-[#aeaeb2]'
+															: 'text-[#6e6e73]'
+												}`}
+											>
+												{PRIORITY_LABELS[level]}
+											</button>
+										))}
+									</div>
+								</div>
+
+								<div className="min-h-[44px] px-3.5 py-2 flex items-center justify-between">
+									<span className="text-[16px]">Flag</span>
+									<button
+										type="button"
+										onClick={() => setDraftFlagged(prev => !prev)}
+										aria-pressed={draftFlagged}
+										aria-label="Flag reminder"
+										className={`h-8 px-3 rounded-lg inline-flex items-center gap-1.5 text-[14px] font-medium transition-colors active:scale-95 ${
+											draftFlagged
+												? 'bg-[#ff9500] text-white'
+												: darkMode
+													? 'bg-white/10 text-[#c7c7cc]'
+													: 'bg-black/[0.06] text-[#48484a]'
+										}`}
+									>
+										<Flag
+											aria-hidden="true"
+											size={14}
+											fill={draftFlagged ? 'currentColor' : 'none'}
+										/>
+										<span>{draftFlagged ? 'Flagged' : 'Off'}</span>
+									</button>
+								</div>
+
+								{selectedView.type === 'smart' && data.lists.length > 0 && (
+									<label className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-3">
+										<span className="text-[16px]">List</span>
+										<select
+											value={draftListId || data.lists[0]?.id || ''}
+											onChange={e => setDraftListId(e.target.value)}
+											aria-label="Target list"
+											className={`text-[16px] bg-transparent outline-none text-right ${
+												darkMode ? 'text-[#f5f5f7]' : 'text-[#1d1d1f]'
+											}`}
+										>
+											{data.lists.map(list => (
+												<option
+													key={list.id}
+													value={list.id}
+													className={darkMode ? 'bg-[#1c1c1e] text-white' : 'bg-white text-black'}
+												>
+													{list.name}
+												</option>
+											))}
+										</select>
+									</label>
+								)}
+							</div>
+						</div>
+					</form>
+				</div>
+			)}
+
+			{/* Mobile iOS Edit Reminder Bottom Sheet */}
+			{editingId !== null && (
+				<div
+					className="@xl:hidden motion-smooth-fade absolute inset-0 z-40 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+					onClick={() => setEditingId(null)}
+				>
+					<form
+						onSubmit={e => {
+							e.preventDefault();
+							commitEditReminder(editingId);
+						}}
+						aria-label="Edit reminder"
+						onClick={e => e.stopPropagation()}
+						onKeyDown={e => {
+							if (e.key === 'Escape') {
+								e.stopPropagation();
+								setEditingId(null);
+							}
+						}}
+						className={`motion-smooth-sheet w-full max-h-[85%] flex flex-col rounded-t-[26px] pb-[max(env(safe-area-inset-bottom),1.5rem)] shadow-2xl border-t overflow-hidden ${
+							darkMode
+								? 'bg-[#1c1c1e] border-white/10 text-[#f5f5f7]'
+								: 'bg-[#f2f2f7] border-black/10 text-[#1d1d1f]'
+						}`}
+					>
+						<div
+							aria-hidden="true"
+							className="w-9 h-1 rounded-full bg-black/20 dark:bg-white/25 mx-auto mt-2.5 shrink-0"
+						/>
+						<div
+							className={`flex items-center justify-between px-4 pt-2 pb-3 border-b shrink-0 ${
+								darkMode ? 'border-white/10' : 'border-black/8'
+							}`}
+						>
+							<button
+								type="button"
+								onClick={() => setEditingId(null)}
+								className="text-[17px] text-ios-blue font-normal active:opacity-50 transition-opacity"
+							>
+								Cancel
+							</button>
+							<h2 className="text-[17px] font-semibold">Edit Reminder</h2>
+							<button
+								type="submit"
+								disabled={editTitle.trim().length === 0}
+								className="text-[17px] text-ios-blue font-semibold active:opacity-50 transition-opacity disabled:opacity-40"
+							>
+								Save
+							</button>
+						</div>
+
+						<div className="flex-1 overflow-y-auto p-4 pb-6 space-y-4">
+							<div
+								className={`rounded-xl overflow-hidden divide-y ${
+									darkMode
+										? 'bg-[#2c2c2e] divide-white/10'
+										: 'bg-white divide-black/8 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+								}`}
+							>
+								<input
+									type="text"
+									value={editTitle}
+									onChange={e => setEditTitle(e.target.value)}
+									placeholder="Reminder title"
+									aria-label="Edit reminder title"
+									required
+									className={`w-full min-h-[44px] px-3.5 py-2.5 bg-transparent text-[16px] font-medium outline-none ${
+										darkMode
+											? 'text-[#f5f5f7] placeholder:text-[#8e8e93]'
+											: 'text-[#1d1d1f] placeholder:text-[#8e8e93]'
+									}`}
+								/>
+								<input
+									type="text"
+									value={editNotes}
+									onChange={e => setEditNotes(e.target.value)}
+									placeholder="Notes"
+									aria-label="Edit reminder notes"
+									className={`w-full min-h-[44px] px-3.5 py-2.5 bg-transparent text-[16px] outline-none ${
+										darkMode
+											? 'text-[#aeaeb2] placeholder:text-[#636366]'
+											: 'text-[#6e6e73] placeholder:text-[#aeaeb2]'
+									}`}
+								/>
+							</div>
+
+							<div
+								className={`rounded-xl overflow-hidden divide-y ${
+									darkMode
+										? 'bg-[#2c2c2e] divide-white/10'
+										: 'bg-white divide-black/8 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+								}`}
+							>
+								<label className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-3">
+									<span className="text-[16px]">Date</span>
+									<input
+										type="date"
+										value={editDueDate}
+										onChange={e => setEditDueDate(e.target.value)}
+										aria-label="Edit due date"
+										className={`text-[16px] bg-transparent outline-none text-right ${
+											darkMode ? 'text-[#f5f5f7] [color-scheme:dark]' : 'text-[#1d1d1f]'
+										}`}
+									/>
+								</label>
+								<label className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-3">
+									<span className="text-[16px]">Time</span>
+									<input
+										type="time"
+										value={editDueTime}
+										onChange={e => {
+											setEditDueTime(e.target.value);
+											if (e.target.value && !editDueDate) {
+												setEditDueDate(today);
+											}
+										}}
+										aria-label="Edit due time"
+										className={`text-[16px] bg-transparent outline-none text-right ${
+											darkMode ? 'text-[#f5f5f7] [color-scheme:dark]' : 'text-[#1d1d1f]'
+										}`}
+									/>
+								</label>
+							</div>
+						</div>
+					</form>
+				</div>
+			)}
 
 			{/* Add List Modal Dialog — scoped inside the Reminders app container */}
 			{isAddListOpen && (

@@ -88,7 +88,7 @@ export default function RenameDialog({
 						type="button"
 						tabIndex={isOpen ? 0 : -1}
 						onClick={onClose}
-						className="flex-1 py-3 text-ios-blue font-medium active:bg-ios-gray6/10 transition-colors"
+						className="flex-1 py-3 text-ios-blue font-medium active:bg-black/5 dark:active:bg-white/10 transition-colors"
 					>
 						Cancel
 					</button>
@@ -98,7 +98,7 @@ export default function RenameDialog({
 						tabIndex={isOpen ? 0 : -1}
 						onClick={onRename}
 						disabled={!value.trim()}
-						className="flex-1 py-3 text-ios-blue font-semibold active:bg-ios-blue/10 disabled:text-ios-gray transition-colors"
+						className="flex-1 py-3 text-ios-blue font-semibold active:bg-black/5 dark:active:bg-white/10 disabled:text-ios-gray transition-colors"
 					>
 						Rename
 					</button>

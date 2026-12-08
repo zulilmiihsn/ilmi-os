@@ -5,6 +5,7 @@ import { Grid3x3, Mic, MicOff, PhoneOff, Plus, User, Video, Volume2 } from 'luci
 import { triggerHaptic } from '../../../utils/haptic';
 import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
+import { useDarkStatusBar } from '../../../utils/hooks/useDarkStatusBar';
 import { formatCallDuration } from './recents';
 
 interface ActiveCallOverlayProps {
@@ -24,6 +25,7 @@ export default function ActiveCallOverlay({
 
 	useRestoreFocus(!!activeCall, callRef);
 	useFocusTrap(!!activeCall, callRef);
+	useDarkStatusBar(Boolean(activeCall));
 
 	useEffect(() => {
 		if (!activeCall) {
@@ -35,7 +37,7 @@ export default function ActiveCallOverlay({
 	if (!activeCall) return null;
 
 	return (
-		<div className="absolute inset-0 z-50 bg-gradient-to-b from-[#1e2536] via-[#131722] to-[#0a0c12] text-white flex flex-col items-center">
+		<div className="motion-smooth-fade absolute inset-0 z-50 bg-gradient-to-b from-[#1e2536] via-[#131722] to-[#0a0c12] text-white flex flex-col items-center">
 			<div
 				ref={callRef}
 				onKeyDown={e => {
@@ -70,8 +72,8 @@ export default function ActiveCallOverlay({
 						className="flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
 					>
 						<span
-							className={`w-16 h-16 rounded-full flex items-center justify-center transition-colors backdrop-blur-md ${
-								muted ? 'bg-white text-[#121622]' : 'bg-white/15 text-white hover:bg-white/20'
+							className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
+								muted ? 'bg-white text-[#121622]' : 'ios-glass-circle-dark text-white hover:brightness-110'
 							}`}
 						>
 							{muted ? (
@@ -89,7 +91,7 @@ export default function ActiveCallOverlay({
 						aria-label="Keypad unavailable during demo call"
 						className="flex flex-col items-center gap-1.5 opacity-45 cursor-not-allowed"
 					>
-						<span className="w-16 h-16 rounded-full bg-white/15 text-white flex items-center justify-center backdrop-blur-md">
+						<span className="ios-glass-circle-dark w-16 h-16 rounded-full text-white flex items-center justify-center">
 							<Grid3x3 aria-hidden="true" size={24} />
 						</span>
 						<span className="text-[11px] font-medium text-white/85">Keypad</span>
@@ -106,8 +108,8 @@ export default function ActiveCallOverlay({
 						className="flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
 					>
 						<span
-							className={`w-16 h-16 rounded-full flex items-center justify-center transition-colors backdrop-blur-md ${
-								speaker ? 'bg-white text-[#121622]' : 'bg-white/15 text-white hover:bg-white/20'
+							className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
+								speaker ? 'bg-white text-[#121622]' : 'ios-glass-circle-dark text-white hover:brightness-110'
 							}`}
 						>
 							<Volume2 aria-hidden="true" size={24} />
@@ -121,7 +123,7 @@ export default function ActiveCallOverlay({
 						aria-label="Add call unavailable"
 						className="flex flex-col items-center gap-1.5 opacity-45 cursor-not-allowed"
 					>
-						<span className="w-16 h-16 rounded-full bg-white/15 text-white flex items-center justify-center backdrop-blur-md">
+						<span className="ios-glass-circle-dark w-16 h-16 rounded-full text-white flex items-center justify-center">
 							<Plus aria-hidden="true" size={24} />
 						</span>
 						<span className="text-[11px] font-medium text-white/85">Add</span>
@@ -133,7 +135,7 @@ export default function ActiveCallOverlay({
 						aria-label="FaceTime unavailable"
 						className="flex flex-col items-center gap-1.5 opacity-45 cursor-not-allowed"
 					>
-						<span className="w-16 h-16 rounded-full bg-white/15 text-white flex items-center justify-center backdrop-blur-md">
+						<span className="ios-glass-circle-dark w-16 h-16 rounded-full text-white flex items-center justify-center">
 							<Video aria-hidden="true" size={24} />
 						</span>
 						<span className="text-[11px] font-medium text-white/85">FaceTime</span>
@@ -145,7 +147,7 @@ export default function ActiveCallOverlay({
 						aria-label="Contacts unavailable"
 						className="flex flex-col items-center gap-1.5 opacity-45 cursor-not-allowed"
 					>
-						<span className="w-16 h-16 rounded-full bg-white/15 text-white flex items-center justify-center backdrop-blur-md">
+						<span className="ios-glass-circle-dark w-16 h-16 rounded-full text-white flex items-center justify-center">
 							<User aria-hidden="true" size={24} />
 						</span>
 						<span className="text-[11px] font-medium text-white/85">Contacts</span>
@@ -155,6 +157,7 @@ export default function ActiveCallOverlay({
 				{/* Centered red End Call button */}
 				<div className="w-full flex justify-center">
 					<button
+						type="button"
 						onClick={onEndCall}
 						autoFocus
 						aria-label="End call"

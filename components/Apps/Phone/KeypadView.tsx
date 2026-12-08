@@ -67,14 +67,14 @@ export default function KeypadView({
 
 	return (
 		<div
-			className={`flex-1 min-h-0 overflow-y-auto flex flex-col @xl:flex-none @xl:my-auto @xl:w-full @xl:max-w-[340px] @xl:rounded-3xl @xl:py-6 @xl:px-2 @xl:border @xl:shadow-sm ${
+			className={`flex-1 min-h-0 overflow-y-auto flex flex-col pb-24 @xl:pb-6 @xl:flex-none @xl:my-auto @xl:w-full @xl:max-w-[340px] @xl:rounded-3xl @xl:py-6 @xl:px-2 @xl:border @xl:shadow-sm ${
 				darkMode
-					? 'bg-black md:bg-[#1e1e20] @xl:bg-[#252528] @xl:border-white/[0.08]'
-					: 'bg-white md:bg-[#f5f5f7] @xl:bg-[#f5f5f7] @xl:border-black/[0.06]'
+					? 'bg-black @xl:bg-[#252528] @xl:border-white/[0.08]'
+					: 'bg-white @xl:bg-[#f5f5f7] @xl:border-black/[0.06]'
 			}`}
 		>
 			{/* Dialed number + Add Number grouped cleanly together like authentic iOS Phone */}
-			<div className="flex-1 @xl:flex-none flex flex-col items-center justify-center px-6 pt-6 pb-3 @xl:pt-2 @xl:pb-4 min-h-[92px]">
+			<div className="flex-1 @xl:flex-none flex flex-col items-center justify-center px-6 pt-4 pb-2 @xl:pt-2 @xl:pb-4 min-h-[78px]">
 				<div
 					aria-live="polite"
 					className={`${
@@ -102,8 +102,8 @@ export default function KeypadView({
 			</div>
 
 			{/* Keypad */}
-			<div className="shrink-0 px-6 pb-3 @xl:px-6 @xl:pb-1">
-				<div className="grid grid-cols-3 gap-x-5 gap-y-3 @xl:gap-x-6 @xl:gap-y-2.5 max-w-[280px] mx-auto justify-items-center">
+			<div className="shrink-0 px-6 pb-2 @xl:px-6 @xl:pb-1">
+				<div className="grid grid-cols-3 gap-x-5 gap-y-2.5 @xl:gap-x-6 @xl:gap-y-2.5 max-w-[280px] mx-auto justify-items-center">
 					{KEYS.map(key => {
 						const isZero = key.digit === '0';
 						return (
@@ -122,9 +122,9 @@ export default function KeypadView({
 									onInputDigit(key.digit);
 								}}
 								aria-label={key.label}
-								className="w-[74px] h-[74px] @xl:w-16 @xl:h-16 rounded-full bg-black/[0.06] dark:bg-white/[0.15] active:bg-black/15 dark:active:bg-white/25 transition-colors flex flex-col items-center justify-center select-none"
+								className="w-[70px] h-[70px] @xl:w-16 @xl:h-16 rounded-full bg-black/[0.06] dark:bg-white/[0.15] active:bg-black/15 dark:active:bg-white/25 transition-colors flex flex-col items-center justify-center select-none"
 							>
-								<span className="text-[34px] @xl:text-[28px] font-normal leading-[0.96] tabular-nums">
+								<span className="text-[32px] @xl:text-[28px] font-normal leading-[0.96] tabular-nums">
 									{key.digit}
 								</span>
 								<span
@@ -143,7 +143,7 @@ export default function KeypadView({
 				</div>
 
 				{/* Call row: green button centered, translucent backspace appears when digits exist */}
-				<div className="grid grid-cols-3 gap-x-5 @xl:gap-x-6 max-w-[280px] mx-auto justify-items-center items-center mt-3 @xl:mt-2.5">
+				<div className="grid grid-cols-3 gap-x-5 @xl:gap-x-6 max-w-[280px] mx-auto justify-items-center items-center mt-2.5">
 					<span aria-hidden="true" />
 					<button
 						type="button"
@@ -155,7 +155,7 @@ export default function KeypadView({
 							}
 						}}
 						aria-label={number ? `Call ${number}` : 'Call'}
-						className="w-[74px] h-[74px] @xl:w-16 @xl:h-16 rounded-full bg-ios-green text-white flex items-center justify-center shadow-sm active:scale-95 transition-all"
+						className="w-[70px] h-[70px] @xl:w-16 @xl:h-16 rounded-full bg-ios-green text-white flex items-center justify-center shadow-sm active:scale-95 transition-all"
 					>
 						<PhoneIcon aria-hidden="true" className="w-[30px] h-[30px] @xl:w-[26px] @xl:h-[26px]" />
 					</button>

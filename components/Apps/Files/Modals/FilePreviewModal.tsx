@@ -62,12 +62,14 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 				}`}
 			>
 				<div
-					className={`flex items-center justify-between px-4 py-3 border-b ${
-						darkMode ? 'border-white/10' : 'border-black/5'
+					className={`flex items-center justify-between px-4 py-3 backdrop-blur-xl border-b ${
+						darkMode
+							? 'bg-[#2c2c2e]/80 border-white/10'
+							: 'bg-white/80 border-black/8'
 					}`}
 				>
 					<div className="min-w-0 pr-2">
-						<h3 className="text-sm font-semibold truncate">{item.name}</h3>
+						<h3 className="text-[15px] font-semibold tracking-tight truncate">{item.name}</h3>
 						<p className="text-[11px] text-gray-500 dark:text-gray-400">
 							{typeof item.size === 'number' ? formatFileSize(item.size) : '0 B'} ·{' '}
 							{formatDate(item.modified)}
@@ -78,7 +80,7 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 						autoFocus
 						onClick={requestClose}
 						aria-label="Close quick look"
-						className="p-1.5 rounded-full bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-300 hover:bg-black/10 dark:hover:bg-white/20 transition-colors shrink-0"
+						className="ios-glass-circle w-8 h-8 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-200 active:scale-95 transition-transform shrink-0"
 					>
 						<X aria-hidden="true" size={14} />
 					</button>

@@ -45,7 +45,7 @@ function PhotoTile({
 		<button
 			type="button"
 			aria-label={`Open photo from ${formatPhotoDate(photo.date)}`}
-			className="aspect-square relative cursor-pointer overflow-hidden group rounded-none md:rounded-lg bg-gray-200/70 dark:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue active:scale-[0.98] transition-transform"
+			className="aspect-square relative cursor-pointer overflow-hidden group rounded-none @xl:rounded-lg bg-gray-200/70 dark:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue active:scale-[0.98] transition-transform"
 			onClick={() => onSelectPhoto(photo)}
 		>
 			<Image
@@ -137,18 +137,18 @@ export default function PhotoGrid({
 
 	if (groupedPhotos) {
 		return (
-			<div className="space-y-5 py-2 md:p-4">
+			<div className="space-y-5 py-2 @xl:p-4">
 				{groupedPhotos.map(([label, items]) => (
 					<section key={label}>
-						<div className="flex items-baseline justify-between px-4 md:px-1 mb-2">
-							<h2 className="text-[15px] md:text-sm font-bold md:font-semibold tracking-tight text-gray-900 dark:text-white">
+						<div className="flex items-baseline justify-between px-4 @xl:px-1 mb-2">
+							<h2 className="text-[15px] @xl:text-sm font-bold @xl:font-semibold tracking-tight text-gray-900 dark:text-white">
 								{label}
 							</h2>
-							<span className="text-[12px] md:text-[11px] text-gray-500 dark:text-gray-400">
+							<span className="text-[12px] @xl:text-[11px] text-gray-500 dark:text-gray-400">
 								{items.length} {items.length === 1 ? 'Photo' : 'Photos'}
 							</span>
 						</div>
-						<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-[2px] md:gap-3">
+						<div className="grid grid-cols-3 @sm:grid-cols-4 @xl:grid-cols-5 @3xl:grid-cols-6 gap-[2px] @xl:gap-3">
 							{items.map(photo => (
 								<PhotoTile key={photo.id} photo={photo} onSelectPhoto={onSelectPhoto} />
 							))}
@@ -160,7 +160,7 @@ export default function PhotoGrid({
 	}
 
 	return (
-		<div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-[2px] md:gap-3 md:p-4">
+		<div className="grid grid-cols-3 @sm:grid-cols-4 @xl:grid-cols-5 @3xl:grid-cols-6 gap-[2px] @xl:gap-3 @xl:p-4">
 			{photos.map(photo => (
 				<PhotoTile key={photo.id} photo={photo} onSelectPhoto={onSelectPhoto} />
 			))}

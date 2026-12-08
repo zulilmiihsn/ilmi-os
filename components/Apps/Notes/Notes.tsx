@@ -48,6 +48,7 @@ export default function Notes() {
 	const [activeSharedId, setActiveSharedId] = useState<string | null>(null);
 	const [shareError, setShareError] = useState<string | null>(null);
 	const [sharing, setSharing] = useState(false);
+	const [hasNavigated, setHasNavigated] = useState(false);
 
 	useEffect(() => {
 		if (cloudConfigured) {
@@ -72,18 +73,21 @@ export default function Notes() {
 	);
 
 	const handleSelectLocalNote = (note: Note) => {
+		setHasNavigated(true);
 		setActiveSharedId(null);
 		setShareError(null);
 		handleNoteClick(note);
 	};
 
 	const handleSelectSharedNote = (sn: SharedNoteRecord) => {
+		setHasNavigated(true);
 		setActiveSharedId(sn.id);
 		setShareError(null);
 		setShowFormatToolbar(false);
 	};
 
 	const handleCreateLocal = () => {
+		setHasNavigated(true);
 		setActiveSharedId(null);
 		setShareError(null);
 		createNewNote();
@@ -99,6 +103,7 @@ export default function Notes() {
 				setShareError(res.error ?? 'Could not create shared note.');
 				return;
 			}
+			setHasNavigated(true);
 			setActiveSharedId(res.record.id);
 			setShowFormatToolbar(false);
 		} finally {
@@ -145,7 +150,11 @@ export default function Notes() {
 					{/* List Pane: full width on compact when list active, persistent sidebar on @xl+ */}
 					<div
 						className={`${
-							!isDetailVisibleMobile ? 'flex' : 'hidden @xl:flex'
+							!isDetailVisibleMobile
+								? hasNavigated
+									? 'flex ios-push-left'
+									: 'flex'
+								: 'hidden @xl:flex'
 						} flex-col w-full @xl:w-[272px] @3xl:w-[300px] @xl:border-r @xl:border-black/10 dark:@xl:border-white/10 shrink-0 h-full overflow-hidden`}
 					>
 						<NoteList
@@ -172,7 +181,7 @@ export default function Notes() {
 					{/* Detail Pane: Shared Note editor OR local NoteDetail */}
 					<div
 						className={`${
-							isDetailVisibleMobile ? 'flex' : 'hidden @xl:flex'
+							isDetailVisibleMobile ? 'flex ios-push-right' : 'hidden @xl:flex'
 						} flex-col flex-1 min-w-0 h-full overflow-hidden`}
 					>
 						{activeSharedNote ? (
@@ -181,6 +190,7 @@ export default function Notes() {
 								showFormatToolbar={showFormatToolbar}
 								setShowFormatToolbar={setShowFormatToolbar}
 								onBack={() => {
+									setHasNavigated(true);
 									setActiveSharedId(null);
 									handleBack();
 								}}
@@ -195,7 +205,10 @@ export default function Notes() {
 								currentNote={currentNote}
 								showFormatToolbar={showFormatToolbar}
 								setShowFormatToolbar={setShowFormatToolbar}
-								handleBack={handleBack}
+								handleBack={() => {
+									setHasNavigated(true);
+									handleBack();
+								}}
 								updateCurrentNote={updateCurrentNote}
 								onCreateNote={handleCreateLocal}
 								onDeleteNote={requestDeleteCurrent}

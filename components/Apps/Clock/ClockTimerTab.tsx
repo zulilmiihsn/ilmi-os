@@ -170,6 +170,22 @@ function ClockTimerTab({
 								</div>
 							</div>
 						</div>
+						<div className="mt-5 flex items-center justify-center gap-2 flex-wrap">
+							{([1, 5, 10, 15, 30] as const).map(mins => (
+								<button
+									key={mins}
+									type="button"
+									onClick={() => {
+										onHoursChange(0);
+										onMinutesChange(mins);
+										onSecondsChange(0);
+									}}
+									className="ios-glass-pill-dark px-3 py-1 rounded-full text-xs font-medium text-white/85 @xl:bg-black/6 @xl:text-gray-700 dark:@xl:bg-white/10 dark:@xl:text-white/85 active:scale-95 transition-transform"
+								>
+									{mins}m
+								</button>
+							))}
+						</div>
 					</div>
 				)}
 				<div className="flex items-center justify-between w-full max-w-[300px] mx-auto">

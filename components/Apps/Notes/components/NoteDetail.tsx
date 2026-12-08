@@ -208,9 +208,9 @@ export default function NoteDetail({
 							disabled={sharing}
 							aria-label="Share note publicly"
 							title="Publish to Shared Notes"
-							className="inline-flex items-center gap-1 px-2 h-7 rounded-md text-xs font-medium text-[#c98a00] dark:text-ios-yellow hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all disabled:opacity-40"
+							className="relative inline-flex items-center justify-center gap-1 w-9 h-9 @xl:w-auto @xl:px-2 @xl:h-7 rounded-full @xl:rounded-md text-xs font-medium text-[#c98a00] dark:text-ios-yellow hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all disabled:opacity-40 after:absolute after:-inset-1 @xl:after:inset-0 after:content-['']"
 						>
-							<Share2 aria-hidden="true" size={14} />
+							<Share2 aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" />
 							<span className="hidden @2xl:inline">{sharing ? 'Sharing…' : 'Share'}</span>
 						</button>
 					)}
@@ -266,7 +266,7 @@ export default function NoteDetail({
 			{/* Detail Content */}
 			<div
 				className={`flex-1 overflow-y-auto px-5 py-4 @xl:px-8 @xl:py-5 flex flex-col ${
-					showFormatToolbar ? 'pb-48 @xl:pb-40' : 'pb-6'
+					showFormatToolbar ? 'pb-52 @xl:pb-40' : 'pb-24 @xl:pb-6'
 				}`}
 			>
 				<div className="mb-4">
@@ -303,7 +303,7 @@ export default function NoteDetail({
 					onClick={syncStyleFromCursor}
 					placeholder="Type something..."
 					aria-label="Note content"
-					className="w-full flex-1 resize-none border-none outline-none text-[15px] leading-relaxed bg-transparent placeholder-gray-400 text-gray-800 dark:text-gray-200"
+					className="w-full flex-1 resize-none border-none outline-none text-[16px] @xl:text-[15px] leading-relaxed bg-transparent placeholder-gray-400 text-gray-800 dark:text-gray-200"
 				/>
 			</div>
 
@@ -318,8 +318,8 @@ export default function NoteDetail({
 			)}
 
 			{/* iOS 26/27 Liquid Glass Floating Editor Pill Toolbar */}
-			<div className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-				<div className="ios-glass-pill h-[52px] rounded-full px-6 flex items-center justify-between">
+			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-6 flex items-center justify-between">
 					<button
 						type="button"
 						onClick={() => {

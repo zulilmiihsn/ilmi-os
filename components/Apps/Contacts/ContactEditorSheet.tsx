@@ -96,7 +96,7 @@ export function ContactEditorSheet({
 		}, 190);
 	};
 
-	const inputClass = `w-full px-3.5 py-2.5 text-[15px] bg-transparent outline-none ${
+	const inputClass = `w-full px-3.5 py-2.5 text-[17px] @xl:text-[15px] bg-transparent outline-none ${
 		darkMode
 			? 'text-white placeholder-[#636366]'
 			: 'text-[#1c1c1e] placeholder-[#8e8e93]'
@@ -114,30 +114,34 @@ export function ContactEditorSheet({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="contact-dialog-title"
-				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:max-w-lg max-h-[90%] flex flex-col rounded-t-[20px] @xl:rounded-[16px] shadow-2xl overflow-hidden ${
+				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:max-w-lg max-h-[90%] flex flex-col rounded-t-[26px] @xl:rounded-[16px] shadow-2xl overflow-hidden ${
 					darkMode ? 'bg-[#1c1c1e] text-white' : 'bg-[#f2f2f7] text-[#1c1c1e]'
 				}`}
 			>
+				{/* Drag grabber (mobile) */}
+				<div className="pt-2 pb-0.5 flex justify-center @xl:hidden shrink-0">
+					<span className="w-9 h-1 rounded-full bg-gray-400/50 block" />
+				</div>
 				{/* Modal Header */}
 				<div
-					className={`flex items-center justify-between px-4 py-3 border-b shrink-0 ${dividerColor} ${
-						darkMode ? 'bg-[#1c1c1e]' : 'bg-[#f9f9fb]'
+					className={`flex items-center justify-between px-4 py-2.5 border-b shrink-0 ${dividerColor} ${
+						darkMode ? 'bg-[#1c1c1e]' : 'bg-[#f2f2f7]'
 					}`}
 				>
 					<button
 						type="button"
 						onClick={requestClose}
-						className="text-[16px] text-ios-blue hover:opacity-80 active:scale-[0.98] transition"
+						className="text-[17px] @xl:text-[15px] text-ios-blue hover:opacity-80 active:scale-[0.98] transition"
 					>
 						Cancel
 					</button>
-					<h3 id="contact-dialog-title" className="text-[16px] font-semibold tracking-tight">
+					<h3 id="contact-dialog-title" className="text-[17px] @xl:text-[15px] font-semibold tracking-tight">
 						{isEditing ? 'Edit Contact' : 'New Contact'}
 					</h3>
 					<button
 						type="submit"
 						form="contact-editor-form"
-						className="text-[16px] font-semibold text-ios-blue hover:opacity-80 active:scale-[0.98] transition"
+						className="text-[17px] @xl:text-[15px] font-semibold text-ios-blue hover:opacity-80 active:scale-[0.98] transition"
 					>
 						Done
 					</button>

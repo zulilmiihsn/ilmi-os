@@ -60,7 +60,7 @@ export default function EmailListPane({
 			data-mail-pane="list"
 			style={{ '--list-width': `${width}px` } as React.CSSProperties}
 			className={`
-					flex flex-col min-w-0
+					relative flex flex-col min-w-0
 					w-full @2xl:w-[var(--list-width)] @2xl:shrink-0 ${darkMode ? 'bg-black @2xl:bg-[#1c1c1e]' : 'bg-white'}
 					${isActiveView ? `flex ${animationClass}` : 'hidden @2xl:flex'}
 				`}
@@ -156,12 +156,13 @@ export default function EmailListPane({
 						className="w-[15px] h-[15px] @2xl:w-3.5 @2xl:h-3.5 text-gray-500 dark:text-gray-400 mr-2 shrink-0"
 					/>
 					<input
-						type="text"
+						type="search"
+						autoComplete="off"
 						placeholder="Search"
 						aria-label="Search mail"
 						value={searchQuery}
 						onChange={e => onSearchChange(e.target.value)}
-						className="flex-1 bg-transparent border-none outline-none text-[17px] @2xl:text-[13px] placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
+						className="flex-1 bg-transparent border-none outline-none text-[17px] @2xl:text-[13px] placeholder-gray-500 dark:placeholder-gray-400 min-w-0 [&::-webkit-search-cancel-button]:hidden"
 					/>
 					{searchQuery && (
 						<button
@@ -177,7 +178,7 @@ export default function EmailListPane({
 			</div>
 
 			{/* Email Item Rows */}
-			<div className="flex-1 overflow-y-auto pb-4">
+			<div className="flex-1 overflow-y-auto pb-24 @2xl:pb-4">
 				{displayEmails.length === 0 ? (
 					<div className="flex flex-col items-center justify-center h-full text-gray-500 dark:text-gray-400 py-12">
 						<Inbox aria-hidden="true" size={36} className="mb-2 opacity-40" />
@@ -203,8 +204,8 @@ export default function EmailListPane({
 			</div>
 
 			{/* iOS 26/27 Liquid Glass Floating Bottom Toolbar */}
-			<div className="@2xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-				<div className="ios-glass-pill h-[52px] rounded-full px-5 flex items-center justify-between text-black dark:text-white">
+			<div className="@2xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-5 flex items-center justify-between text-black dark:text-white">
 					{isEditing ? (
 						<>
 							<button

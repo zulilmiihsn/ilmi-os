@@ -62,13 +62,15 @@ function EmailDetail({
 
 	return (
 		<div
-			className={`flex flex-col h-full select-none ${darkMode ? 'bg-black text-white' : 'bg-white text-black'}`}
+			className={`relative flex flex-col h-full select-none ${darkMode ? 'bg-black text-white' : 'bg-white text-black'}`}
 		>
 			{/* Native iOS Detail Header / macOS Desktop Reading Pane Toolbar */}
 			<div
-				className={`flex items-center justify-between gap-3 px-4 pt-3 pb-2 @2xl:py-2 border-b shrink-0 ${
-					darkMode ? 'bg-black/90 @2xl:bg-[#1c1c1e] border-white/10' : 'bg-white/90 @2xl:bg-[#f5f5f7] border-gray-100 @2xl:border-black/10'
-				} backdrop-blur-md sticky top-0 z-10`}
+				className={`relative z-10 flex items-center justify-between gap-3 px-4 pt-3 pb-2 @2xl:py-2 border-b shrink-0 backdrop-blur-xl ${
+					darkMode
+						? 'bg-black/80 @2xl:bg-[#1c1c1e]/95 border-white/10'
+						: 'bg-white/80 @2xl:bg-[#f5f5f7]/95 border-black/[0.08] @2xl:border-black/10'
+				}`}
 			>
 				<button
 					type="button"
@@ -185,7 +187,7 @@ function EmailDetail({
 			</div>
 
 			{/* Email Message Content Area */}
-			<div className="flex-1 overflow-y-auto px-5 py-4">
+			<div className="flex-1 overflow-y-auto px-5 pt-4 pb-24 @2xl:py-4">
 				{/* Sender Info Row */}
 				<div className="flex justify-between items-start mb-4">
 					<div className="flex items-center gap-3">
@@ -236,8 +238,8 @@ function EmailDetail({
 			</div>
 
 			{/* iOS 26/27 Liquid Glass Floating Action Pill (mobile; desktop uses top toolbar) */}
-			<div className="@2xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-				<div className="ios-glass-pill h-[52px] rounded-full px-6 flex items-center justify-between text-black dark:text-white">
+			<div className="@2xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-6 flex items-center justify-between text-black dark:text-white">
 					{/* Trash */}
 					<button
 						type="button"

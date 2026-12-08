@@ -27,6 +27,7 @@ interface LibraryTabProps {
 	onToggleLike: (id: string) => void;
 	onImportFiles: (files: FileList | null) => void;
 	onContentScroll?: (scrollTop: number) => void;
+	mobileSubHeader?: React.ReactNode;
 }
 
 export function LibraryTab({
@@ -41,6 +42,7 @@ export function LibraryTab({
 	onToggleLike,
 	onImportFiles,
 	onContentScroll,
+	mobileSubHeader,
 }: LibraryTabProps) {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -73,9 +75,10 @@ export function LibraryTab({
 					className="hidden"
 				/>
 			</div>
+			{mobileSubHeader}
 			<div
 				onScroll={onContentScroll ? e => onContentScroll(e.currentTarget.scrollTop) : undefined}
-				className="flex-1 overflow-y-auto pb-4"
+				className="flex-1 overflow-y-auto pb-40 @xl:pb-6"
 			>
 				{tracks.length === 0 ? (
 					<div className="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -190,11 +193,11 @@ export function SearchTab({
 					}}
 					className="flex items-center gap-2"
 				>
-					<div className="flex-1 flex items-center rounded-xl @xl:rounded-lg px-3 py-2 @xl:py-1.5 border bg-black/5 dark:bg-white/[0.08] border-black/8 dark:border-white/10 focus-within:border-[#fa2d48]/50 transition-colors">
+					<div className="flex-1 flex items-center rounded-[12px] @xl:rounded-lg px-3 h-10 @xl:h-8 bg-[#767680]/12 dark:bg-[#767680]/24 transition-colors">
 						<SearchIcon
 							aria-hidden="true"
-							size={14}
-							className="text-gray-500 dark:text-gray-400 mr-2 shrink-0"
+							size={15}
+							className="text-[#8e8e93] mr-2 shrink-0"
 						/>
 						<input
 							id="music-search-input"
@@ -207,7 +210,7 @@ export function SearchTab({
 							onChange={e => onSearchChange(e.target.value)}
 							placeholder="Artists, Songs, Lyrics, and More"
 							aria-label="Search songs"
-							className="flex-1 bg-transparent text-gray-900 dark:text-white border-none outline-none text-sm @xl:text-[13px] placeholder-gray-500 dark:placeholder-gray-400 min-w-0 appearance-none [&::-webkit-search-cancel-button]:hidden"
+							className="flex-1 bg-transparent text-gray-900 dark:text-white border-none outline-none text-[16px] @xl:text-[13px] placeholder-[#8e8e93] min-w-0 appearance-none [&::-webkit-search-cancel-button]:hidden"
 						/>
 						{catalogLoading && (
 							<LoaderCircle
@@ -246,7 +249,7 @@ export function SearchTab({
 			</div>
 			<div
 				onScroll={onContentScroll ? e => onContentScroll(e.currentTarget.scrollTop) : undefined}
-				className="flex-1 overflow-y-auto pb-4 space-y-4"
+				className="flex-1 overflow-y-auto pb-40 @xl:pb-6 space-y-4"
 			>
 				{catalogTracks.length > 0 && (
 					<div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useCallback, useMemo, useEffect, useRef, memo } from 'react';
-import { Delete, X } from 'lucide-react';
+import { Delete, History, Sigma, X } from 'lucide-react';
 import {
 	abs,
 	calculateResult,
@@ -31,6 +31,7 @@ import {
 import { useSettingsStore } from '../../stores/settings';
 import { useWindowsStore } from '../../stores/windows';
 import { triggerHaptic } from '../../utils/haptic';
+import { useFocusTrap, useRestoreFocus } from '../../utils/hooks';
 
 interface LastOperation {
 	op: string;
@@ -53,11 +54,17 @@ function Calculator() {
 	const [angleMode, setAngleMode] = useState<AngleMode>('deg');
 	const [history, setHistory] = useState<CalcHistoryEntry[]>([]);
 	const [storageError, setStorageError] = useState<string | null>(null);
+	const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+	const [mobileScientific, setMobileScientific] = useState(false);
 
 	const { darkMode } = useSettingsStore();
 	const rootRef = useRef<HTMLDivElement>(null);
+	const historySheetRef = useRef<HTMLDivElement>(null);
 	const historyRef = useRef<CalcHistoryEntry[]>([]);
 	const nextHistoryIdRef = useRef(0);
+
+	useFocusTrap(mobileHistoryOpen, historySheetRef);
+	useRestoreFocus(mobileHistoryOpen, historySheetRef);
 
 	useEffect(() => {
 		const loaded = loadCalcHistoryResult();
@@ -360,7 +367,11 @@ function Calculator() {
 				backspace();
 			} else if (e.key === 'Escape') {
 				e.preventDefault();
-				clear();
+				if (mobileHistoryOpen) {
+					setMobileHistoryOpen(false);
+				} else {
+					clear();
+				}
 			} else if (e.key === '%') {
 				e.preventDefault();
 				handlePercentage();
@@ -369,30 +380,47 @@ function Calculator() {
 
 		window.addEventListener('keydown', handleKeyDown);
 		return () => window.removeEventListener('keydown', handleKeyDown);
-	}, [inputNumber, inputOperation, performCalculation, backspace, clear, handlePercentage]);
+	}, [
+		inputNumber,
+		inputOperation,
+		performCalculation,
+		backspace,
+		clear,
+		handlePercentage,
+		mobileHistoryOpen,
+	]);
 
 	// Authentic iOS 18 dark keypad on mobile (< @xl); theme-aware macOS keypad on desktop (@xl+)
-	const btnBase =
-		'aspect-square @xl:aspect-auto @xl:h-12 @3xl:h-14 rounded-full flex items-center justify-center font-normal leading-none @xl:font-medium select-none active:scale-95 @xl:active:scale-[0.96] transition-[transform,background-color,color,filter] duration-100 @xl:shadow-xs';
+	const btnBase = `${
+		mobileScientific ? 'h-12' : 'aspect-square'
+	} @xl:aspect-auto @xl:h-12 @3xl:h-14 rounded-full flex items-center justify-center font-normal leading-none @xl:font-medium select-none active:scale-95 @xl:active:scale-[0.96] transition-[transform,background-color,color,filter] duration-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] @xl:shadow-xs`;
 	const btnNumber = darkMode
-		? 'text-[34px] @xl:text-lg @3xl:text-xl bg-[#333333] text-white active:bg-[#555555] @xl:bg-[#2c2c2e]/90 @xl:border @xl:border-white/10 @xl:hover:bg-[#3a3a3d] @xl:active:bg-white/30'
-		: 'text-[34px] @xl:text-lg @3xl:text-xl bg-[#333333] text-white active:bg-[#555555] @xl:bg-white @xl:text-black @xl:border @xl:border-black/5 @xl:hover:bg-gray-50 @xl:active:bg-gray-200';
+		? `${mobileScientific ? 'text-[24px]' : 'text-[34px]'} @xl:text-lg @3xl:text-xl bg-[#333333] text-white active:bg-[#555555] @xl:bg-[#2c2c2e]/90 @xl:border @xl:border-white/10 @xl:hover:bg-[#3a3a3d] @xl:active:bg-white/30`
+		: `${mobileScientific ? 'text-[24px]' : 'text-[34px]'} @xl:text-lg @3xl:text-xl bg-[#333333] text-white active:bg-[#555555] @xl:bg-white @xl:text-black @xl:border @xl:border-black/5 @xl:hover:bg-gray-50 @xl:active:bg-gray-200`;
 	const btnFunction = darkMode
-		? 'text-[28px] @xl:text-lg @3xl:text-xl bg-[#5c5c5f] text-white active:bg-[#7c7c80] @xl:bg-[#505054]/80 @xl:border @xl:border-white/15 @xl:hover:bg-[#606066] @xl:active:bg-white/40'
-		: 'text-[28px] @xl:text-lg @3xl:text-xl bg-[#5c5c5f] text-white active:bg-[#7c7c80] @xl:bg-[#d2d2d7]/80 @xl:text-black @xl:border @xl:border-black/5 @xl:hover:bg-[#c8c8ce] @xl:active:bg-gray-300';
+		? `${mobileScientific ? 'text-[20px]' : 'text-[28px]'} @xl:text-lg @3xl:text-xl bg-[#5c5c5f] text-white active:bg-[#7c7c80] @xl:bg-[#505054]/80 @xl:border @xl:border-white/15 @xl:hover:bg-[#606066] @xl:active:bg-white/40`
+		: `${mobileScientific ? 'text-[20px]' : 'text-[28px]'} @xl:text-lg @3xl:text-xl bg-[#5c5c5f] text-white active:bg-[#7c7c80] @xl:bg-[#d2d2d7]/80 @xl:text-black @xl:border @xl:border-black/5 @xl:hover:bg-[#c8c8ce] @xl:active:bg-gray-300`;
 	const btnOperator =
-		'text-[36px] @xl:text-lg @3xl:text-xl bg-[#ff9f0a] text-white active:bg-[#ffb84d] @xl:border @xl:border-white/20 @xl:hover:brightness-105 @xl:active:brightness-110 @xl:active:bg-[#ff9f0a]';
+		`${mobileScientific ? 'text-[26px]' : 'text-[36px]'} @xl:text-lg @3xl:text-xl bg-[#ff9f0a] text-white active:bg-[#ffb84d] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] @xl:shadow-xs @xl:border @xl:border-white/20 @xl:hover:brightness-105 @xl:active:brightness-110 @xl:active:bg-[#ff9f0a]`;
 	const btnOperatorActive = darkMode
-		? 'text-[36px] @xl:text-lg @3xl:text-xl bg-white text-[#ff9f0a] @xl:border @xl:border-white/30'
-		: 'text-[36px] @xl:text-lg @3xl:text-xl bg-white text-[#ff9f0a] @xl:ring-2 @xl:ring-ios-orange @xl:bg-ios-orange/15 @xl:text-ios-orange';
+		? `${mobileScientific ? 'text-[26px]' : 'text-[36px]'} @xl:text-lg @3xl:text-xl bg-white text-[#ff9f0a] @xl:border @xl:border-white/30`
+		: `${mobileScientific ? 'text-[26px]' : 'text-[36px]'} @xl:text-lg @3xl:text-xl bg-white text-[#ff9f0a] @xl:ring-2 @xl:ring-ios-orange @xl:bg-ios-orange/15 @xl:text-ios-orange`;
 	const btnSciBase =
-		'h-12 @3xl:h-14 rounded-full flex items-center justify-center font-medium text-xs @3xl:text-sm select-none whitespace-nowrap active:scale-[0.96] transition-all duration-100 shadow-xs';
+		'h-10 @xl:h-12 @3xl:h-14 rounded-full flex items-center justify-center font-medium text-xs @3xl:text-sm select-none whitespace-nowrap active:scale-[0.96] transition-all duration-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] @xl:shadow-xs';
 	const btnSci = darkMode
-		? 'bg-[#242426] hover:bg-[#323236] text-white/90 border border-white/[0.06]'
-		: 'bg-[#dcdce2] hover:bg-[#d0d0d8] text-black/90 border border-black/5';
+		? 'bg-[#242426] hover:bg-[#323236] text-white/90 border border-white/[0.08]'
+		: 'bg-[#242426] text-white/90 border border-white/[0.08] @xl:bg-[#dcdce2] @xl:hover:bg-[#d0d0d8] @xl:text-black/90 @xl:border-black/5';
 	const btnSciActive = darkMode
 		? 'bg-white/20 text-white border border-white/35'
-		: 'bg-black/15 text-black border border-black/25';
+		: 'bg-white/20 text-white border border-white/35 @xl:bg-black/15 @xl:text-black @xl:border-black/25';
+	const displaySizeClass =
+		formattedDisplay.length > 14
+			? 'text-[2rem]'
+			: formattedDisplay.length > 8
+				? 'text-[2.5rem] @xl:text-[2.25rem]'
+				: formattedDisplay.length > 5
+					? 'text-[3.5rem] @xl:text-[3rem]'
+					: 'text-[4.5rem] @xl:text-[3.75rem]';
 
 	return (
 		<div
@@ -400,7 +428,7 @@ function Calculator() {
 			className="calculator-app @container w-full h-full overflow-hidden select-none font-sans"
 		>
 			<div
-				className={`flex flex-col @xl:flex-row w-full h-full overflow-hidden bg-black text-white ${
+				className={`relative flex flex-col @xl:flex-row w-full h-full overflow-hidden bg-black text-white ${
 					darkMode
 						? '@xl:bg-[#1e1e20] @xl:text-white'
 						: '@xl:bg-[#ececef] @xl:text-black'
@@ -489,8 +517,43 @@ function Calculator() {
 				</aside>
 
 				{/* Main Calculator Area */}
-				<div className="flex-1 min-w-0 flex flex-col justify-end @xl:justify-center @xl:items-center overflow-y-auto px-4 pb-[max(env(safe-area-inset-bottom),2rem)] pt-4 @xl:p-6 @2xl:p-8">
-					<div className="flex flex-col flex-1 @xl:flex-initial justify-end w-full max-w-[360px] @xl:max-w-[680px] mx-auto">
+				<div className="flex-1 min-w-0 flex flex-col justify-between @xl:justify-center @xl:items-center overflow-y-auto px-4 pt-3 pb-[max(env(safe-area-inset-bottom),2rem)] @xl:p-6 @2xl:p-8">
+					{/* Mobile Top Controls: History + Scientific Mode Toggle */}
+					<div className="@xl:hidden flex items-center justify-between w-full max-w-[360px] mx-auto pb-2 shrink-0">
+						<button
+							type="button"
+							onClick={() => {
+								triggerHaptic('light');
+								setMobileHistoryOpen(true);
+							}}
+							aria-label="Open calculation history"
+							className="ios-glass-circle-dark w-10 h-10 rounded-full flex items-center justify-center text-[#ff9f0a] transition active:scale-[0.94]"
+						>
+							<History className="w-4.5 h-4.5" aria-hidden="true" />
+						</button>
+
+						<button
+							type="button"
+							onClick={() => {
+								triggerHaptic('light');
+								setMobileScientific(prev => !prev);
+							}}
+							aria-label={
+								mobileScientific
+									? 'Switch to basic calculator'
+									: 'Switch to scientific calculator'
+							}
+							aria-pressed={mobileScientific}
+							className={`ios-glass-pill-dark inline-flex items-center gap-1.5 h-10 rounded-full px-3.5 text-[12px] font-semibold transition active:scale-[0.95] ${
+								mobileScientific ? 'text-[#ff9f0a]' : 'text-white/90'
+							}`}
+						>
+							<Sigma className="w-3.5 h-3.5" aria-hidden="true" />
+							<span>{mobileScientific ? 'Basic' : 'Scientific'}</span>
+						</button>
+					</div>
+
+					<div className="flex flex-col flex-1 @xl:flex-initial justify-end w-full max-w-[360px] @xl:max-w-[680px] mx-auto pb-6 @xl:pb-0">
 						{storageError && (
 							<div
 								role="alert"
@@ -515,10 +578,12 @@ function Calculator() {
 						<div className="flex-1 @xl:flex-initial min-h-[72px] @xl:min-h-[96px] flex flex-col justify-end items-end px-3 @xl:px-2 mb-4 @xl:mb-5 w-full">
 							<div className="flex items-center justify-between w-full mb-1 min-h-[24px]">
 								<span
-									className={`hidden @xl:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider ${
+									className={`${
+										mobileScientific ? 'inline-flex' : 'hidden'
+									} @xl:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider ${
 										darkMode
 											? 'bg-white/10 text-white/70'
-											: 'bg-black/10 text-black/65'
+											: 'bg-white/10 text-white/70 @xl:bg-black/10 @xl:text-black/65'
 									}`}
 								>
 									{angleMode}
@@ -534,27 +599,19 @@ function Calculator() {
 								)}
 							</div>
 							<div
-								className="text-right font-light tracking-tighter leading-none overflow-x-auto w-full scrollbar-hide tabular-nums"
-								style={{
-									fontSize:
-										formattedDisplay.length > 14
-											? '2rem'
-											: formattedDisplay.length > 8
-												? '2.25rem'
-												: formattedDisplay.length > 5
-													? '3rem'
-													: '3.75rem',
-								}}
+								className={`text-right font-light tracking-tighter leading-none overflow-x-auto w-full scrollbar-hide tabular-nums ${displaySizeClass}`}
 							>
 								{formattedDisplay}
 							</div>
 						</div>
 
-						{/* Keypad Container: 4-col compact, 8-col (4 sci + 4 std) wide */}
-						<div className="w-full shrink-0 @xl:grid @xl:grid-cols-2 @xl:gap-2 @3xl:gap-3">
-							{/* Left Scientific Pad (@xl+) */}
+						{/* Keypad Container: 4-col compact (or sci+std when toggled), 8-col wide */}
+						<div className="w-full shrink-0 flex flex-col gap-2.5 @xl:grid @xl:grid-cols-2 @xl:gap-2 @3xl:gap-3">
+							{/* Scientific Pad (desktop always visible, mobile toggleable) */}
 							<div
-								className="hidden @xl:grid grid-cols-4 gap-1.5 @3xl:gap-2.5"
+								className={`${
+									mobileScientific ? 'grid' : 'hidden'
+								} @xl:grid grid-cols-4 gap-1.5 @3xl:gap-2.5`}
 								aria-label="Scientific functions"
 							>
 								{/* Row 1 */}
@@ -922,6 +979,79 @@ function Calculator() {
 						</div>
 					</div>
 				</div>
+
+				{/* Mobile Slide-Over History Sheet */}
+				{mobileHistoryOpen && (
+					<div
+						className="motion-smooth-fade @xl:hidden absolute inset-0 z-40 flex bg-black/55 backdrop-blur-sm"
+						onClick={() => setMobileHistoryOpen(false)}
+					>
+						<div
+							ref={historySheetRef}
+							role="dialog"
+							aria-modal="true"
+							aria-label="Calculation history"
+							onClick={e => e.stopPropagation()}
+							className="motion-smooth-sheet w-[82%] max-w-[300px] h-full flex flex-col bg-[#1c1c1e]/95 backdrop-blur-2xl border-r border-white/15 text-white shadow-2xl"
+						>
+							<div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
+								<h2 className="text-[17px] font-semibold tracking-tight text-white">
+									History
+								</h2>
+								<div className="flex items-center gap-2">
+									{history.length > 0 && (
+										<button
+											type="button"
+											onClick={clearHistory}
+											className="text-[13px] font-semibold px-2.5 py-1 rounded-full text-[#ff9f0a] hover:bg-white/10 transition active:scale-[0.95]"
+										>
+											Clear
+										</button>
+									)}
+									<button
+										type="button"
+										onClick={() => setMobileHistoryOpen(false)}
+										aria-label="Close history"
+										className="ios-glass-circle-dark w-8 h-8 rounded-full flex items-center justify-center text-white transition active:scale-[0.94]"
+									>
+										<X className="w-4 h-4" aria-hidden="true" />
+									</button>
+								</div>
+							</div>
+
+							<div className="flex-1 overflow-y-auto px-3 py-2.5 pb-safe ios-floating-dock-inset">
+								{history.length === 0 ? (
+									<div className="h-full flex flex-col items-center justify-center px-4 text-center gap-2">
+										<History className="w-7 h-7 text-white/25" aria-hidden="true" />
+										<p className="text-[14px] text-white/50">No calculations yet</p>
+									</div>
+								) : (
+									<ul className="flex flex-col gap-1.5">
+										{history.map(entry => (
+											<li key={entry.id}>
+												<button
+													type="button"
+													onClick={() => {
+														recallHistoryEntry(entry);
+														setMobileHistoryOpen(false);
+													}}
+													className="w-full text-right px-3.5 py-2.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.07] transition active:scale-[0.98]"
+												>
+													<div className="text-[12px] truncate tabular-nums text-white/55">
+														{entry.expression}
+													</div>
+													<div className="text-[20px] font-medium truncate tabular-nums mt-0.5 text-white">
+														{formatCalcNumber(entry.result)}
+													</div>
+												</button>
+											</li>
+										))}
+									</ul>
+								)}
+							</div>
+						</div>
+					</div>
+				)}
 			</div>
 		</div>
 	);

@@ -46,7 +46,7 @@ export default function MailboxesPane({
 			data-mail-pane="mailboxes"
 			style={{ '--mailboxes-width': `${width}px` } as React.CSSProperties}
 			className={`
-					flex flex-col min-w-0
+					relative flex flex-col min-w-0
 					w-full @2xl:w-[var(--mailboxes-width)] @2xl:shrink-0 ${
 						darkMode ? 'bg-black @2xl:bg-[#161618]' : 'bg-[#f2f2f7] @2xl:bg-[#f5f5f7]'
 					}
@@ -79,7 +79,7 @@ export default function MailboxesPane({
 			</div>
 
 			{/* Mailboxes Grouped Content */}
-			<div className="flex-1 overflow-y-auto pb-4 space-y-4 @2xl:space-y-3">
+			<div className="flex-1 overflow-y-auto pb-24 @2xl:pb-4 space-y-4 @2xl:space-y-3">
 				{/* Smart Mailboxes Card (iOS grouped card on mobile; flat macOS sidebar list on desktop) */}
 				<div
 					className={`mx-4 rounded-xl overflow-hidden shadow-xs border @2xl:mx-2 @2xl:rounded-none @2xl:shadow-none @2xl:border-0 @2xl:bg-transparent @2xl:space-y-0.5 ${
@@ -170,8 +170,8 @@ export default function MailboxesPane({
 			</div>
 
 			{/* iOS 26/27 Liquid Glass Floating Bottom Toolbar */}
-			<div className="@2xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-				<div className="ios-glass-pill h-[52px] rounded-full px-5 flex items-center justify-between text-black dark:text-white">
+			<div className="@2xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-5 flex items-center justify-between text-black dark:text-white">
 					<div className="w-8" />
 					<div className="text-[12px] text-gray-500 dark:text-gray-400 font-medium">
 						Updated Just Now

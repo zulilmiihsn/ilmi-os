@@ -46,7 +46,7 @@ export default function NoteList({
 	deleteSelectedNotes,
 }: NoteListProps) {
 	return (
-		<div className="flex flex-col h-full select-none bg-[#f2f2f7] dark:bg-black @xl:bg-[#f5f5f7] dark:@xl:bg-[#161618] text-black dark:text-white">
+		<div className="relative flex flex-col h-full select-none bg-[#f2f2f7] dark:bg-black @xl:bg-[#f5f5f7] dark:@xl:bg-[#161618] text-black dark:text-white">
 			{/* Sticky Header */}
 			<div className="px-4 pt-3 pb-2 @xl:px-3 @xl:pt-2.5 @xl:pb-2 shrink-0 bg-[#f2f2f7] dark:bg-black @xl:bg-[#f5f5f7] dark:@xl:bg-[#161618]">
 				{/* Mobile iOS Header */}
@@ -187,7 +187,7 @@ export default function NoteList({
 			</div>
 
 			{/* Note List Items */}
-			<div className="flex-1 overflow-y-auto px-4 pb-4 @xl:px-2.5 @xl:pb-3 space-y-4 @xl:space-y-3">
+			<div className="flex-1 overflow-y-auto px-4 pb-24 @xl:px-2.5 @xl:pb-3 space-y-4 @xl:space-y-3">
 				{!selectionMode && (sharedNotes.length > 0 || !searchQuery) && onCreateSharedNote && (
 					<div>
 						<div className="flex items-center justify-between mb-1.5 ml-2 mr-1 @xl:ml-2.5">
@@ -216,7 +216,7 @@ export default function NoteList({
 									: 'Live collaborative notes activate when Supabase keys are set.'}
 							</div>
 						) : (
-							<div className="bg-white dark:bg-[#1C1C1E] rounded-xl overflow-hidden shadow-xs border border-black/5 dark:border-white/10 @xl:bg-transparent dark:@xl:bg-transparent @xl:rounded-none @xl:shadow-none @xl:border-none @xl:overflow-visible @xl:space-y-0.5">
+							<div className="bg-white dark:bg-[#1C1C1E] rounded-xl overflow-hidden shadow-xs border border-black/5 dark:border-white/10 divide-y divide-gray-200 dark:divide-white/10 @xl:divide-y-0 @xl:bg-transparent dark:@xl:bg-transparent @xl:rounded-none @xl:shadow-none @xl:border-none @xl:overflow-visible @xl:space-y-0.5">
 								{sharedNotes.map(sn => {
 									const isSelected = activeSharedNoteId === sn.id;
 									const snippet =
@@ -232,10 +232,10 @@ export default function NoteList({
 												triggerHaptic('light');
 												onSharedNoteClick?.(sn);
 											}}
-											className={`w-full text-left px-3.5 py-2.5 @xl:px-2.5 @xl:py-2 @xl:rounded-lg transition-colors active:scale-[0.99] ${
+											className={`w-full text-left px-4 py-3 @xl:px-2.5 @xl:py-2 @xl:rounded-lg transition-colors active:bg-gray-200 dark:active:bg-[#2C2C2E] ${
 												isSelected
-													? 'bg-[#c98a00]/15 dark:bg-ios-yellow/20 text-black dark:text-white'
-													: 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+													? '@xl:bg-[#ffe69c]/60 dark:@xl:bg-[#e5b324]/20 bg-[#ffe69c]/30 dark:bg-[#e5b324]/15 text-black dark:text-white'
+													: '@xl:hover:bg-black/[0.04] dark:@xl:hover:bg-white/[0.05]'
 											}`}
 										>
 											<div className="flex items-center justify-between gap-1.5">
@@ -328,8 +328,8 @@ export default function NoteList({
 			</div>
 
 			{/* iOS 26/27 Liquid Glass Floating Bottom Toolbar */}
-			<div className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-				<div className="ios-glass-pill h-[52px] rounded-full px-5 flex items-center justify-between">
+			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-5 flex items-center justify-between">
 					{selectionMode ? (
 						<>
 							<span className="text-[12px] text-gray-500 dark:text-gray-400">Batch select</span>

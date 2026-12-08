@@ -52,6 +52,7 @@ export default function Messages() {
 	const markLoungeRead = useCloudStore(s => s.markLoungeRead);
 	const [convos, setConvos] = useState<Conversation[]>([]);
 	const [view, setView] = useState<View>({ name: 'list' });
+	const [returningToList, setReturningToList] = useState(false);
 	const [query, setQuery] = useState('');
 	const [draft, setDraft] = useState('');
 	const [draftTo, setDraftTo] = useState('');
@@ -154,6 +155,7 @@ export default function Messages() {
 		persist(markRead(convos, id));
 		setDraft('');
 		setRecipientError(null);
+		setReturningToList(false);
 		setView({ name: 'chat', id });
 	};
 
@@ -162,6 +164,7 @@ export default function Messages() {
 		setDraft('');
 		setDraftTo('');
 		setRecipientError(null);
+		setReturningToList(true);
 		setView({ name: 'list' });
 	};
 
@@ -266,6 +269,7 @@ export default function Messages() {
 		setDraft('');
 		setDraftTo('');
 		setRecipientError(null);
+		setReturningToList(false);
 		setView({ name: 'new' });
 	};
 
@@ -273,6 +277,7 @@ export default function Messages() {
 		triggerHaptic('light');
 		markLoungeRead();
 		setRecipientError(null);
+		setReturningToList(false);
 		setView({ name: 'lounge' });
 	};
 
@@ -303,6 +308,7 @@ export default function Messages() {
 		triggerHaptic('medium');
 		persist(deleteConversations(convos, ids));
 		if (view.name === 'chat' && ids.has(view.id)) {
+			setReturningToList(true);
 			setView({ name: 'list' });
 		}
 	};
@@ -334,8 +340,8 @@ export default function Messages() {
 					{/* Left pane: Conversation list (full width on < @xl in list view, persistent 256px sidebar on @xl:) */}
 					<div
 						className={`${
-							view.name === 'list' ? 'flex' : 'hidden @xl:flex'
-						} flex-col w-full @xl:w-[256px] @xl:shrink-0 h-full overflow-hidden ${
+							view.name === 'list' ? (returningToList ? 'flex ios-push-left' : 'flex') : 'hidden @xl:flex'
+						} relative flex-col w-full @xl:w-[256px] @xl:shrink-0 h-full overflow-hidden ${
 							darkMode
 								? '@xl:bg-[#161618] @xl:border-r @xl:border-white/10'
 								: '@xl:bg-[#f5f5f7] @xl:border-r @xl:border-black/10'
@@ -360,7 +366,7 @@ export default function Messages() {
 					<div
 						className={`${
 							view.name !== 'list' ? 'flex ios-push-right' : 'hidden @xl:flex'
-						} flex-1 flex-col min-w-0 min-h-0 h-full overflow-hidden ${
+						} relative flex-1 flex-col min-w-0 min-h-0 h-full overflow-hidden ${
 							darkMode ? '@xl:bg-[#1e1e20]' : '@xl:bg-white'
 						}`}
 					>

@@ -71,7 +71,7 @@ function MailboxItem({ item, isActive, onClick, darkMode, dimmed, ariaLabel }: M
 				darkMode
 					? 'border-white/10 hover:bg-white/6 active:bg-white/10'
 					: 'border-gray-100 hover:bg-black/[0.04] active:bg-black/[0.08]'
-			} ${isActive ? (darkMode ? 'bg-white/10 @2xl:bg-ios-blue/25' : 'bg-ios-blue/10 @2xl:bg-ios-blue/14') : ''}`}
+			} ${isActive ? (darkMode ? '@2xl:bg-ios-blue/25' : '@2xl:bg-ios-blue/14') : ''}`}
 		>
 			<div className="flex items-center gap-3.5 @2xl:gap-2.5 min-w-0 flex-1">
 				<div className={`w-6 @2xl:w-4 shrink-0 flex items-center justify-center ${iconTint}`}>
@@ -79,7 +79,7 @@ function MailboxItem({ item, isActive, onClick, darkMode, dimmed, ariaLabel }: M
 				</div>
 				<span
 					className={`text-base @2xl:text-[13px] truncate whitespace-nowrap ${
-						isActive ? 'font-medium' : 'font-normal'
+						isActive ? 'font-normal @2xl:font-medium' : 'font-normal'
 					} ${darkMode ? 'text-white' : 'text-[#1d1d1f]'}`}
 				>
 					{item.name}

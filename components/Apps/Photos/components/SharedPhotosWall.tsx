@@ -76,7 +76,7 @@ export default function SharedPhotosWall() {
 	}
 
 	return (
-		<div className="p-4 space-y-3">
+		<div className="p-4 pb-safe ios-floating-dock-inset @xl:pb-4 space-y-3">
 			{actionError && (
 				<div
 					role="alert"
@@ -123,7 +123,7 @@ export default function SharedPhotosWall() {
 									)}
 								</div>
 
-								<div className="pt-2 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+								<div className="pt-2 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 min-w-0">
 									<button
 										type="button"
 										onClick={() => {
@@ -132,7 +132,7 @@ export default function SharedPhotosWall() {
 										}}
 										aria-label={isLiked ? 'Unlike shared photo' : 'Like shared photo'}
 										aria-pressed={isLiked}
-										className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium shrink-0 transition-transform active:scale-95 ${
+										className={`inline-flex items-center gap-1.5 min-h-[36px] @xl:min-h-0 px-3 py-1.5 @xl:px-2 @xl:py-1 rounded-full text-[13px] @xl:text-xs font-medium shrink-0 transition-transform active:scale-95 ${
 											isLiked
 												? 'bg-ios-red/12 text-ios-red'
 												: 'text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10'
@@ -140,24 +140,24 @@ export default function SharedPhotosWall() {
 									>
 										<Heart
 											aria-hidden="true"
-											size={13}
+											size={14}
 											className={isLiked ? 'fill-ios-red text-ios-red' : ''}
 										/>
 										<span className="tabular-nums">{photo.likes.length}</span>
 									</button>
 
-									<div className="flex items-center gap-1 shrink-0">
+									<div className="flex items-center gap-1.5 @xl:gap-1 shrink-0">
 										<button
 											type="button"
 											onClick={() => handleSetWallpaper(photo)}
 											aria-label="Set shared photo as wallpaper"
 											title="Use as Wallpaper"
-											className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all whitespace-nowrap"
+											className="inline-flex items-center gap-1.5 min-h-[36px] @xl:min-h-0 px-3 py-1.5 @xl:px-2 @xl:py-1 rounded-full @xl:rounded-md bg-black/[0.05] dark:bg-white/[0.08] @xl:bg-transparent @xl:dark:bg-transparent text-[12px] @xl:text-[11px] font-medium text-gray-700 dark:text-gray-200 hover:bg-black/10 dark:hover:bg-white/12 active:scale-95 transition-all whitespace-nowrap"
 										>
 											{wallpaperId === photo.id ? (
-												<Check aria-hidden="true" size={12} className="text-ios-green" />
+												<Check aria-hidden="true" size={13} className="text-ios-green" />
 											) : (
-												<Monitor aria-hidden="true" size={12} />
+												<Monitor aria-hidden="true" size={13} />
 											)}
 											<span>{wallpaperId === photo.id ? 'Applied' : 'Wallpaper'}</span>
 										</button>
@@ -166,12 +166,12 @@ export default function SharedPhotosWall() {
 											onClick={() => handleSaveLocal(photo)}
 											aria-label="Save shared photo to library"
 											title="Save to Library"
-											className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-ios-blue hover:bg-ios-blue/10 active:scale-95 transition-all whitespace-nowrap"
+											className="inline-flex items-center gap-1.5 min-h-[36px] @xl:min-h-0 px-3 py-1.5 @xl:px-2 @xl:py-1 rounded-full @xl:rounded-md bg-ios-blue/10 @xl:bg-transparent text-[12px] @xl:text-[11px] font-semibold @xl:font-medium text-ios-blue hover:bg-ios-blue/15 active:scale-95 transition-all whitespace-nowrap"
 										>
 											{savedId === photo.id ? (
-												<Check aria-hidden="true" size={12} className="text-ios-green" />
+												<Check aria-hidden="true" size={13} className="text-ios-green" />
 											) : (
-												<Download aria-hidden="true" size={12} />
+												<Download aria-hidden="true" size={13} />
 											)}
 											<span>{savedId === photo.id ? 'Saved' : 'Save'}</span>
 										</button>
@@ -181,9 +181,9 @@ export default function SharedPhotosWall() {
 												onClick={() => void handleDelete(photo.id)}
 												aria-label="Delete shared photo"
 												title="Delete"
-												className="p-1.5 rounded-md text-ios-red hover:bg-ios-red/10 active:scale-95 transition-all"
+												className="w-9 h-9 @xl:w-auto @xl:h-auto @xl:p-1.5 flex items-center justify-center rounded-full @xl:rounded-md text-ios-red hover:bg-ios-red/10 active:scale-95 transition-all"
 											>
-												<Trash2 aria-hidden="true" size={13} />
+												<Trash2 aria-hidden="true" size={15} className="@xl:w-[13px] @xl:h-[13px]" />
 											</button>
 										)}
 									</div>

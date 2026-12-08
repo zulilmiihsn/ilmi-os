@@ -36,6 +36,7 @@ export default function Files() {
 		[state]
 	);
 
+	const currentFolderId = state.folderPath[state.folderPath.length - 1]?.id ?? 'root';
 	const currentPathName = state.folderPath[state.folderPath.length - 1]?.name ?? '';
 	const parentPathName = state.folderPath[state.folderPath.length - 2]?.name ?? 'Browse';
 
@@ -59,7 +60,7 @@ export default function Files() {
 
 	return (
 		<div
-			className={`files-app relative w-full h-full flex flex-col overflow-hidden font-sans transition-colors duration-300 ${theme.bg} ${theme.text}`}
+			className={`files-app @container relative w-full h-full flex flex-col overflow-hidden font-sans transition-colors duration-300 ${theme.bg} ${theme.text}`}
 		>
 			{state.persistError && (
 				<div
@@ -84,8 +85,8 @@ export default function Files() {
 
 			<FilesContent
 				activeTab={state.activeTab}
+				contentKey={`${state.activeTab}:${currentFolderId}`}
 				enrichedItems={state.enrichedItems}
-				isAnimating={state.isAnimating}
 				navigationDirection={state.navigationDirection}
 				longPressTimer={state.longPressTimer}
 				onSetLongPressTimer={state.setLongPressTimer}

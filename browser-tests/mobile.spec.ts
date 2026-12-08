@@ -275,5 +275,20 @@ test.describe('mobile shell', () => {
 		await expect(music).toBeVisible({ timeout: 10000 });
 		await expect(music.getByText('Not Playing')).toBeVisible();
 		await expect(music.getByRole('tab', { name: 'Favorites' })).toBeVisible();
+
+		// Opening dark NowPlayingModal in Light Mode auto-darkens the iOS status bar and restores on close.
+		const getStatusBarBg = () =>
+			page.evaluate(() => {
+				const el = document.querySelector('.ios-app .ios-statusbar');
+				return el ? getComputedStyle(el).backgroundColor : 'missing';
+			});
+		expect(await getStatusBarBg()).toBe('rgb(255, 255, 255)');
+		await music.getByRole('button', { name: 'Play first track' }).click();
+		await music.getByRole('button', { name: /^Open now playing:/i }).click();
+		await expect(music.getByRole('dialog', { name: 'Now Playing' })).toBeVisible({ timeout: 5000 });
+		await expect.poll(getStatusBarBg).toBe('rgb(0, 0, 0)');
+		await music.getByRole('button', { name: 'Close player' }).click();
+		await expect(music.getByRole('dialog', { name: 'Now Playing' })).toBeHidden({ timeout: 5000 });
+		await expect.poll(getStatusBarBg).toBe('rgb(255, 255, 255)');
 	});
 });

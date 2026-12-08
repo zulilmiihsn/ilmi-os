@@ -2,6 +2,7 @@
 
 import { memo, ComponentType } from 'react';
 import StatusBar from '../StatusBar';
+import { useIsDarkStatusBarOverride } from '../../../utils/hooks/useDarkStatusBar';
 
 interface StatusBarColors {
 	backgroundColor: string;
@@ -58,9 +59,19 @@ function HomeScreenAppContainer({
 	onOpenNotificationCenter,
 	onOpenControlCenter,
 }: HomeScreenAppContainerProps) {
+	const darkStatusBarOverride = useIsDarkStatusBarOverride();
+
 	if (!currentApp && !appToOpen) {
 		return null;
 	}
+
+	const effectiveStatusBar = darkStatusBarOverride
+		? {
+				backgroundColor:
+					statusBarColors.backgroundColor === 'transparent' ? 'transparent' : '#000000',
+				textColor: '#ffffff',
+			}
+		: statusBarColors;
 
 	const transformOrigin = appOpenOrigin
 		? `${appOpenOrigin.x + appOpenOrigin.width / 2}px ${appOpenOrigin.y + appOpenOrigin.height / 2}px`
@@ -84,8 +95,8 @@ function HomeScreenAppContainer({
 			{/* Status Bar inside app - interactive trigger zones */}
 			<div className="fixed top-0 left-0 right-0 z-60">
 				<StatusBar
-					backgroundColor={statusBarColors.backgroundColor}
-					textColor={statusBarColors.textColor}
+					backgroundColor={effectiveStatusBar.backgroundColor}
+					textColor={effectiveStatusBar.textColor}
 					onOpenNotificationCenter={onOpenNotificationCenter}
 					onOpenControlCenter={onOpenControlCenter}
 				/>
@@ -94,7 +105,7 @@ function HomeScreenAppContainer({
 			{/* App Content (full-bleed apps like Weather render edge-to-edge behind translucent status bar) */}
 			<div
 				className={`w-full h-full relative overflow-hidden ${
-					statusBarColors.backgroundColor === 'transparent' ? '' : 'pt-safe-top'
+					effectiveStatusBar.backgroundColor === 'transparent' ? '' : 'pt-safe-top'
 				}`}
 			>
 				{Component ? (
@@ -127,7 +138,7 @@ function HomeScreenAppContainer({
 				<span
 					aria-hidden="true"
 					className={`ios-bottom-bar-handle w-[134px] h-[5px] rounded-full transition-colors duration-300 pointer-events-none ${
-						statusBarColors.textColor === '#ffffff' ? 'bg-white/60' : 'bg-black/35 dark:bg-white/60'
+						effectiveStatusBar.textColor === '#ffffff' ? 'bg-white/60' : 'bg-black/35 dark:bg-white/60'
 					}`}
 				/>
 			</button>

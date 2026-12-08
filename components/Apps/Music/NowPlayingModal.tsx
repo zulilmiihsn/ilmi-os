@@ -5,19 +5,22 @@ import Image from 'next/image';
 import {
 	ChevronDown,
 	Music as MusicIcon,
-	Pause,
-	Play,
 	Repeat,
 	Repeat1,
 	Shuffle,
-	SkipBack,
-	SkipForward,
 	Star,
 	Volume1,
 	Volume2,
 } from 'lucide-react';
+import {
+	BackwardFillIcon,
+	ForwardFillIcon,
+	PauseFillIcon,
+	PlayFillIcon,
+} from '../../Mobile/ControlCenter/ControlCenterIcons';
 import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
+import { useDarkStatusBar } from '../../../utils/hooks/useDarkStatusBar';
 import { formatPlayerTime, type DemoTrack, type RepeatMode } from './library';
 
 interface NowPlayingModalProps {
@@ -64,6 +67,7 @@ export default function NowPlayingModal({
 	const closeTimerRef = useRef<number | null>(null);
 	useRestoreFocus(true, modalRef);
 	useFocusTrap(true, modalRef);
+	useDarkStatusBar(true);
 
 	useEffect(() => {
 		return () => {
@@ -124,35 +128,23 @@ export default function NowPlayingModal({
 			/>
 
 			{/* Header */}
-			<div className="relative z-10 pt-2 px-4 shrink-0 flex items-center justify-between">
+			<div className="relative z-10 pt-2 px-5 shrink-0 flex items-center justify-between">
 				<button
+					type="button"
 					onClick={requestClose}
 					aria-label="Close player"
 					autoFocus
-					className="relative p-2 text-white/80 hover:text-white active:opacity-50 transition-opacity after:absolute after:-inset-2 after:content-['']"
+					className="ios-glass-circle-dark w-9 h-9 rounded-full flex items-center justify-center text-white/90 active:scale-90 transition-transform"
 				>
-					<ChevronDown aria-hidden="true" size={22} />
-				</button>
-				<button
-					onClick={() => onToggleLike(current.id)}
-					aria-label={isLiked ? `Unlike ${current.title}` : `Like ${current.title}`}
-					aria-pressed={isLiked}
-					className="relative w-11 h-11 flex items-center justify-center active:scale-90 transition-transform after:absolute after:-inset-1 after:content-['']"
-				>
-					<Star
-						aria-hidden="true"
-						size={20}
-						className={isLiked ? 'text-[#fa2d48]' : 'text-white/70'}
-						fill={isLiked ? 'currentColor' : 'none'}
-					/>
+					<ChevronDown aria-hidden="true" size={20} />
 				</button>
 			</div>
 
-			<div className="relative z-10 flex-1 overflow-y-auto px-8 pt-2 pb-[max(env(safe-area-inset-bottom),2rem)] flex flex-col max-w-md w-full mx-auto">
+			<div className="relative z-10 flex-1 overflow-y-auto px-7 pt-3 pb-[max(env(safe-area-inset-bottom),2rem)] flex flex-col max-w-md w-full mx-auto">
 				<span
 					aria-hidden="true"
-					className={`relative overflow-hidden w-full max-w-[210px] mx-auto shrink-0 aspect-square rounded-2xl text-white flex items-center justify-center shadow-2xl transition-transform duration-500 ${
-						isPlaying ? '' : 'scale-95'
+					className={`relative overflow-hidden w-full max-w-[270px] mx-auto shrink-0 aspect-square rounded-[20px] text-white flex items-center justify-center shadow-2xl transition-transform duration-500 ${
+						isPlaying ? '' : 'scale-[0.94]'
 					}`}
 					style={{ background: `linear-gradient(135deg, ${current.hue[0]}, ${current.hue[1]})` }}
 				>
@@ -161,7 +153,7 @@ export default function NowPlayingModal({
 							src={current.artworkUrl}
 							alt=""
 							fill
-							sizes="220px"
+							sizes="280px"
 							unoptimized
 							className="object-cover"
 						/>
@@ -169,12 +161,30 @@ export default function NowPlayingModal({
 						<MusicIcon size={64} strokeWidth={1.5} />
 					)}
 				</span>
-				<p className="text-xl font-semibold tracking-tight mt-5 truncate shrink-0">
-					{current.title}
-				</p>
-				<p className="text-base text-white/75 truncate shrink-0">
-					{current.artist} — {current.album ?? 'Demo Mix'}
-				</p>
+				<div className="mt-6 flex items-center justify-between gap-3 shrink-0">
+					<div className="min-w-0 flex-1">
+						<p className="text-[20px] font-semibold tracking-tight truncate">
+							{current.title}
+						</p>
+						<p className="text-[16px] text-white/75 truncate">
+							{current.artist} — {current.album ?? 'Demo Mix'}
+						</p>
+					</div>
+					<button
+						type="button"
+						onClick={() => onToggleLike(current.id)}
+						aria-label={isLiked ? `Unlike ${current.title}` : `Like ${current.title}`}
+						aria-pressed={isLiked}
+						className="ios-glass-circle-dark w-10 h-10 rounded-full flex items-center justify-center active:scale-90 transition-transform shrink-0"
+					>
+						<Star
+							aria-hidden="true"
+							size={18}
+							className={isLiked ? 'text-[#fa2d48]' : 'text-white/80'}
+							fill={isLiked ? 'currentColor' : 'none'}
+						/>
+					</button>
+				</div>
 
 				<div className="mt-4">
 					<input
@@ -185,7 +195,7 @@ export default function NowPlayingModal({
 						value={Math.min(position, Math.max(1, duration))}
 						onChange={e => onSeek(Number(e.target.value))}
 						aria-label="Seek"
-						className="w-full accent-[#fa2d48]"
+						className="w-full accent-white cursor-pointer"
 					/>
 					<div className="flex justify-between text-xs text-white/70 tabular-nums mt-1">
 						<span>{formatPlayerTime(position)}</span>
@@ -193,35 +203,34 @@ export default function NowPlayingModal({
 					</div>
 				</div>
 
-				<div className="flex items-center justify-between mt-2 px-2">
+				<div className="flex items-center justify-between mt-3 px-4">
 					<button
+						type="button"
 						onClick={onPrev}
 						aria-label="Previous track"
-						className="w-14 h-14 flex items-center justify-center active:opacity-50 transition-opacity"
+						className="w-14 h-14 flex items-center justify-center active:scale-90 transition-transform"
 					>
-						<SkipBack aria-hidden="true" size={36} className="fill-current" />
+						<BackwardFillIcon size={32} />
 					</button>
 					<button
+						type="button"
 						onClick={onTogglePlay}
 						aria-label={isPlaying ? 'Pause' : 'Play'}
-						className="w-14 h-14 flex items-center justify-center active:opacity-50 transition-opacity"
+						className="w-16 h-16 flex items-center justify-center active:scale-90 transition-transform"
 					>
-						{isPlaying ? (
-							<Pause aria-hidden="true" size={44} className="fill-current" />
-						) : (
-							<Play aria-hidden="true" size={44} className="fill-current" />
-						)}
+						{isPlaying ? <PauseFillIcon size={40} /> : <PlayFillIcon size={40} />}
 					</button>
 					<button
+						type="button"
 						onClick={onNext}
 						aria-label="Next track"
-						className="w-14 h-14 flex items-center justify-center active:opacity-50 transition-opacity"
+						className="w-14 h-14 flex items-center justify-center active:scale-90 transition-transform"
 					>
-						<SkipForward aria-hidden="true" size={36} className="fill-current" />
+						<ForwardFillIcon size={32} />
 					</button>
 				</div>
 
-				<div className="flex items-center gap-3 mt-4">
+				<div className="flex items-center gap-3 mt-5">
 					<Volume1 aria-hidden="true" size={14} className="text-white/70 shrink-0" />
 					<input
 						type="range"
@@ -231,7 +240,7 @@ export default function NowPlayingModal({
 						value={volume}
 						onChange={e => onChangeVolume(Number(e.target.value))}
 						aria-label="Volume"
-						className="flex-1 accent-[#fa2d48]"
+						className="flex-1 accent-white cursor-pointer"
 					/>
 					<Volume2 aria-hidden="true" size={16} className="text-white/70 shrink-0" />
 				</div>

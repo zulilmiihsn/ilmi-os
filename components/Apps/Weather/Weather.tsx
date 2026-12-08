@@ -17,6 +17,7 @@ import {
 	Thermometer,
 	Trash2,
 	Wind,
+	X,
 } from 'lucide-react';
 import {
 	MAX_SAVED_CITIES,
@@ -91,6 +92,8 @@ export default function Weather() {
 	const [searching, setSearching] = useState(false);
 	const [searchOffline, setSearchOffline] = useState(false);
 	const [mobileListOpen, setMobileListOpen] = useState(false);
+	const [editingCities, setEditingCities] = useState(false);
+	const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
 	const [storageCorrupted, setStorageCorrupted] = useState(false);
 	const [saveFailed, setSaveFailed] = useState(false);
@@ -575,41 +578,52 @@ export default function Weather() {
 				{/* Main Column (Authentic Full-Bleed iOS Weather + Bottom Toolbar on < @xl, Desktop Detail on @xl+) */}
 				<div className="relative z-10 flex-1 min-w-0 flex flex-col h-full overflow-hidden">
 					{mobileListOpen ? (
-						/* Authentic iOS Weather City List & Search Drawer (< @xl only) */
+						/* Authentic iOS 26 Weather City List & Search Drawer (< @xl only) */
 						<div
-							className="flex @xl:hidden flex-col flex-1 min-h-0 bg-black text-white overflow-hidden"
+							className="motion-fast-enter flex @xl:hidden flex-col flex-1 min-h-0 bg-black text-white overflow-hidden"
 							style={{ paddingTop: 'max(3rem, calc(env(safe-area-inset-top, 0px) + 48px))' }}
 						>
 							<div className="px-4 pb-3 shrink-0 space-y-3">
 								<div className="flex items-center justify-between gap-2">
-									<h1 className="text-[28px] font-bold tracking-tight">Weather</h1>
+									<h1 className="text-ios-large-title tracking-tight">Weather</h1>
 									<div className="flex items-center gap-1.5">
 										<button
 											type="button"
 											onClick={handleUseMyLocation}
 											disabled={locatingGps}
 											aria-label="Use current location"
-											className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-[12px] font-medium text-white inline-flex items-center gap-1 transition-all disabled:opacity-50"
+											className="ios-glass-circle-dark w-8 h-8 rounded-full inline-flex items-center justify-center text-white active:scale-95 transition-all disabled:opacity-50"
 										>
-											<Navigation className="w-3 h-3" aria-hidden="true" />
-											<span>GPS</span>
+											<Navigation className="w-3.5 h-3.5" aria-hidden="true" />
 										</button>
 										<button
 											type="button"
 											onClick={handleToggleUnit}
 											aria-label="Toggle temperature unit"
-											className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-[12px] font-semibold text-white transition-all"
+											className="ios-glass-circle-dark w-8 h-8 rounded-full text-[12px] font-semibold text-white active:scale-95 transition-all"
 										>
 											°{unit}
 										</button>
+										{cities.length > 1 && (
+											<button
+												type="button"
+												onClick={() => setEditingCities(prev => !prev)}
+												className={`ios-glass-pill-dark px-2.5 h-8 rounded-full text-[13px] font-medium active:scale-95 transition-all ${
+													editingCities ? 'text-ios-blue' : 'text-white'
+												}`}
+											>
+												{editingCities ? 'OK' : 'Edit'}
+											</button>
+										)}
 										<button
 											type="button"
 											onClick={() => {
+												setEditingCities(false);
 												setMobileListOpen(false);
 												setSearchQuery('');
 												setSearchResults([]);
 											}}
-											className="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-[13px] font-medium text-white transition-all"
+											className="ios-glass-pill-dark px-3 h-8 rounded-full text-[13px] font-semibold text-white active:scale-95 transition-all"
 										>
 											Done
 										</button>
@@ -618,7 +632,7 @@ export default function Weather() {
 
 								<div className="relative">
 									<Search
-										className="w-4 h-4 text-white/55 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+										className="w-4 h-4 text-[#8e8e93] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
 										aria-hidden="true"
 									/>
 									<input
@@ -633,8 +647,21 @@ export default function Weather() {
 										}}
 										placeholder="Search for a city..."
 										aria-label="Search for a city"
-										className="w-full h-9 pl-9 pr-3 rounded-xl bg-white/15 text-[14px] text-white placeholder:text-white/55 focus:outline-none focus:ring-2 focus:ring-white/40 transition-colors"
+										className="w-full h-9 pl-9 pr-8 rounded-[10px] bg-[#767680]/28 text-[16px] text-white placeholder:text-[#8e8e93] outline-none appearance-none [&::-webkit-search-cancel-button]:hidden transition-colors"
 									/>
+									{searchQuery && (
+										<button
+											type="button"
+											onClick={() => {
+												setSearchQuery('');
+												setSearchResults([]);
+											}}
+											aria-label="Clear city search"
+											className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/25 text-white flex items-center justify-center"
+										>
+											<X className="w-3 h-3" aria-hidden="true" />
+										</button>
+									)}
 								</div>
 							</div>
 
@@ -694,14 +721,21 @@ export default function Weather() {
 												>
 													<div className="flex items-start justify-between gap-3">
 														<div className="min-w-0">
-															<div className="text-[19px] font-semibold tracking-tight leading-tight truncate">
-																{city.name}
+															<div className="flex items-center gap-1.5 text-[19px] font-semibold tracking-tight leading-tight truncate">
+																{city.id === 'my-location' && (
+																	<Navigation className="w-3.5 h-3.5 shrink-0 fill-current" aria-hidden="true" />
+																)}
+																<span className="truncate">{city.name}</span>
 															</div>
 															<div className="text-[12px] text-white/80 tabular-nums mt-0.5">
 																{cityWeather.localTimeLabel}
 															</div>
 														</div>
-														<div className="text-[38px] font-light leading-none tabular-nums shrink-0 pr-9">
+														<div
+															className={`text-[38px] font-light leading-none tabular-nums shrink-0 transition-all ${
+																editingCities && canDelete ? 'pr-9' : ''
+															}`}
+														>
 															{formatTemp(cityWeather.tempC, unit)}°
 														</div>
 													</div>
@@ -712,12 +746,12 @@ export default function Weather() {
 														</span>
 													</div>
 												</button>
-												{canDelete && (
+												{editingCities && canDelete && (
 													<button
 														type="button"
 														onClick={() => handleRemoveCity(city.id)}
 														aria-label={`Remove ${city.name}`}
-														className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/30 hover:bg-red-500/80 text-white/90 flex items-center justify-center transition-colors"
+														className="motion-fast-enter absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-ios-red text-white flex items-center justify-center shadow-md active:scale-90 transition-transform"
 													>
 														<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
 													</button>
@@ -731,7 +765,27 @@ export default function Weather() {
 					) : (
 						<>
 							{/* Scrollable Apple Weather Detail Pane (Full-Bleed Sky on Mobile) */}
-							<main className="flex-1 overflow-y-auto px-4 @xl:px-8 pt-[calc(env(safe-area-inset-top,0px)+52px)] @xl:pt-6 pb-8">
+							<main
+								onTouchStart={e => {
+									const touch = e.touches[0];
+									if (touch) touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+								}}
+								onTouchEnd={e => {
+									const start = touchStartRef.current;
+									touchStartRef.current = null;
+									const touch = e.changedTouches[0];
+									if (!start || !touch || cities.length < 2) return;
+									const dx = touch.clientX - start.x;
+									const dy = touch.clientY - start.y;
+									if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+									const idx = cities.findIndex(c => c.id === activeCity?.id);
+									if (idx < 0) return;
+									const nextIdx = dx < 0 ? idx + 1 : idx - 1;
+									const nextCity = cities[nextIdx];
+									if (nextCity) handleSelectCity(nextCity.id);
+								}}
+								className="flex-1 overflow-y-auto px-4 @xl:px-8 pt-[calc(env(safe-area-inset-top,0px)+52px)] @xl:pt-6 pb-28 @xl:pb-8"
+							>
 						<div className="max-w-2xl mx-auto space-y-4">
 							{(storageCorrupted || saveFailed || gpsError) && (
 								<div
@@ -797,16 +851,6 @@ export default function Weather() {
 										<p className="mt-0.5 text-[15px] font-medium text-white/88 tabular-nums">
 											H:{formatTemp(activeWeather.highC, unit)}°&nbsp;&nbsp;L:{formatTemp(activeWeather.lowC, unit)}°
 										</p>
-
-										<div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/22 border border-white/15 text-[11px] font-medium text-white/80">
-											<span
-												className={`w-1.5 h-1.5 rounded-full ${
-													activeWeather.source === 'live' ? 'bg-emerald-400' : 'bg-amber-300'
-												}`}
-												aria-hidden="true"
-											/>
-											{activeWeather.source === 'live' ? 'Live · Open-Meteo' : 'Offline preview'}
-										</div>
 									</section>
 
 									{/* Hourly Forecast Strip (Next 12 Hours) */}
@@ -1021,14 +1065,26 @@ export default function Weather() {
 											<p className="text-[12px] text-white/75 leading-snug">{uvInfo.advice}</p>
 										</div>
 									</section>
+
+									<div className="pt-1 pb-2 flex items-center justify-center">
+										<span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/55">
+											<span
+												className={`w-1.5 h-1.5 rounded-full ${
+													activeWeather.source === 'live' ? 'bg-emerald-400' : 'bg-amber-300'
+												}`}
+												aria-hidden="true"
+											/>
+											{activeWeather.source === 'live' ? 'Weather data · Open-Meteo' : 'Offline forecast preview'}
+										</span>
+									</div>
 								</>
 							)}
 						</div>
 					</main>
 
-					{/* iOS 26/27 Liquid Glass Floating Weather Pill Bar */}
-					<footer className="pb-safe ios-floating-dock-inset flex @xl:hidden flex-col shrink-0 px-4 pt-1.5 select-none">
-						<div className="ios-glass-pill-dark h-[52px] rounded-full flex items-center justify-between px-4">
+					{/* iOS 26/27 Liquid Glass Floating Weather Pill Bar (overlays scrollable forecast) */}
+					<footer className="pb-safe ios-floating-dock-inset absolute bottom-0 inset-x-0 z-20 pointer-events-none flex @xl:hidden flex-col px-4 pt-1.5 select-none">
+						<div className="ios-glass-pill-dark pointer-events-auto h-[52px] rounded-full flex items-center justify-between px-4">
 							<button
 								type="button"
 								onClick={handleRefresh}

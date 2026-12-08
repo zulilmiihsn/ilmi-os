@@ -129,16 +129,49 @@ test.describe('iOS stock apps (Contacts, Voice Memos, Compass)', () => {
 		await compass.getByRole('button', { name: 'Compass mode' }).click();
 		await expect(dial).toBeVisible();
 		await compass.getByRole('button', { name: 'Open coordinates in Maps' }).click();
-		await expect(page.locator('.maps-app')).toBeVisible({ timeout: 10000 });
+		const maps = page.locator('.maps-app');
+		await expect(maps).toBeVisible({ timeout: 10000 });
+		const attrBtn = maps.getByRole('button', { name: 'Map attribution' });
+		await expect(attrBtn).toHaveAttribute('aria-expanded', 'false');
+		await expect(attrBtn).not.toContainText('OpenStreetMap');
+		await attrBtn.click();
+		await expect(attrBtn).toHaveAttribute('aria-expanded', 'true');
+		await expect(attrBtn).toContainText('OpenStreetMap');
+
+		// Bottom sheet starts collapsed in peek detent; 3D button shows target action '3D' -> '2D'.
+		await expect(maps.getByRole('button', { name: 'Expand maps sheet' })).toBeVisible();
+		const btn3d = maps.getByRole('button', { name: 'Switch to 3D view' });
+		await expect(btn3d).toHaveText('3D');
+		await btn3d.click();
+		await expect(maps.getByRole('button', { name: 'Switch to 2D view' })).toHaveText('2D');
+
+		// Choose Map sheet opens, switches to Satellite, and closes on Escape.
+		await maps.getByRole('button', { name: 'Choose map mode' }).click();
+		const chooseMapDialog = maps.getByRole('dialog', { name: 'Choose Map' });
+		await expect(chooseMapDialog).toBeVisible();
+		await chooseMapDialog.getByRole('button', { name: 'Satellite' }).click();
+		await expect(chooseMapDialog.getByRole('button', { name: 'Satellite' })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await page.keyboard.press('Escape');
+		await expect(chooseMapDialog).toBeHidden();
 	});
 
-	test('Liquid Glass tint slider updates CSS custom properties and persists across reload', async ({
+	test('Liquid Glass tint slider lives inside Display & Brightness, updates CSS vars, and persists across reload', async ({
 		page,
 	}) => {
 		await bootMobile(page);
 		const settings = await openMobileApp(page, 'settings', '.settings-app');
 
-		const slider = settings.getByLabel('Liquid Glass tint').first();
+		// Root iOS Settings shows clean grouped categories without raw inline sliders.
+		await expect(settings.getByLabel('Liquid Glass tint')).toBeHidden();
+		await settings.getByRole('button', { name: /Display & Brightness/i }).click();
+		await expect(
+			settings.getByRole('heading', { name: 'Display & Brightness', exact: true })
+		).toBeVisible();
+
+		const slider = settings.getByLabel('Liquid Glass tint');
 		await expect(slider).toBeVisible();
 		await expect(slider).toHaveValue('50');
 
@@ -149,6 +182,15 @@ test.describe('iOS stock apps (Contacts, Voice Memos, Compass)', () => {
 			getComputedStyle(document.documentElement).getPropertyValue('--lg-blur').trim()
 		);
 		expect(blurAt100).toBe('38px');
+
+		// Return to root and verify General -> Storage nested back navigation.
+		await settings.getByRole('button', { name: 'Settings' }).click();
+		await settings.getByRole('button', { name: /^General$/i }).click();
+		await expect(settings.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
+		await settings.getByRole('button', { name: /Storage/i }).click();
+		await expect(settings.getByRole('heading', { name: 'Storage', exact: true })).toBeVisible();
+		await settings.getByRole('button', { name: 'General' }).click();
+		await expect(settings.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
 
 		// Reload and confirm glassTint persisted cleanly.
 		await page.reload();

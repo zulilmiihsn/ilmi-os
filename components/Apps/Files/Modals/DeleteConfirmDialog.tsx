@@ -77,7 +77,7 @@ export default function DeleteConfirmDialog({
 						type="button"
 						tabIndex={isOpen ? 0 : -1}
 						onClick={onClose}
-						className="flex-1 py-3 text-ios-blue font-medium active:bg-ios-gray6/10 transition-colors"
+						className="flex-1 py-3 text-ios-blue font-medium active:bg-black/5 dark:active:bg-white/10 transition-colors"
 					>
 						Cancel
 					</button>
@@ -86,7 +86,7 @@ export default function DeleteConfirmDialog({
 						type="button"
 						tabIndex={isOpen ? 0 : -1}
 						onClick={onConfirm}
-						className="flex-1 py-3 text-ios-red font-semibold active:bg-ios-red/10 transition-colors"
+						className="flex-1 py-3 text-ios-red font-semibold active:bg-black/5 dark:active:bg-white/10 transition-colors"
 					>
 						Delete
 					</button>

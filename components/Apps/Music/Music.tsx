@@ -3,15 +3,12 @@
 import { useCallback, useRef, useState } from 'react';
 import {
 	Music as MusicIcon,
-	Pause,
-	Play,
 	Plus,
 	Radio,
 	Repeat,
 	Repeat1,
 	Search,
 	Shuffle,
-	SkipForward,
 	Star,
 } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settings';
@@ -308,7 +305,7 @@ export default function Music() {
 			</aside>
 
 			{/* Main Column (Desktop Top Player Bar + Content + Mobile Bottom Controls) */}
-			<div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+			<div className="relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
 				{/* macOS Desktop Top Playback Bar */}
 				<div
 					className={`hidden @xl:flex h-[54px] shrink-0 items-center justify-between gap-4 px-4 border-b ${
@@ -445,44 +442,6 @@ export default function Music() {
 					</div>
 				</div>
 
-				{/* Mobile compact SharePlay banner */}
-				<div className="@xl:hidden shrink-0 px-4 pt-2 flex items-center justify-between gap-2">
-					<div className="flex items-center gap-1.5 min-w-0 text-xs text-gray-500 dark:text-gray-400">
-						<Radio
-							aria-hidden="true"
-							size={13}
-							className={`text-[#fa2d48] shrink-0 ${player.sharePlayJoined ? 'animate-pulse' : ''}`}
-						/>
-						<span className="truncate">
-							{player.sharePlayJoined
-								? player.sharePlaySession
-									? `SharePlay · ${player.sharePlaySession.track.title}`
-									: 'SharePlay Live · Pick a song'
-								: player.sharePlaySession
-									? `@${player.sharePlaySession.hostHandle} playing ${player.sharePlaySession.track.title}`
-									: 'SharePlay Listening Party'}
-						</span>
-					</div>
-					{player.sharePlayJoined ? (
-						<button
-							type="button"
-							onClick={player.leaveSharePlay}
-							className="px-2.5 py-1 rounded-full bg-[#fa2d48]/15 text-[#fa2d48] text-[11px] font-semibold shrink-0 active:scale-95"
-						>
-							Leave
-						</button>
-					) : (
-						<button
-							type="button"
-							onClick={player.joinSharePlay}
-							aria-label="Join SharePlay"
-							className="px-2.5 py-1 rounded-full bg-[#fa2d48] text-white text-[11px] font-semibold shrink-0 active:scale-95"
-						>
-							{player.sharePlaySession ? 'Join' : 'Start'}
-						</button>
-					)}
-				</div>
-
 				{player.sharePlayNotice && (
 					<div
 						role="alert"
@@ -522,6 +481,44 @@ export default function Music() {
 						onToggleLike={player.toggleLike}
 						onImportFiles={player.importLocalFiles}
 						onContentScroll={handleContentScroll}
+						mobileSubHeader={
+							<div className="@xl:hidden px-4 pb-2.5 flex items-center justify-between gap-2">
+								<div className="flex items-center gap-1.5 min-w-0 text-xs text-gray-500 dark:text-gray-400">
+									<Radio
+										aria-hidden="true"
+										size={13}
+										className={`text-[#fa2d48] shrink-0 ${player.sharePlayJoined ? 'animate-pulse' : ''}`}
+									/>
+									<span className="truncate">
+										{player.sharePlayJoined
+											? player.sharePlaySession
+												? `SharePlay · ${player.sharePlaySession.track.title}`
+												: 'SharePlay Live · Pick a song'
+											: player.sharePlaySession
+												? `@${player.sharePlaySession.hostHandle} playing ${player.sharePlaySession.track.title}`
+												: 'SharePlay Listening Party'}
+									</span>
+								</div>
+								{player.sharePlayJoined ? (
+									<button
+										type="button"
+										onClick={player.leaveSharePlay}
+										className="px-2.5 py-1 rounded-full bg-[#fa2d48]/15 text-[#fa2d48] text-[11px] font-semibold shrink-0 active:scale-95"
+									>
+										Leave
+									</button>
+								) : (
+									<button
+										type="button"
+										onClick={player.joinSharePlay}
+										aria-label="Join SharePlay"
+										className="px-2.5 py-1 rounded-full bg-[#fa2d48] text-white text-[11px] font-semibold shrink-0 active:scale-95"
+									>
+										{player.sharePlaySession ? 'Join' : 'Start'}
+									</button>
+								)}
+							</div>
+						}
 					/>
 				)}
 
@@ -558,144 +555,143 @@ export default function Music() {
 					/>
 				)}
 
-				{/* Authentic iOS 18 MiniPlayer bar (always present above tab bar on mobile, shows Not Playing when idle) */}
-				<div className="@xl:hidden shrink-0 mx-3 mb-2 rounded-2xl backdrop-blur-2xl border shadow-[0_4px_20px_rgba(0,0,0,0.08)] bg-white/95 dark:bg-[#1c1c1e]/95 border-black/[0.08] dark:border-white/15 flex items-center gap-1 pl-2 pr-1 py-1.5">
-					{player.current ? (
-						<>
-							<button
-								type="button"
-								onClick={() => {
-									triggerHaptic('light');
-									player.setFullPlayer(true);
-								}}
-								aria-label={`Open now playing: ${player.current.title}`}
-								className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-0.5"
-							>
-								<TrackArt track={player.current} className="w-10 h-10" />
-								<span className="flex-1 min-w-0">
-									<span className="block text-sm font-medium truncate">
-										{player.current.title}
-									</span>
-									<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-										{player.current.artist}
-									</span>
-								</span>
-							</button>
-							<button
-								type="button"
-								onClick={player.togglePlay}
-								aria-label={player.isPlaying ? 'Pause' : 'Play'}
-								className="w-10 h-10 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
-							>
-								{player.isPlaying ? (
-									<Pause aria-hidden="true" size={20} className="fill-current" />
-								) : (
-									<Play aria-hidden="true" size={20} className="fill-current" />
-								)}
-							</button>
-							<button
-								type="button"
-								onClick={player.playNext}
-								aria-label="Next track"
-								className="w-10 h-10 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
-							>
-								<SkipForward aria-hidden="true" size={20} className="fill-current" />
-							</button>
-						</>
-					) : (
-						<>
-							<div className="flex-1 flex items-center gap-3 min-w-0 py-0.5">
-								<div className="w-10 h-10 rounded-lg bg-black/5 dark:bg-white/10 flex items-center justify-center text-gray-400 shrink-0">
-									<MusicIcon aria-hidden="true" size={18} />
-								</div>
-								<span className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
-									Not Playing
-								</span>
-							</div>
-							<button
-								type="button"
-								onClick={() => {
-									const first = player.libraryTracks[0];
-									if (first) player.playTrackId(first.id);
-								}}
-								aria-label="Play first track"
-								className="w-10 h-10 flex items-center justify-center shrink-0 text-gray-700 dark:text-gray-200 active:opacity-50 transition-opacity"
-							>
-								<Play aria-hidden="true" size={20} className="fill-current" />
-							</button>
-							<button
-								type="button"
-								disabled
-								aria-label="Next track"
-								className="w-10 h-10 flex items-center justify-center shrink-0 text-gray-300 dark:text-gray-600"
-							>
-								<SkipForward aria-hidden="true" size={20} className="fill-current" />
-							</button>
-						</>
-					)}
-				</div>
-
-				{/* iOS 26/27 Liquid Glass Floating Pill Tab Bar + detached circular Search role */}
-				<div
-					role="tablist"
-					aria-label="Music sections"
-					data-collapsed={tabBarCollapsed ? 'true' : 'false'}
-					className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none flex items-center justify-center gap-2.5"
-				>
-					<div
-						className={`ios-glass-pill rounded-full p-[4px] flex items-center gap-0.5 transition-[height,flex-basis,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-							tabBarCollapsed ? 'h-[44px] w-[176px]' : 'flex-1 h-[58px]'
-						}`}
-					>
-						{(
-							[
-								{ id: 'library', label: 'Library' },
-								{ id: 'favorites', label: 'Favorites' },
-							] as const
-						).map(({ id, label }) => {
-							const isActive = tab === id;
-							return (
+				{/* Floating iOS 26 Liquid Glass Overlay: MiniPlayer + Tab Bar */}
+				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-2 flex flex-col gap-2">
+					{/* Authentic iOS 26 Liquid Glass MiniPlayer Capsule */}
+					<div className="ios-glass-pill pointer-events-auto rounded-full flex items-center gap-1 pl-2 pr-1.5 py-1.5 shadow-lg">
+						{player.current ? (
+							<>
 								<button
-									key={id}
 									type="button"
-									role="tab"
-									aria-selected={isActive}
-									aria-label={label}
 									onClick={() => {
 										triggerHaptic('light');
-										selectTab(id);
+										player.setFullPlayer(true);
 									}}
-									className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
-										isActive ? 'ios-glass-tab-active text-[#fa2d48]' : 'text-ios-gray'
-									}`}
+									aria-label={`Open now playing: ${player.current.title}`}
+									className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-0.5"
 								>
-									{renderMusicTabIcon(id, isActive)}
-									<span
-										className={`text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
-											tabBarCollapsed ? 'max-h-0 opacity-0' : 'max-h-[14px] opacity-100'
-										}`}
-									>
-										{label}
+									<TrackArt track={player.current} className="w-10 h-10 rounded-full!" />
+									<span className="flex-1 min-w-0">
+										<span className="block text-sm font-medium truncate">
+											{player.current.title}
+										</span>
+										<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+											{player.current.artist}
+										</span>
 									</span>
 								</button>
-							);
-						})}
+								<button
+									type="button"
+									onClick={player.togglePlay}
+									aria-label={player.isPlaying ? 'Pause' : 'Play'}
+									className="w-10 h-10 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
+								>
+									{player.isPlaying ? <PauseFillIcon size={19} /> : <PlayFillIcon size={19} />}
+								</button>
+								<button
+									type="button"
+									onClick={player.playNext}
+									aria-label="Next track"
+									className="w-10 h-10 flex items-center justify-center shrink-0 active:opacity-50 transition-opacity"
+								>
+									<ForwardFillIcon size={18} />
+								</button>
+							</>
+						) : (
+							<>
+								<div className="flex-1 flex items-center gap-3 min-w-0 py-0.5">
+									<div className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center text-gray-400 shrink-0">
+										<MusicIcon aria-hidden="true" size={18} />
+									</div>
+									<span className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+										Not Playing
+									</span>
+								</div>
+								<button
+									type="button"
+									onClick={() => {
+										const first = player.libraryTracks[0];
+										if (first) player.playTrackId(first.id);
+									}}
+									aria-label="Play first track"
+									className="w-10 h-10 flex items-center justify-center shrink-0 text-gray-700 dark:text-gray-200 active:opacity-50 transition-opacity"
+								>
+									<PlayFillIcon size={19} />
+								</button>
+								<button
+									type="button"
+									disabled
+									aria-label="Next track"
+									className="w-10 h-10 flex items-center justify-center shrink-0 text-gray-300 dark:text-gray-600"
+								>
+									<ForwardFillIcon size={18} />
+								</button>
+							</>
+						)}
 					</div>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={tab === 'search'}
-						aria-label="Search"
-						onClick={() => {
-							triggerHaptic('light');
-							selectTab('search');
-						}}
-						className={`ios-glass-circle rounded-full shrink-0 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
-							tabBarCollapsed ? 'w-[44px] h-[44px]' : 'w-[58px] h-[58px]'
-						} ${tab === 'search' ? 'text-[#fa2d48]' : 'text-ios-gray'}`}
+
+					{/* iOS 26/27 Liquid Glass Floating Pill Tab Bar + detached circular Search role */}
+					<div
+						role="tablist"
+						aria-label="Music sections"
+						data-collapsed={tabBarCollapsed ? 'true' : 'false'}
+						className="pointer-events-auto select-none flex items-center justify-center gap-2.5"
 					>
-						{renderMusicTabIcon('search', tab === 'search')}
-					</button>
+						<div
+							className={`ios-glass-pill rounded-full p-[4px] flex items-center gap-0.5 transition-[height,flex-basis,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+								tabBarCollapsed ? 'h-[44px] w-[176px]' : 'flex-1 h-[58px]'
+							}`}
+						>
+							{(
+								[
+									{ id: 'library', label: 'Library' },
+									{ id: 'favorites', label: 'Favorites' },
+								] as const
+							).map(({ id, label }) => {
+								const isActive = tab === id;
+								return (
+									<button
+										key={id}
+										type="button"
+										role="tab"
+										aria-selected={isActive}
+										aria-label={label}
+										onClick={() => {
+											triggerHaptic('light');
+											selectTab(id);
+										}}
+										className={`relative flex-1 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+											isActive ? 'ios-glass-tab-active text-[#fa2d48]' : 'text-ios-gray'
+										}`}
+									>
+										{renderMusicTabIcon(id, isActive)}
+										<span
+											className={`text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
+												tabBarCollapsed ? 'max-h-0 opacity-0' : 'max-h-[14px] opacity-100'
+											}`}
+										>
+											{label}
+										</span>
+									</button>
+								);
+							})}
+						</div>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={tab === 'search'}
+							aria-label="Search"
+							onClick={() => {
+								triggerHaptic('light');
+								selectTab('search');
+							}}
+							className={`ios-glass-circle rounded-full shrink-0 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 ${
+								tabBarCollapsed ? 'w-[44px] h-[44px]' : 'w-[58px] h-[58px]'
+							} ${tab === 'search' ? 'text-[#fa2d48]' : 'text-ios-gray'}`}
+						>
+							{renderMusicTabIcon('search', tab === 'search')}
+						</button>
+					</div>
 				</div>
 			</div>
 			</div>

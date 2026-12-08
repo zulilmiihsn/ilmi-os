@@ -119,6 +119,7 @@ export default function Camera() {
 					timerSeconds={timerSeconds}
 					toggleTimer={toggleTimer}
 					currentFilter={currentFilter}
+					showMobileDrawer={showMobileDrawer}
 					toggleFilter={toggleFilter}
 					rotateCamera={rotateCamera}
 				/>
@@ -131,7 +132,7 @@ export default function Camera() {
 							!isRecording
 						)
 					}
-					className="absolute top-[64px] md:top-[68px] @xl:top-5 left-1/2 z-20 pointer-events-none flex items-center gap-1.5 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+					className="absolute top-[calc(max(env(safe-area-inset-top),48px)+56px)] @xl:top-5 left-1/2 z-20 pointer-events-none flex items-center gap-1.5 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
 					style={{
 						opacity:
 							(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) &&
@@ -146,12 +147,12 @@ export default function Camera() {
 					}}
 				>
 					{currentFilter !== 'none' && (
-						<span className="px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-semibold tracking-wide text-[#ffd60a]">
+						<span className="ios-glass-pill-dark px-3 py-1 rounded-full text-[11px] font-semibold tracking-wide text-[#ffd60a]">
 							{FILTER_LABELS[currentFilter]}
 						</span>
 					)}
 					{overlay !== 'none' && overlay !== 'polaroid' && (
-						<span className="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] font-medium tracking-wide text-white/90">
+						<span className="ios-glass-pill-dark px-2.5 py-1 rounded-full text-[10px] font-medium tracking-wide text-white/90">
 							{CAMERA_OVERLAYS.find(o => o.id === overlay)?.label}
 						</span>
 					)}
@@ -179,7 +180,7 @@ export default function Camera() {
 					<div
 						role="status"
 						aria-live="polite"
-						className="absolute top-[64px] md:top-[68px] @xl:top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-ios-red px-3.5 py-1 rounded-full shadow-lg"
+						className="absolute top-[calc(max(env(safe-area-inset-top),48px)+56px)] @xl:top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-ios-red px-3.5 py-1 rounded-full shadow-lg"
 					>
 						<div className="w-2 h-2 bg-white rounded-full animate-pulse" />
 						<span className="text-xs font-semibold text-white tracking-wider tabular-nums">
@@ -231,7 +232,13 @@ export default function Camera() {
 								{/* Subtle Live Viewfinder Overlay Previews (always mounted for smooth fade/scale in & out) */}
 								<div
 									aria-hidden="true"
-									className="pointer-events-none absolute bottom-12 @xl:bottom-4 right-4 z-15 font-mono text-[13px] font-bold tracking-wider text-[#ff9f1c] drop-shadow-[0_0_8px_rgba(255,115,0,0.85)] transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)]"
+									className={`pointer-events-none absolute right-4 z-15 font-mono text-[13px] font-bold tracking-wider text-[#ff9f1c] drop-shadow-[0_0_8px_rgba(255,115,0,0.85)] transition-[bottom,opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+										showMobileDrawer
+											? 'bottom-44 @xl:bottom-4'
+											: mode === 'STRIP'
+												? 'bottom-28 @xl:bottom-4'
+												: 'bottom-16 @xl:bottom-4'
+									}`}
 									style={{
 										opacity:
 											overlay === 'date' ||
@@ -304,7 +311,7 @@ export default function Camera() {
 								role={showMobileDrawer ? 'region' : undefined}
 								aria-label={showMobileDrawer ? 'Camera filters and frames' : undefined}
 								aria-hidden={!showMobileDrawer}
-								className="@xl:hidden absolute bottom-14 inset-x-3 z-25 rounded-2xl bg-black/75 backdrop-blur-xl border border-white/15 p-2.5 space-y-2"
+								className="@xl:hidden ios-glass-pill-dark absolute bottom-14 inset-x-3 z-25 rounded-2xl p-2.5 space-y-2"
 								style={{
 									opacity: showMobileDrawer ? 1 : 0,
 									transform: showMobileDrawer
@@ -332,7 +339,7 @@ export default function Camera() {
 												aria-pressed={active}
 												className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all duration-180 active:scale-95 ${
 													active
-														? 'bg-white text-black font-semibold'
+														? 'bg-[#ffd60a] text-black font-semibold'
 														: 'bg-white/12 text-white/85'
 												}`}
 											>
@@ -361,7 +368,7 @@ export default function Camera() {
 												aria-pressed={active}
 												className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-all duration-180 active:scale-95 ${
 													active
-														? 'bg-white text-black font-semibold'
+														? 'bg-[#ffd60a] text-black font-semibold'
 														: 'bg-white/10 text-white/75'
 												}`}
 											>
@@ -379,7 +386,7 @@ export default function Camera() {
 								role={mode === 'STRIP' && !showMobileDrawer ? 'group' : undefined}
 								aria-label={mode === 'STRIP' && !showMobileDrawer ? 'Photo strip theme' : undefined}
 								aria-hidden={!(mode === 'STRIP' && !showMobileDrawer)}
-								className="@xl:hidden absolute bottom-14 left-1/2 z-20 flex items-center gap-1 p-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 max-w-[94%] overflow-x-auto no-scrollbar"
+								className="@xl:hidden ios-glass-pill-dark absolute bottom-14 left-1/2 z-20 flex items-center gap-1 p-1 rounded-full max-w-[94%] overflow-x-auto no-scrollbar"
 								style={{
 									opacity: mode === 'STRIP' && !showMobileDrawer ? 1 : 0,
 									transform:
@@ -407,7 +414,7 @@ export default function Camera() {
 											aria-pressed={active}
 											className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-all duration-180 active:scale-95 ${
 												active
-													? 'bg-white text-black font-semibold'
+													? 'bg-[#ffd60a] text-black font-semibold'
 													: 'text-white/80 hover:text-white'
 											}`}
 										>
@@ -424,7 +431,7 @@ export default function Camera() {
 								<div
 									role="group"
 									aria-label="Camera zoom"
-									className="flex items-center gap-1 p-1 rounded-full bg-black/45 backdrop-blur-md ring-1 ring-white/10 pointer-events-auto"
+									className="ios-glass-pill-dark flex items-center gap-1 p-1 rounded-full pointer-events-auto"
 								>
 									{ZOOM_LEVELS.map(level => {
 										const active = zoom === level;

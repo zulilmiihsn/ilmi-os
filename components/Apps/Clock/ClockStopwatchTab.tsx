@@ -109,7 +109,7 @@ function ClockStopwatchTab({
 			</div>
 			{lapTimes.length > 0 && (
 				<div
-					className={`mx-4 mb-2 rounded-2xl bg-[#1c1c1e] border border-white/12 max-h-48 overflow-y-auto @xl:mx-auto @xl:mb-0 @xl:w-full @xl:max-w-[560px] @xl:rounded-none @xl:rounded-t-xl @xl:bg-transparent @xl:border-0 @xl:border-t @xl:border-x ${theme.border}`}
+					className={`w-full border-t border-white/12 flex-1 min-h-[120px] overflow-y-auto @xl:mx-auto @xl:max-w-[560px] @xl:rounded-t-xl @xl:border-x ${theme.border}`}
 				>
 					{lapTimes.map((lap, index) => {
 						const rowColor =

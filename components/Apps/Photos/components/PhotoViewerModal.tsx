@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
+import { useDarkStatusBar } from '../../../../utils/hooks/useDarkStatusBar';
 import { triggerHaptic } from '../../../../utils/haptic';
 import { useSettingsStore } from '../../../../stores/settings';
 import { useCloudStore } from '../../../../stores/cloud';
@@ -63,6 +64,7 @@ export default function PhotoViewerModal({
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
 	const touchStartXRef = useRef<number | null>(null);
 	const isOpen = Boolean(photo);
+	useDarkStatusBar(isOpen);
 
 	const [panel, setPanel] = useState<'none' | 'edit' | 'share' | 'more'>('none');
 	const [studioOpen, setStudioOpen] = useState(false);
@@ -303,7 +305,7 @@ export default function PhotoViewerModal({
 		>
 			{/* Top Bar */}
 			<div
-				className="flex items-center justify-between px-4 pt-3 md:pt-5 pb-3 bg-gradient-to-b from-black/60 to-transparent z-10"
+				className="flex items-center justify-between px-4 pt-3 @xl:pt-5 pb-3 bg-gradient-to-b from-black/60 to-transparent z-10"
 				onClick={e => e.stopPropagation()}
 			>
 				<div className="min-w-0">
@@ -316,7 +318,7 @@ export default function PhotoViewerModal({
 					ref={closeButtonRef}
 					type="button"
 					onClick={requestClose}
-					className="text-white/85 hover:text-white p-2 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 transition-all"
+					className="ios-glass-circle-dark w-10 h-10 rounded-full flex items-center justify-center text-white/95 hover:text-white active:scale-95 transition-all shrink-0"
 					aria-label="Close photo preview"
 				>
 					<X aria-hidden="true" className="w-5 h-5" />
@@ -325,7 +327,7 @@ export default function PhotoViewerModal({
 
 			{/* Main Image Canvas */}
 			<div
-				className="flex-1 relative flex items-center justify-center px-0 md:px-10 min-h-0"
+				className="flex-1 relative flex items-center justify-center px-0 @xl:px-10 min-h-0"
 				onTouchStart={handleTouchStart}
 				onTouchEnd={handleTouchEnd}
 			>
@@ -338,7 +340,7 @@ export default function PhotoViewerModal({
 							onPrev();
 						}}
 						aria-label="Previous photo"
-						className="hidden md:flex absolute left-3 z-10 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white/90 active:scale-95 transition-all"
+						className="hidden @xl:flex ios-glass-circle-dark absolute left-3 z-10 w-10 h-10 items-center justify-center rounded-full text-white/90 active:scale-95 transition-all"
 					>
 						<ChevronLeft aria-hidden="true" className="w-5 h-5" />
 					</button>
@@ -346,14 +348,14 @@ export default function PhotoViewerModal({
 
 				<div
 					key={photo.id}
-					className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} relative w-full h-full md:max-w-4xl md:max-h-[72vh]`}
+					className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} relative w-full h-full @xl:max-w-4xl @xl:max-h-[72vh]`}
 					onClick={e => e.stopPropagation()}
 				>
 					<Image
 						src={photo.url}
 						alt={photo.title || 'Photo preview'}
 						fill
-						className="object-contain rounded-none md:rounded-lg transition-[transform,filter] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]"
+						className="object-contain rounded-none @xl:rounded-lg transition-[transform,filter] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)]"
 						style={{
 							filter: buildEditorCssFilter(edit),
 							transform: `rotate(${edit.rotation}deg)`,
@@ -372,7 +374,7 @@ export default function PhotoViewerModal({
 							onNext();
 						}}
 						aria-label="Next photo"
-						className="hidden md:flex absolute right-3 z-10 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white/90 active:scale-95 transition-all"
+						className="hidden @xl:flex ios-glass-circle-dark absolute right-3 z-10 w-10 h-10 items-center justify-center rounded-full text-white/90 active:scale-95 transition-all"
 					>
 						<ChevronRight aria-hidden="true" className="w-5 h-5" />
 					</button>
@@ -410,7 +412,7 @@ export default function PhotoViewerModal({
 				}}
 			>
 				<div className="min-h-0 overflow-hidden">
-					<div className="p-3.5 rounded-2xl bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/15 space-y-3">
+					<div className="ios-glass-pill-dark p-3.5 rounded-2xl space-y-3">
 						<div className="flex items-center justify-between gap-2">
 							<div className="flex items-center gap-1.5 flex-wrap">
 								{(Object.keys(PHOTO_EDIT_PRESETS) as PhotoEditPreset[]).map(presetKey => (
@@ -438,7 +440,7 @@ export default function PhotoViewerModal({
 								}}
 								aria-label="Rotate 90 degrees"
 								title="Rotate 90°"
-								className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white active:scale-90 transition-transform shrink-0"
+								className="ios-glass-circle-dark w-8 h-8 flex items-center justify-center rounded-full text-white active:scale-90 transition-transform shrink-0"
 							>
 								<RotateCw aria-hidden="true" size={14} />
 							</button>
@@ -534,7 +536,7 @@ export default function PhotoViewerModal({
 				<div className="min-h-0 overflow-hidden">
 					<form
 						onSubmit={e => void handleShareToWall(e)}
-						className="p-2.5 rounded-2xl bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/15 flex items-center gap-2"
+						className="ios-glass-pill-dark p-2.5 rounded-2xl flex items-center gap-2"
 					>
 						<input
 							type="text"
@@ -544,7 +546,7 @@ export default function PhotoViewerModal({
 							onChange={e => setCaption(e.target.value)}
 							placeholder="Add a caption for Shared Wall..."
 							aria-label="Shared photo caption"
-							className="flex-1 bg-white/10 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-white/50 outline-none focus:ring-1 focus:ring-ios-blue"
+							className="flex-1 bg-white/10 rounded-xl px-3 py-1.5 text-[16px] @xl:text-xs text-white placeholder:text-white/50 outline-none focus:ring-1 focus:ring-ios-blue"
 						/>
 						<button
 							type="submit"
@@ -579,7 +581,7 @@ export default function PhotoViewerModal({
 					<div
 						role={panel === 'more' ? 'menu' : undefined}
 						aria-label={panel === 'more' ? 'More photo actions' : undefined}
-						className="rounded-[18px] bg-[#242428]/92 backdrop-blur-2xl border border-white/15 shadow-[0_18px_44px_rgba(0,0,0,0.55)] divide-y divide-white/[0.08] overflow-hidden"
+						className="ios-glass-pill-dark rounded-[20px] divide-y divide-white/[0.1] overflow-hidden"
 					>
 						<button
 							type="button"
@@ -628,7 +630,7 @@ export default function PhotoViewerModal({
 
 			{/* Authentic iOS 26 Photos 3-Cluster Liquid Glass Action Bar */}
 			<div
-				className="pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-3 px-4 flex justify-center z-10"
+				className="pb-safe ios-floating-dock-inset pt-3 px-4 flex justify-center z-10"
 				onClick={e => e.stopPropagation()}
 			>
 				<div className="w-full max-w-[360px] flex items-center justify-between gap-3">

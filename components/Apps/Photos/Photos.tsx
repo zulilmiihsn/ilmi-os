@@ -45,7 +45,7 @@ function AlbumCardsGrid({
 	onSelectAlbum: (album: Album) => void;
 }) {
 	return (
-		<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 p-4">
+		<div className="grid grid-cols-2 @sm:grid-cols-3 @xl:grid-cols-4 gap-4 p-4">
 			{albums.map(album => (
 				<button
 					key={album.id}
@@ -78,12 +78,24 @@ function AlbumCardsGrid({
 
 export default function Photos() {
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const scrollContainerRef = useRef<HTMLDivElement>(null);
+	const collectionsRef = useRef<HTMLElement>(null);
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const [pillCollapsed, setPillCollapsed] = useState(false);
+	const [viewingCollections, setViewingCollections] = useState(false);
 	const lastScrollTopRef = useRef(0);
 	const handleLibraryScroll = useCallback((scrollTop: number) => {
 		setPillCollapsed(prev => nextTabBarCollapsed(prev, scrollTop, lastScrollTopRef.current));
 		lastScrollTopRef.current = scrollTop;
+		const scroller = scrollContainerRef.current;
+		const collectionsEl = collectionsRef.current;
+		if (scroller && collectionsEl) {
+			const scrollerRect = scroller.getBoundingClientRect();
+			const collectionsRect = collectionsEl.getBoundingClientRect();
+			setViewingCollections(collectionsRect.top < scrollerRect.bottom - 90);
+		} else {
+			setViewingCollections(false);
+		}
 	}, []);
 	const {
 		activeTab,
@@ -196,7 +208,7 @@ export default function Photos() {
 		!showAlbumsOverview && currentDisplayPhotos.length === 0 && emptyCopy.showActions;
 
 	return (
-		<div className="photos w-full h-full flex relative overflow-hidden font-sans bg-white dark:bg-black md:bg-white md:dark:bg-[#1e1e20] text-black dark:text-white select-none transition-colors">
+		<div className="photos @container w-full h-full flex relative overflow-hidden font-sans bg-white dark:bg-black @xl:bg-white @xl:dark:bg-[#1e1e20] text-black dark:text-white select-none transition-colors">
 			<input
 				ref={fileInputRef}
 				type="file"
@@ -226,7 +238,7 @@ export default function Photos() {
 			{/* Main Content Area */}
 			<div className="flex-1 flex flex-col overflow-hidden relative">
 				{/* Top Bar Header */}
-				<div className="pt-3 md:pt-5 px-4 pb-2.5 bg-white dark:bg-black md:bg-white md:dark:bg-[#1e1e20] shrink-0">
+				<div className="pt-3 @xl:pt-5 px-4 pb-2.5 bg-white dark:bg-black @xl:bg-white @xl:dark:bg-[#1e1e20] shrink-0">
 					{(selectedAlbum || showSharedWall) && (
 						<button
 							type="button"
@@ -234,7 +246,7 @@ export default function Photos() {
 								setSelectedAlbum(null);
 								if (showSharedWall) setActiveTab('library');
 							}}
-							className="md:hidden inline-flex items-center gap-0.5 text-ios-blue text-[15px] font-medium mb-1 -ml-1 active:opacity-60"
+							className="@xl:hidden inline-flex items-center gap-0.5 text-ios-blue text-[15px] font-medium mb-1 -ml-1 active:opacity-60"
 						>
 							<ChevronLeft aria-hidden="true" className="w-5 h-5" />
 							<span>Photos</span>
@@ -242,27 +254,27 @@ export default function Photos() {
 					)}
 					<div className="flex items-center justify-between gap-3">
 						<div className="min-w-0">
-							<h1 className="text-ios-large-title md:text-[22px] md:leading-tight font-bold tracking-tight md:tracking-[-0.015em] truncate">
-								<span className="md:hidden">
+							<h1 className="text-ios-large-title @xl:text-[22px] @xl:leading-tight font-bold tracking-tight @xl:tracking-[-0.015em] truncate">
+								<span className="@xl:hidden">
 									{selectedAlbum ?? (showSharedWall ? 'Shared Wall' : mobileSearchOpen ? 'Search' : 'Photos')}
 								</span>
-								<span className="hidden md:inline">{title}</span>
+								<span className="hidden @xl:inline">{title}</span>
 							</h1>
 							{itemCountLabel && (
-								<p className="text-[13px] md:text-xs text-gray-500 dark:text-gray-400 font-medium">
+								<p className="text-[13px] @xl:text-xs text-gray-500 dark:text-gray-400 font-medium">
 									{itemCountLabel}
 								</p>
 							)}
 						</div>
 
 						<div className="flex items-center gap-2 shrink-0">
-							{/* Mobile iOS 18 top-right circular Search button */}
+							{/* Mobile iOS 26 top-right circular Liquid Glass action buttons */}
 							{!mobileSearchOpen && selectedAlbum === null && (
 								<button
 									type="button"
 									onClick={openMobileSearch}
 									aria-label="Search photos"
-									className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-gray-800 dark:text-gray-100 active:scale-[0.94] transition-all"
+									className="@xl:hidden ios-glass-circle inline-flex items-center justify-center w-10 h-10 rounded-full text-gray-900 dark:text-white active:scale-[0.94] transition-all"
 								>
 									<Search aria-hidden="true" className="w-[18px] h-[18px]" strokeWidth={2.2} />
 								</button>
@@ -271,7 +283,7 @@ export default function Photos() {
 								<button
 									type="button"
 									onClick={closeMobileSearch}
-									className="md:hidden text-[15px] font-medium text-ios-blue px-1 active:opacity-60 transition-opacity"
+									className="@xl:hidden text-[15px] font-medium text-ios-blue px-1 active:opacity-60 transition-opacity"
 								>
 									Cancel
 								</button>
@@ -282,24 +294,45 @@ export default function Photos() {
 										type="button"
 										onClick={openCameraApp}
 										aria-label="Open Camera"
-										className="inline-flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:h-auto md:px-3 md:py-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] hover:bg-black/10 dark:hover:bg-white/15 text-xs font-medium text-gray-800 dark:text-gray-100 active:scale-[0.96] transition-all"
+										className="@xl:hidden ios-glass-circle inline-flex items-center justify-center w-10 h-10 rounded-full text-gray-900 dark:text-white active:scale-[0.94] transition-all"
 									>
-										<Camera aria-hidden="true" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" />
-										<span className="hidden md:inline">Camera</span>
+										<Camera aria-hidden="true" className="w-[18px] h-[18px]" />
+									</button>
+									<button
+										type="button"
+										onClick={openCameraApp}
+										aria-label="Open Camera"
+										className="hidden @xl:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] hover:bg-black/10 dark:hover:bg-white/15 text-xs font-medium text-gray-800 dark:text-gray-100 active:scale-[0.96] transition-all"
+									>
+										<Camera aria-hidden="true" className="w-3.5 h-3.5" />
+										<span>Camera</span>
 									</button>
 									<button
 										type="button"
 										onClick={triggerImport}
 										disabled={isImporting}
 										aria-label="Import photos"
-										className="inline-flex items-center justify-center gap-1 w-9 h-9 md:w-auto md:h-auto md:px-3 md:py-1.5 rounded-full bg-ios-blue text-white text-xs font-medium hover:opacity-90 disabled:opacity-50 active:scale-[0.96] transition-all"
+										className="@xl:hidden ios-glass-circle inline-flex items-center justify-center w-10 h-10 rounded-full text-ios-blue disabled:opacity-50 active:scale-[0.94] transition-all"
 									>
 										{isImporting ? (
-											<Upload aria-hidden="true" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5 animate-pulse" />
+											<Upload aria-hidden="true" className="w-[18px] h-[18px] animate-pulse" />
 										) : (
-											<Plus aria-hidden="true" className="w-[18px] h-[18px] md:w-3.5 md:h-3.5" strokeWidth={2.4} />
+											<Plus aria-hidden="true" className="w-[19px] h-[19px]" strokeWidth={2.4} />
 										)}
-										<span className="hidden md:inline">{isImporting ? 'Importing...' : 'Import'}</span>
+									</button>
+									<button
+										type="button"
+										onClick={triggerImport}
+										disabled={isImporting}
+										aria-label="Import photos"
+										className="hidden @xl:inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full bg-ios-blue text-white text-xs font-medium hover:opacity-90 disabled:opacity-50 active:scale-[0.96] transition-all"
+									>
+										{isImporting ? (
+											<Upload aria-hidden="true" className="w-3.5 h-3.5 animate-pulse" />
+										) : (
+											<Plus aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.4} />
+										)}
+										<span>{isImporting ? 'Importing...' : 'Import'}</span>
 									</button>
 								</>
 							)}
@@ -308,7 +341,7 @@ export default function Photos() {
 
 					{/* Desktop Library View Mode Segmented Control */}
 					{activeTab === 'library' && selectedAlbum === null && (
-						<div className="hidden md:flex mt-2.5 justify-start">
+						<div className="hidden @xl:flex mt-2.5 justify-start">
 							<div
 								role="tablist"
 								aria-label="Library grouping"
@@ -353,7 +386,7 @@ export default function Photos() {
 								onChange={e => setSearchQuery(e.target.value)}
 								placeholder="Photos by date, camera, import, favorite..."
 								aria-label="Search photos"
-								className="w-full pl-9 pr-8 py-2 rounded-xl bg-black/[0.06] dark:bg-white/10 text-[15px] md:text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ios-blue"
+								className="w-full pl-9 pr-8 py-2 rounded-xl bg-black/[0.06] dark:bg-white/10 text-[16px] @xl:text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ios-blue"
 							/>
 							{searchQuery && (
 								<button
@@ -362,7 +395,7 @@ export default function Photos() {
 									aria-label="Clear photo search"
 									className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
 								>
-									<X aria-hidden="true" className="w-4 h-4 md:w-3.5 md:h-3.5" />
+									<X aria-hidden="true" className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" />
 								</button>
 							)}
 						</div>
@@ -392,8 +425,9 @@ export default function Photos() {
 
 				{/* Single-Page Unified Scroll Area (iOS 26/27 Library Grid + Collections below on mobile) */}
 				<div
+					ref={scrollContainerRef}
 					onScroll={e => handleLibraryScroll(e.currentTarget.scrollTop)}
-					className={`flex-1 overflow-y-auto px-0 md:px-1 md:pb-6 ${
+					className={`flex-1 overflow-y-auto px-0 @xl:px-1 @xl:pb-6 ${
 						currentDisplayPhotos.length > 0 ? 'pb-28' : 'pb-12'
 					}`}
 				>
@@ -430,8 +464,9 @@ export default function Photos() {
 								{/* Authentic iOS 18 Collections stacked directly below the photo grid on mobile */}
 								{activeTab === 'library' && selectedAlbum === null && !mobileSearchOpen && (
 									<section
+										ref={collectionsRef}
 										aria-label="Collections"
-										className="md:hidden mt-6 px-4 pt-5 border-t border-black/[0.06] dark:border-white/[0.1]"
+										className="@xl:hidden mt-6 px-4 pt-5 pb-safe border-t border-black/[0.06] dark:border-white/[0.1]"
 									>
 										<div className="flex items-center justify-between mb-3">
 											<h2 className="text-[20px] font-bold tracking-tight text-gray-900 dark:text-white">
@@ -523,15 +558,13 @@ export default function Photos() {
 					</div>
 				</div>
 
-				{/* Authentic iOS 18 Floating Frosted Pill (shown on mobile only when Library has photos) */}
+				{/* Authentic iOS 26 Floating Liquid Glass Pill (shown on mobile Library only, hides when viewing Collections) */}
 				{activeTab === 'library' &&
 					selectedAlbum === null &&
 					!mobileSearchOpen &&
+					!viewingCollections &&
 					currentDisplayPhotos.length > 0 && (
-						<div
-							style={{ bottom: 'max(env(safe-area-inset-bottom), 22px)' }}
-							className="md:hidden pointer-events-none absolute left-0 right-0 z-30 flex justify-center px-4"
-						>
+						<div className="@xl:hidden pointer-events-none absolute bottom-0 left-0 right-0 z-30 flex justify-center px-4 pb-safe ios-floating-dock-inset">
 							<div
 								role="tablist"
 								aria-label="Library grouping"

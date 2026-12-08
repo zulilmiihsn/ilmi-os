@@ -65,7 +65,7 @@ export default function PhotosSidebar({
 	];
 
 	return (
-		<aside className="hidden md:flex flex-col w-56 h-full border-r border-gray-200/80 dark:border-white/10 bg-[#f6f6f6]/85 dark:bg-[#161618]/90 backdrop-blur-xl shrink-0">
+		<aside className="hidden @xl:flex flex-col w-56 h-full border-r border-gray-200/80 dark:border-white/10 bg-[#f6f6f6]/85 dark:bg-[#161618]/90 backdrop-blur-xl shrink-0">
 			<div className="p-3 pt-4">
 				<h2 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 px-2 mb-1.5">
 					Photos

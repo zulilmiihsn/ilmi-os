@@ -11,10 +11,10 @@ import {
 	Trophy,
 	Volume2,
 	VolumeX,
-	X,
 } from 'lucide-react';
 import { useCloudStore } from '../../../stores/cloud';
 import { useSettingsStore } from '../../../stores/settings';
+import { useFocusTrap, useRestoreFocus } from '../../../utils/hooks';
 import {
 	renderFlappyScoreStoryCard,
 	shareOrDownloadDataUrl,
@@ -72,6 +72,7 @@ const MEDAL_LABELS: Record<Exclude<FlappyMedal, 'none'>, { label: string; style:
 export const Flappy: React.FC = () => {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
 	const rootRef = useRef<HTMLDivElement | null>(null);
+	const mobileBoardRef = useRef<HTMLDivElement | null>(null);
 
 	const gameRef = useRef<FlappyState>(createInitialFlappyState());
 	const particlesRef = useRef<FlappyParticle[]>([]);
@@ -342,6 +343,21 @@ export const Flappy: React.FC = () => {
 		rootRef.current?.focus();
 	}, []);
 
+	useFocusTrap(mobileBoardOpen, mobileBoardRef);
+	useRestoreFocus(mobileBoardOpen, mobileBoardRef);
+
+	useEffect(() => {
+		if (!mobileBoardOpen) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				setMobileBoardOpen(false);
+			}
+		};
+		document.addEventListener('keydown', onKeyDown);
+		return () => document.removeEventListener('keydown', onKeyDown);
+	}, [mobileBoardOpen]);
+
 	const medal = getMedalForScore(score);
 	const displayBest = Math.max(
 		localBest,
@@ -354,23 +370,23 @@ export const Flappy: React.FC = () => {
 			tabIndex={0}
 			onKeyDown={handleKeyDown}
 			aria-label="Flappy iLmi game"
-			className="flappy-app relative flex h-full w-full flex-col md:flex-row overflow-hidden bg-[#141416] text-white outline-none select-none font-sans"
+			className="flappy-app @container relative flex h-full w-full flex-col @xl:flex-row overflow-hidden bg-[#141416] text-white outline-none select-none font-sans"
 		>
 			{/* Playable Arcade Stage */}
 			<div className="relative flex-1 flex flex-col items-center justify-center bg-[#0d0d10] overflow-hidden min-h-0">
 				{/* Top Floating HUD */}
 				<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-3">
-					<div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 px-3 py-1 text-[12px] font-semibold">
+					<div className="pointer-events-auto ios-glass-pill-dark flex items-center gap-1.5 rounded-full h-10 @xl:h-auto px-3.5 @xl:px-3 @xl:py-1 text-[13px] @xl:text-[12px] font-semibold text-white">
 						<Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
 						<span className="tabular-nums">Best {displayBest}</span>
 					</div>
 
-					<div className="pointer-events-auto flex items-center gap-1.5">
+					<div className="pointer-events-auto flex items-center gap-2 @xl:gap-1.5">
 						<button
 							type="button"
 							onClick={() => setMobileBoardOpen(true)}
 							aria-label="Open Live Leaderboard"
-							className="md:hidden inline-flex items-center gap-1 rounded-full bg-black/45 hover:bg-black/60 backdrop-blur-md border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white transition active:scale-[0.96]"
+							className="@xl:hidden ios-glass-pill-dark inline-flex items-center gap-1.5 h-10 rounded-full px-3.5 text-[12px] font-semibold text-white transition active:scale-[0.95]"
 						>
 							<Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
 							<span>Ranks</span>
@@ -381,12 +397,12 @@ export const Flappy: React.FC = () => {
 								type="button"
 								onClick={togglePause}
 								aria-label={phase === 'paused' ? 'Resume game' : 'Pause game'}
-								className="p-1.5 rounded-full bg-black/45 hover:bg-black/60 backdrop-blur-md border border-white/15 text-white transition active:scale-[0.96]"
+								className="ios-glass-circle-dark w-10 h-10 @xl:w-8 @xl:h-8 flex items-center justify-center rounded-full text-white transition active:scale-[0.95]"
 							>
 								{phase === 'paused' ? (
-									<Play className="w-3.5 h-3.5" aria-hidden="true" />
+									<Play className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
 								) : (
-									<Pause className="w-3.5 h-3.5" aria-hidden="true" />
+									<Pause className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
 								)}
 							</button>
 						)}
@@ -395,12 +411,12 @@ export const Flappy: React.FC = () => {
 							type="button"
 							onClick={() => setMuted(prev => !prev)}
 							aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
-							className="p-1.5 rounded-full bg-black/45 hover:bg-black/60 backdrop-blur-md border border-white/15 text-white transition active:scale-[0.96]"
+							className="ios-glass-circle-dark w-10 h-10 @xl:w-8 @xl:h-8 flex items-center justify-center rounded-full text-white transition active:scale-[0.95]"
 						>
 							{muted ? (
-								<VolumeX className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+								<VolumeX className="w-4 h-4 @xl:w-3.5 @xl:h-3.5 text-zinc-300" aria-hidden="true" />
 							) : (
-								<Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+								<Volume2 className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
 							)}
 						</button>
 					</div>
@@ -417,9 +433,9 @@ export const Flappy: React.FC = () => {
 				)}
 
 				{/* Aspect-ratio Locked Interactive Canvas */}
-				<div className="relative h-full w-full flex items-center justify-center p-0 sm:p-3">
+				<div className="relative h-full w-full flex items-center justify-center p-0 @xl:p-3 pb-safe @xl:pb-3">
 					<div
-						className="relative h-full max-h-[560px] aspect-[2/3] w-auto max-w-full sm:rounded-2xl overflow-hidden sm:ring-1 sm:ring-white/15 shadow-2xl touch-none cursor-pointer"
+						className="relative h-full max-h-full @xl:max-h-[560px] aspect-[2/3] w-auto max-w-full @xl:rounded-2xl overflow-hidden @xl:ring-1 @xl:ring-white/15 shadow-2xl touch-none cursor-pointer"
 						onPointerDown={e => {
 							e.preventDefault();
 							rootRef.current?.focus();
@@ -445,8 +461,8 @@ export const Flappy: React.FC = () => {
 									</h1>
 								</div>
 
-								<div className="rounded-2xl bg-black/45 backdrop-blur-md border border-white/20 px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg">
-									Tap or press Space to fly
+								<div className="ios-glass-pill-dark rounded-2xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg">
+									Tap <span className="hidden @xl:inline">or press Space </span>to fly
 								</div>
 							</div>
 						)}
@@ -563,7 +579,7 @@ export const Flappy: React.FC = () => {
 			</div>
 
 			{/* Desktop Live Leaderboard Sidebar */}
-			<div className="hidden md:block w-[290px] shrink-0 border-l border-black/10 dark:border-white/10 h-full">
+			<div className="hidden @xl:block w-[290px] shrink-0 border-l border-black/10 dark:border-white/10 h-full">
 				<FlappyLeaderboard
 					entries={leaderboard}
 					myHandle={handle}
@@ -580,22 +596,12 @@ export const Flappy: React.FC = () => {
 			{/* Mobile / Narrow Live Leaderboard Sheet */}
 			{mobileBoardOpen && (
 				<div
+					ref={mobileBoardRef}
 					role="dialog"
 					aria-modal="true"
 					aria-label="Live Leaderboard"
-					className="motion-smooth-sheet md:hidden absolute inset-0 z-40 flex flex-col bg-[#f2f2f7] dark:bg-[#1c1c1e]"
+					className="motion-smooth-sheet @xl:hidden absolute inset-0 z-40 flex flex-col bg-[#141416] text-white"
 				>
-					<div className="flex justify-end px-3 pt-2 pb-1 bg-zinc-50 dark:bg-zinc-950 border-b border-black/8 dark:border-white/10">
-						<button
-							type="button"
-							onClick={() => setMobileBoardOpen(false)}
-							aria-label="Close leaderboard"
-							className="inline-flex items-center gap-1 rounded-full bg-black/6 dark:bg-white/10 px-3 py-1 text-[12px] font-medium text-zinc-800 dark:text-zinc-200"
-						>
-							<X className="w-3.5 h-3.5" aria-hidden="true" />
-							Back to Game
-						</button>
-					</div>
 					<div className="flex-1 min-h-0">
 						<FlappyLeaderboard
 							entries={leaderboard}
@@ -607,6 +613,8 @@ export const Flappy: React.FC = () => {
 							connected={status === 'connected'}
 							loading={refreshing}
 							onRefresh={() => void handleRefreshBoard()}
+							forceDark
+							onClose={() => setMobileBoardOpen(false)}
 						/>
 					</div>
 				</div>

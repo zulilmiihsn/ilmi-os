@@ -177,9 +177,9 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 		<div
 			role="tablist"
 			aria-label="Clock sections"
-			className="@xl:hidden ios-floating-dock-inset pb-safe shrink-0 px-3.5 pt-1.5 select-none bg-black"
+			className="@xl:hidden ios-floating-dock-inset pb-safe absolute bottom-0 inset-x-0 z-20 pointer-events-none px-3.5 pt-1.5 select-none"
 		>
-			<div className="ios-glass-pill-dark h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
+			<div className="ios-glass-pill-dark pointer-events-auto h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
 				{tabs.map(tab => {
 					const isActive = activeTab === tab.id;
 					return (

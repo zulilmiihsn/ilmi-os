@@ -149,8 +149,8 @@ function SwipeableEmailItem({
 				className={`relative transition-transform duration-200 ease-out select-none ${
 					isSelected && !isEditing
 						? darkMode
-							? 'bg-[#213852]'
-							: 'bg-[#e4f0ff]'
+							? 'bg-black active:bg-[#2c2c2e] @2xl:bg-[#213852]'
+							: 'bg-white active:bg-gray-100 @2xl:bg-[#e4f0ff]'
 						: darkMode
 							? 'bg-black @2xl:bg-[#1c1c1e] hover:bg-[#242426] active:bg-[#2c2c2e]'
 							: 'bg-white hover:bg-[#f7f7f9] active:bg-gray-100'

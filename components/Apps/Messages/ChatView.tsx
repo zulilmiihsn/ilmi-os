@@ -60,17 +60,17 @@ export function ChatView({
 		<>
 			{/* Chat header */}
 			<div className="pt-2.5 px-2 pb-2 shrink-0 border-b border-black/5 dark:border-white/10 bg-white/85 dark:bg-black/85 backdrop-blur-xl @xl:bg-transparent dark:@xl:bg-transparent @xl:backdrop-blur-none @xl:min-h-[46px] @xl:py-2 @xl:px-3.5 @xl:border-black/8 dark:@xl:border-white/10">
-				<div className="flex items-center justify-between gap-2">
+				<div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 @xl:flex @xl:items-center @xl:justify-between">
 					<button
 						type="button"
 						onClick={onBack}
 						aria-label="Back to messages"
-						className="@xl:hidden relative p-2 active:opacity-50 transition-all after:absolute after:-inset-2 after:content-['']"
+						className="@xl:hidden justify-self-start relative p-2 active:opacity-50 transition-all after:absolute after:-inset-2 after:content-['']"
 					>
 						<ChevronLeft aria-hidden="true" className="w-[22px] h-[22px] text-ios-blue" />
 					</button>
 					{mode === 'chat' && active ? (
-						<span className="flex flex-col items-center gap-0.5 min-w-0 @xl:flex-row @xl:gap-2">
+						<span className="justify-self-center flex flex-col items-center gap-0.5 min-w-0 @xl:flex-row @xl:gap-2">
 							<span className="hidden @xl:inline text-[13px] text-[#8e8e93] shrink-0">To:</span>
 							<span
 								aria-hidden="true"
@@ -88,10 +88,12 @@ export function ChatView({
 							)}
 						</span>
 					) : (
-						<span className="text-base @xl:text-[13px] font-semibold">New Message</span>
+						<span className="justify-self-center text-base @xl:text-[13px] font-semibold">
+							New Message
+						</span>
 					)}
 					{mode === 'chat' && active ? (
-						<div className="flex items-center gap-1 shrink-0">
+						<div className="justify-self-end flex items-center gap-1 shrink-0">
 							{isIlmiAddress(active.name) && onEmailContact && (
 								<button
 									type="button"
@@ -114,7 +116,7 @@ export function ChatView({
 							</button>
 						</div>
 					) : (
-						<span className="w-10 @xl:hidden" aria-hidden="true" />
+						<span className="justify-self-end w-10 @xl:hidden" aria-hidden="true" />
 					)}
 				</div>
 				{mode === 'new' && (
@@ -166,7 +168,7 @@ export function ChatView({
 			</div>
 
 			{/* Thread */}
-			<div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 @xl:px-5 @xl:py-4">
+			<div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pt-3 pb-24 @xl:px-5 @xl:py-4">
 				{mode === 'chat' &&
 					active &&
 					(() => {
@@ -275,86 +277,89 @@ export function ChatView({
 				)}
 			</div>
 
-			{/* Cloud delivery error banner in active chat */}
-			{mode === 'chat' && recipientError && (
-				<div
-					role="alert"
-					className="shrink-0 mx-4 mb-1 px-3 py-1.5 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
-				>
-					{recipientError}
-				</div>
-			)}
+			{/* Floating Liquid Glass Composer on mobile, static macOS composer on @xl: */}
+			<div className="absolute bottom-0 inset-x-0 z-20 pointer-events-none @xl:static @xl:inset-auto @xl:z-auto @xl:pointer-events-auto flex flex-col">
+				{/* Cloud delivery error banner in active chat */}
+				{mode === 'chat' && recipientError && (
+					<div
+						role="alert"
+						className="pointer-events-auto shrink-0 mx-4 mb-1.5 px-3 py-1.5 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400 backdrop-blur-md"
+					>
+						{recipientError}
+					</div>
+				)}
 
-			{/* Subtle hint for non-sending controls */}
-			{inputHint && (
-				<div className="shrink-0 px-4 pb-1 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-					<span>{inputHint}</span>
+				{/* Subtle hint for non-sending controls */}
+				{inputHint && (
+					<div className="pointer-events-auto shrink-0 mx-3 mb-1.5 px-3 py-1.5 rounded-xl bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-md border border-black/8 dark:border-white/12 @xl:mx-0 @xl:mb-0 @xl:px-4 @xl:py-0 @xl:pb-1 @xl:rounded-none @xl:bg-transparent @xl:border-0 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+						<span>{inputHint}</span>
+						<button
+							type="button"
+							onClick={() => setInputHint(null)}
+							className="text-ios-blue ml-2 font-medium"
+						>
+							Dismiss
+						</button>
+					</div>
+				)}
+
+				{/* Input bar */}
+				<div className="ios-floating-dock-inset pb-safe @xl:pb-3! shrink-0 px-3 pt-1.5 @xl:px-4 @xl:py-3 flex items-center gap-2">
 					<button
 						type="button"
-						onClick={() => setInputHint(null)}
-						className="text-ios-blue ml-2 font-medium"
+						onClick={() =>
+							setInputHint(prev =>
+								prev === 'Attachments are not available in offline preview.'
+									? null
+									: 'Attachments are not available in offline preview.'
+							)
+						}
+						aria-label="Add attachment"
+						className="pointer-events-auto ios-glass-circle @xl:bg-none! @xl:shadow-none! @xl:backdrop-blur-none! @xl:border-0! w-10 h-10 @xl:w-7 @xl:h-7 rounded-full @xl:bg-black/5! dark:@xl:bg-white/10! text-gray-700 dark:text-gray-200 @xl:text-gray-500 dark:@xl:text-gray-300 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
 					>
-						Dismiss
+						<Plus aria-hidden="true" className="w-[18px] h-[18px] @xl:w-4 @xl:h-4" />
 					</button>
-				</div>
-			)}
-
-			{/* Input bar */}
-			<div className="shrink-0 px-3 pb-[max(env(safe-area-inset-bottom),1.75rem)] pt-2 @xl:px-4 @xl:py-3 @xl:pb-3 flex items-center gap-2">
-				<button
-					type="button"
-					onClick={() =>
-						setInputHint(prev =>
-							prev === 'Attachments are not available in offline preview.'
-								? null
-								: 'Attachments are not available in offline preview.'
-						)
-					}
-					aria-label="Add attachment"
-					className="w-9 h-9 @xl:w-7 @xl:h-7 rounded-full bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-300 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
-				>
-					<Plus aria-hidden="true" className="w-[18px] h-[18px] @xl:w-4 @xl:h-4" />
-				</button>
-				<div className="flex-1 flex items-center rounded-full border bg-transparent pl-4 pr-1.5 py-1 @xl:pl-3.5 @xl:pr-1 @xl:py-0.5 border-black/15 dark:border-white/20 min-w-0">
-					<input
-						type="text"
-						value={draft}
-						onChange={e => setDraft(e.target.value)}
-						onKeyDown={e => {
-							if (e.key === 'Enter') onSend();
-						}}
-						placeholder="iMessage"
-						aria-label="Message text"
-						className="flex-1 bg-transparent py-1.5 @xl:py-1 text-[17px] @xl:text-[13.5px] outline-none placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
-					/>
-					<span className="w-8 h-8 @xl:w-7 @xl:h-7 shrink-0 flex items-center justify-center ml-1">
-						{draft.trim() ? (
-							<button
-								type="button"
-								onClick={onSend}
-								disabled={sending}
-								aria-label="Send message"
-								className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
-							>
-								<ArrowUp aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" strokeWidth={2.5} />
-							</button>
-						) : (
-							<button
-								type="button"
-								onClick={() =>
-									setInputHint(prev =>
-										prev === 'Voice messages are not available in offline preview.'
-											? null
-											: 'Voice messages are not available in offline preview.'
-									)
-								}
-								aria-label="Voice message"
-								className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full text-gray-500 dark:text-gray-400 flex items-center justify-center active:scale-95 transition-transform"
-							>
-								<Mic aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" />
-							</button>
-						)}
-					</span>
+					<div className="pointer-events-auto ios-glass-pill @xl:bg-none! @xl:shadow-none! @xl:backdrop-blur-none! flex-1 flex items-center rounded-full pl-4 pr-1.5 py-1 @xl:pl-3.5 @xl:pr-1 @xl:py-0.5 @xl:border @xl:border-black/15! dark:@xl:border-white/20! @xl:bg-transparent! min-w-0">
+						<input
+							type="text"
+							value={draft}
+							onChange={e => setDraft(e.target.value)}
+							onKeyDown={e => {
+								if (e.key === 'Enter') onSend();
+							}}
+							placeholder="iMessage"
+							aria-label="Message text"
+							className="flex-1 bg-transparent py-1.5 @xl:py-1 text-[17px] @xl:text-[13.5px] outline-none placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
+						/>
+						<span className="w-8 h-8 @xl:w-7 @xl:h-7 shrink-0 flex items-center justify-center ml-1">
+							{draft.trim() ? (
+								<button
+									type="button"
+									onClick={onSend}
+									disabled={sending}
+									aria-label="Send message"
+									className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
+								>
+									<ArrowUp aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" strokeWidth={2.5} />
+								</button>
+							) : (
+								<button
+									type="button"
+									onClick={() =>
+										setInputHint(prev =>
+											prev === 'Voice messages are not available in offline preview.'
+												? null
+												: 'Voice messages are not available in offline preview.'
+										)
+									}
+									aria-label="Voice message"
+									className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full text-gray-500 dark:text-gray-400 flex items-center justify-center active:scale-95 transition-transform"
+								>
+									<Mic aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" />
+								</button>
+							)}
+						</span>
+					</div>
 				</div>
 			</div>
 		</>

@@ -6,8 +6,8 @@ import type { FileItem } from './types';
 
 interface FilesContentProps {
 	activeTab: 'recents' | 'shared' | 'browse';
+	contentKey: string;
 	enrichedItems: FileItem[];
-	isAnimating: boolean;
 	navigationDirection: 'forward' | 'back' | null;
 	longPressTimer: ReturnType<typeof setTimeout> | null;
 	onSetLongPressTimer: (timer: ReturnType<typeof setTimeout> | null) => void;
@@ -27,8 +27,8 @@ interface FilesContentProps {
 
 export default function FilesContent({
 	activeTab,
+	contentKey,
 	enrichedItems,
-	isAnimating,
 	navigationDirection,
 	longPressTimer,
 	onSetLongPressTimer,
@@ -38,18 +38,20 @@ export default function FilesContent({
 	onContentScroll,
 	theme,
 }: FilesContentProps) {
+	const pushClass =
+		navigationDirection === 'forward'
+			? 'ios-push-right'
+			: navigationDirection === 'back'
+				? 'ios-push-left'
+				: '';
+
 	return (
 		<div className="flex-1 relative overflow-hidden">
 			{/* Scrollable Content Container */}
 			<div
+				key={contentKey}
 				onScroll={onContentScroll ? e => onContentScroll(e.currentTarget.scrollTop) : undefined}
-				className={`absolute inset-0 w-full h-full overflow-y-auto overflow-x-hidden pb-24 transition-opacity duration-150 ${
-					isAnimating
-						? navigationDirection === 'forward'
-							? 'opacity-70 translate-x-1'
-							: 'opacity-70 -translate-x-1'
-						: 'opacity-100 translate-x-0'
-				}`}
+				className={`absolute inset-0 w-full h-full overflow-y-auto overflow-x-hidden pb-24 ${pushClass}`}
 			>
 				{/* Empty States */}
 				{activeTab === 'shared' && enrichedItems.length === 0 && (

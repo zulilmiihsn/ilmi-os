@@ -58,6 +58,7 @@ export default function SharedNoteDetail({
 	const [activeStyle, setActiveStyle] = useState<BlockStyle>('body');
 	const [activeInline, setActiveInline] = useState<InlineStyle | null>(null);
 
+	const titleRef = useRef<HTMLInputElement | null>(null);
 	const bodyRef = useRef<HTMLTextAreaElement | null>(null);
 	const dirtyRef = useRef(false);
 	const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -271,6 +272,15 @@ export default function SharedNoteDetail({
 		}
 	};
 
+	const finishEditing = () => {
+		titleRef.current?.blur();
+		bodyRef.current?.blur();
+		if (document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
+		}
+		setShowFormatToolbar(false);
+	};
+
 	const canDelete = !note.isPinned && myHandle.toLowerCase() === note.ownerHandle.toLowerCase();
 	const updatedLabel = (() => {
 		const d = new Date(note.updatedAt);
@@ -318,12 +328,12 @@ export default function SharedNoteDetail({
 					</div>
 				</div>
 
-				<div className="flex items-center gap-1.5 shrink-0">
+				<div className="flex items-center gap-2 @xl:gap-1.5 shrink-0">
 					{note.id === 'guestbook' && (
 						<button
 							type="button"
 							onClick={appendGuestbookSignature}
-							className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full bg-[#c98a00] dark:bg-ios-yellow text-white dark:text-black text-[11px] font-semibold hover:opacity-90 active:scale-95 transition-all"
+							className="relative inline-flex items-center gap-1 px-3 h-8 @xl:px-2.5 @xl:h-7 rounded-full bg-[#c98a00] dark:bg-ios-yellow text-white dark:text-black text-xs @xl:text-[11px] font-semibold hover:opacity-90 active:scale-95 transition-all after:absolute after:-inset-y-1.5 @xl:after:inset-0 after:content-['']"
 						>
 							<PenLine aria-hidden="true" size={12} />
 							<span>Sign</span>
@@ -339,12 +349,12 @@ export default function SharedNoteDetail({
 						}}
 						aria-label="Save copy to My Notes"
 						title="Save copy to My Notes"
-						className="inline-flex items-center gap-1 px-2 h-7 rounded-md text-xs text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all"
+						className="relative inline-flex items-center justify-center gap-1 w-9 h-9 @xl:w-auto @xl:px-2 @xl:h-7 rounded-full @xl:rounded-md text-xs text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all after:absolute after:-inset-1 @xl:after:inset-0 after:content-['']"
 					>
 						{copiedLocal ? (
-							<Check aria-hidden="true" size={13} className="text-ios-green" />
+							<Check aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5 text-ios-green" />
 						) : (
-							<Copy aria-hidden="true" size={13} />
+							<Copy aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" />
 						)}
 						<span className="hidden @2xl:inline">{copiedLocal ? 'Copied' : 'Copy'}</span>
 					</button>
@@ -374,11 +384,21 @@ export default function SharedNoteDetail({
 							disabled={deleting}
 							aria-label="Delete shared note"
 							title="Delete shared note"
-							className="inline-flex items-center justify-center w-7 h-7 rounded-md text-gray-500 dark:text-gray-400 hover:text-ios-red hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all disabled:opacity-40"
+							className="hidden @xl:inline-flex items-center justify-center w-7 h-7 rounded-md text-gray-500 dark:text-gray-400 hover:text-ios-red hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all disabled:opacity-40"
 						>
 							<Trash2 aria-hidden="true" size={15} />
 						</button>
 					)}
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							finishEditing();
+						}}
+						className="@xl:hidden relative text-[#c98a00] dark:text-ios-yellow text-[17px] font-semibold active:opacity-50 transition-opacity after:absolute after:-inset-y-2.5 after:content-['']"
+					>
+						Done
+					</button>
 				</div>
 			</div>
 
@@ -408,7 +428,7 @@ export default function SharedNoteDetail({
 			{/* Content */}
 			<div
 				className={`flex-1 overflow-y-auto px-5 py-4 @xl:px-8 @xl:py-5 flex flex-col ${
-					showFormatToolbar ? 'pb-48 @xl:pb-40' : 'pb-6'
+					showFormatToolbar ? 'pb-52 @xl:pb-40' : 'pb-24 @xl:pb-6'
 				}`}
 			>
 				<div className="mb-4">
@@ -416,13 +436,14 @@ export default function SharedNoteDetail({
 						{updatedLabel} · by {note.updatedByName} (@{note.updatedByHandle})
 					</span>
 					<input
+						ref={titleRef}
 						type="text"
 						value={title}
 						maxLength={120}
 						onChange={e => handleTitleChange(e.target.value)}
 						placeholder="Shared Note Title"
 						aria-label="Shared note title"
-						className="w-full bg-transparent text-2xl @xl:text-[26px] font-bold tracking-tight outline-none placeholder-gray-400 dark:placeholder-gray-600"
+						className="text-ios-title1 @xl:text-[22px] @xl:leading-snug @xl:font-bold @xl:tracking-[-0.015em] mb-2 w-full border-none outline-none placeholder-gray-400 dark:placeholder-gray-600 bg-transparent text-black dark:text-white"
 					/>
 				</div>
 
@@ -432,7 +453,7 @@ export default function SharedNoteDetail({
 					onChange={e => handleContentChange(e.target.value)}
 					placeholder="Write together in real time…"
 					aria-label="Shared note content"
-					className="w-full flex-1 bg-transparent resize-none outline-none text-[16px] @xl:text-[15px] leading-relaxed placeholder-gray-400 dark:placeholder-gray-600 min-h-[300px]"
+					className="w-full flex-1 bg-transparent resize-none outline-none text-[16px] @xl:text-[15px] leading-relaxed placeholder-gray-400 dark:placeholder-gray-600 text-gray-800 dark:text-gray-200 min-h-[300px]"
 				/>
 			</div>
 
@@ -445,8 +466,9 @@ export default function SharedNoteDetail({
 				/>
 			)}
 
+			{/* Desktop macOS Live Sync Footer */}
 			{!showFormatToolbar && (
-				<div className="shrink-0 px-4 py-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+				<div className="hidden @xl:flex shrink-0 px-4 py-2 border-t border-black/5 dark:border-white/10 items-center justify-between text-xs text-gray-500 dark:text-gray-400">
 					<button
 						type="button"
 						onClick={insertChecklist}
@@ -465,6 +487,63 @@ export default function SharedNoteDetail({
 					</span>
 				</div>
 			)}
+
+			{/* iOS 26/27 Liquid Glass Floating Shared Editor Pill Toolbar */}
+			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-6 flex items-center justify-between gap-2">
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							insertChecklist();
+						}}
+						aria-label="Insert checklist item"
+						title="Insert checklist item"
+						className="relative w-9 h-9 flex items-center justify-center rounded-full text-[#c98a00] dark:text-ios-yellow active:scale-95 transition-transform after:absolute after:-inset-1 after:content-['']"
+					>
+						<ListChecks aria-hidden="true" size={22} />
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							setShowFormatToolbar(!showFormatToolbar);
+						}}
+						aria-label="Format text"
+						aria-expanded={showFormatToolbar}
+						title="Format Text"
+						className={`relative w-9 h-9 flex items-center justify-center rounded-full text-[#c98a00] dark:text-ios-yellow active:scale-95 transition-all after:absolute after:-inset-1 after:content-[''] ${
+							showFormatToolbar ? 'bg-[#c98a00]/15 dark:bg-ios-yellow/15' : ''
+						}`}
+					>
+						<span
+							aria-hidden="true"
+							className="text-[17px] font-medium leading-none tracking-tight"
+						>
+							Aa
+						</span>
+					</button>
+					<span className="text-[11px] font-mono text-gray-500 dark:text-gray-400 truncate max-w-[130px]">
+						{activeEditors.length > 0
+							? `@${activeEditors[0]} editing`
+							: syncState === 'saving'
+								? 'Syncing…'
+								: 'Live sync'}
+					</span>
+					{canDelete && (
+						<button
+							type="button"
+							onClick={() => void handleDelete()}
+							disabled={deleting}
+							aria-label="Delete shared note"
+							title="Delete shared note"
+							className="relative w-9 h-9 flex items-center justify-center rounded-full text-[#c98a00] dark:text-ios-yellow active:scale-95 transition-transform disabled:opacity-40 after:absolute after:-inset-1 after:content-['']"
+						>
+							<Trash2 aria-hidden="true" size={21} />
+						</button>
+					)}
+				</div>
+			</div>
 		</div>
 	);
 }

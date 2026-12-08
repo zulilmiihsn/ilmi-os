@@ -131,7 +131,7 @@ export function ConversationListView({
 						onChange={e => setQuery(e.target.value)}
 						placeholder="Search"
 						aria-label="Search conversations"
-						className="flex-1 bg-transparent border-none outline-none text-[15px] @xl:text-[13px] placeholder-[#8e8e93] min-w-0 [&::-webkit-search-cancel-button]:hidden"
+						className="flex-1 bg-transparent border-none outline-none text-[17px] @xl:text-[13px] placeholder-[#8e8e93] min-w-0 [&::-webkit-search-cancel-button]:hidden"
 					/>
 					{query && (
 						<button
@@ -146,7 +146,11 @@ export function ConversationListView({
 				</div>
 			</div>
 
-			<div className="flex-1 overflow-y-auto pb-8 @xl:px-2 @xl:py-1.5 @xl:pb-3">
+			<div
+				className={`flex-1 overflow-y-auto ${
+					isEditing ? 'pb-24' : 'pb-[max(env(safe-area-inset-bottom),2rem)]'
+				} @xl:px-2 @xl:py-1.5 @xl:pb-3`}
+			>
 				{!query && !isEditing && onOpenLounge && (
 					<div className="relative @xl:mb-1">
 						<button
@@ -156,7 +160,7 @@ export function ConversationListView({
 							aria-current={isLoungeSelected ? 'true' : undefined}
 							className={`w-full flex items-center gap-2.5 pl-2.5 pr-4 min-h-[72px] py-2 text-left transition-colors duration-150 @xl:rounded-[10px] @xl:min-h-[60px] @xl:px-2 @xl:py-2 ${
 								isLoungeSelected
-									? 'bg-ios-blue text-white'
+									? 'active:bg-black/5 dark:active:bg-white/10 text-black dark:text-white @xl:bg-ios-blue @xl:text-white'
 									: 'active:bg-black/5 dark:active:bg-white/10 @xl:hover:bg-black/[0.04] dark:@xl:hover:bg-white/[0.06] text-black dark:text-white'
 							}`}
 						>
@@ -164,15 +168,19 @@ export function ConversationListView({
 								aria-hidden="true"
 								className="w-3 @xl:w-2.5 shrink-0 flex items-center justify-center"
 							>
-								{loungeUnread > 0 && !isLoungeSelected && (
-									<span className="w-2.5 h-2.5 @xl:w-2 @xl:h-2 rounded-full bg-ios-blue" />
+								{loungeUnread > 0 && (
+									<span
+										className={`w-2.5 h-2.5 @xl:w-2 @xl:h-2 rounded-full bg-ios-blue ${
+											isLoungeSelected ? '@xl:hidden' : ''
+										}`}
+									/>
 								)}
 							</span>
 							<span
 								aria-hidden="true"
 								className={`w-[46px] h-[46px] @xl:w-9 @xl:h-9 rounded-full flex items-center justify-center shrink-0 ${
 									isLoungeSelected
-										? 'bg-white/20 text-white'
+										? 'bg-gradient-to-br from-[#5ac8fa] to-[#007aff] text-white @xl:bg-none @xl:bg-white/20'
 										: 'bg-gradient-to-br from-[#5ac8fa] to-[#007aff] text-white'
 								}`}
 							>
@@ -185,7 +193,7 @@ export function ConversationListView({
 									</span>
 									<span
 										className={`text-[12px] @xl:text-[11px] shrink-0 ${
-											isLoungeSelected ? 'text-white/80' : 'text-[#8e8e93]'
+											isLoungeSelected ? 'text-[#8e8e93] @xl:text-white/80' : 'text-[#8e8e93]'
 										}`}
 									>
 										{onlineCount + 1} online
@@ -193,7 +201,7 @@ export function ConversationListView({
 								</span>
 								<span
 									className={`block text-[14px] @xl:text-[12px] truncate ${
-										isLoungeSelected ? 'text-white/85' : 'text-[#8e8e93]'
+										isLoungeSelected ? 'text-[#8e8e93] @xl:text-white/85' : 'text-[#8e8e93]'
 									}`}
 								>
 									Public room
@@ -340,11 +348,8 @@ export function ConversationListView({
 			</div>
 
 			{isEditing && (
-				<div
-					style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 30px)' }}
-					className="@xl:hidden pb-safe shrink-0 border-t backdrop-blur-xl bg-white/90 dark:bg-[#1c1c1e]/90 border-black/8 dark:border-white/12 select-none"
-				>
-					<div style={{ height: '45px' }} className="px-4 flex items-center justify-between">
+				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+					<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-5 flex items-center justify-between">
 						<button
 							type="button"
 							onClick={handleToggleSelectAll}
@@ -357,7 +362,7 @@ export function ConversationListView({
 							type="button"
 							onClick={handleDeleteSelected}
 							disabled={activeSelected.size === 0}
-							className="text-[#ff3b30] dark:text-[#ff453a] text-[17px] font-normal active:opacity-50 transition-opacity disabled:opacity-35"
+							className="text-ios-red text-[17px] font-normal active:opacity-50 transition-opacity disabled:opacity-35"
 						>
 							{activeSelected.size > 0 ? `Delete (${activeSelected.size})` : 'Delete'}
 						</button>

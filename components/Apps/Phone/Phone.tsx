@@ -280,53 +280,10 @@ export default function Phone() {
 	return (
 		<div
 			className={`phone-app @container relative w-full h-full overflow-hidden font-sans select-none transition-colors duration-300 ${
-				darkMode ? 'bg-black md:bg-[#1e1e20] text-white' : 'bg-white md:bg-[#f5f5f7] text-black'
+				darkMode ? 'bg-black @xl:bg-[#1e1e20] text-white' : 'bg-[#f2f2f7] @xl:bg-[#f5f5f7] text-black'
 			}`}
 		>
-			<div className="w-full h-full flex flex-col overflow-hidden">
-				{/* Compact desktop macOS segmented control bar (md+ and < @xl) */}
-				<div
-					role="tablist"
-					aria-label="Phone sections"
-					className={`hidden md:flex @xl:hidden shrink-0 h-[44px] px-2.5 items-center border-b ${
-						darkMode ? 'bg-[#18181a] border-white/10' : 'bg-[#ececef] border-black/10'
-					}`}
-				>
-					<div
-						className={`w-full flex items-center gap-0.5 p-0.5 rounded-[8px] ${
-							darkMode ? 'bg-white/[0.07]' : 'bg-black/[0.06]'
-						}`}
-					>
-						{PHONE_TABS.map(({ id, label }) => {
-							const active = tab === id;
-							return (
-								<button
-									key={id}
-									type="button"
-									role="tab"
-									aria-selected={active}
-									aria-label={label}
-									onClick={() => {
-										triggerHaptic('light');
-										setTab(id);
-									}}
-									className={`flex-1 min-w-0 px-1.5 py-1 rounded-[6px] text-[11px] font-medium truncate transition-all duration-150 active:scale-[0.98] ${
-										active
-											? darkMode
-												? 'bg-[#3a3a3d] text-white shadow-xs'
-												: 'bg-white text-black shadow-xs'
-											: darkMode
-												? 'text-[#98989d] hover:text-white'
-												: 'text-[#6e6e73] hover:text-black'
-									}`}
-								>
-									{label}
-								</button>
-							);
-						})}
-					</div>
-				</div>
-
+			<div className="relative w-full h-full flex flex-col overflow-hidden">
 				{persistError && (
 					<div
 						role="alert"
@@ -391,41 +348,43 @@ export default function Phone() {
 							</div>
 						</div>
 
-						{sidebarTab === 'favorites' && (
-							<FavoritesTab
-								favorites={favorites}
-								darkMode={darkMode}
-								onCall={startCall}
-								onRemoveFavorite={handleRemoveFavorite}
-							/>
-						)}
+						<div key={sidebarTab} className="motion-fast-enter flex-1 min-h-0 flex flex-col overflow-hidden">
+							{sidebarTab === 'favorites' && (
+								<FavoritesTab
+									favorites={favorites}
+									darkMode={darkMode}
+									onCall={startCall}
+									onRemoveFavorite={handleRemoveFavorite}
+								/>
+							)}
 
-						{sidebarTab === 'recents' && (
-							<RecentsTab
-								recents={recents}
-								darkMode={darkMode}
-								onCall={startCall}
-								onClearRecents={handleClearRecents}
-							/>
-						)}
+							{sidebarTab === 'recents' && (
+								<RecentsTab
+									recents={recents}
+									darkMode={darkMode}
+									onCall={startCall}
+									onClearRecents={handleClearRecents}
+								/>
+							)}
 
-						{sidebarTab === 'contacts' && (
-							<ContactsTab
-								contacts={contacts}
-								contactQuery={contactQuery}
-								darkMode={darkMode}
-								onContactQueryChange={setContactQuery}
-								onCall={startCall}
-							/>
-						)}
+							{sidebarTab === 'contacts' && (
+								<ContactsTab
+									contacts={contacts}
+									contactQuery={contactQuery}
+									darkMode={darkMode}
+									onContactQueryChange={setContactQuery}
+									onCall={startCall}
+								/>
+							)}
 
-						{sidebarTab === 'voicemail' && <VoicemailTab />}
+							{sidebarTab === 'voicemail' && <VoicemailTab />}
+						</div>
 					</div>
 
 					{/* Right dialer pane (always visible on @xl+, full view on < @xl when tab === 'keypad') */}
 					<div
 						className={`${
-							tab === 'keypad' ? 'flex' : 'hidden @xl:flex'
+							tab === 'keypad' ? 'flex motion-fast-enter' : 'hidden @xl:flex'
 						} flex-1 min-h-0 flex-col @xl:items-center @xl:justify-center @xl:overflow-y-auto @xl:p-8 ${
 							darkMode ? '@xl:bg-[#1e1e20]' : '@xl:bg-white'
 						}`}
@@ -447,9 +406,9 @@ export default function Phone() {
 				<div
 					role="tablist"
 					aria-label="Phone sections"
-					className="md:hidden @xl:hidden ios-floating-dock-inset shrink-0 px-3 pt-1.5 select-none"
+					className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3 pt-1.5 select-none"
 				>
-					<div className="ios-glass-pill h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
+					<div className="ios-glass-pill pointer-events-auto h-[58px] rounded-full p-[4px] flex items-center gap-0.5">
 						{PHONE_TABS.map(({ id, label }) => {
 							const isActive = tab === id;
 							return (

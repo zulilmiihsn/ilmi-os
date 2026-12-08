@@ -59,7 +59,7 @@ export default function FilesHeader({
 							type="button"
 							onClick={onOpenActionMenu}
 							aria-label="More actions"
-							className="relative w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center active:scale-95 transition-all after:absolute after:-inset-1.5 after:content-['']"
+							className="ios-glass-circle relative w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-transform after:absolute after:-inset-1.5 after:content-['']"
 						>
 							<Ellipsis aria-hidden="true" className={`w-4 h-4 ${theme.activeTab}`} />
 						</button>
@@ -80,12 +80,13 @@ export default function FilesHeader({
 						className="w-4 h-4 text-[#3c3c43]/60 dark:text-[#ebebf5]/60 mr-2 shrink-0"
 					/>
 					<input
-						type="text"
+						type="search"
+						autoComplete="off"
 						placeholder="Search"
 						aria-label="Search files"
 						value={searchQuery}
 						onChange={e => onSearchChange(e.target.value)}
-						className={`flex-1 min-w-0 bg-transparent border-none outline-none text-[17px] leading-tight ${theme.text} ${theme.searchPlaceholder}`}
+						className={`flex-1 min-w-0 bg-transparent border-none outline-none text-[17px] leading-tight appearance-none [&::-webkit-search-cancel-button]:hidden ${theme.text} ${theme.searchPlaceholder}`}
 					/>
 					{searchQuery && (
 						<button

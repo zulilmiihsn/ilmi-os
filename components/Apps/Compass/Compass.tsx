@@ -571,39 +571,33 @@ export default function Compass() {
 	const pagerIndicator = (
 		<nav
 			aria-label="Compass view switcher"
-			className="flex items-center justify-center gap-1"
+			className="ios-glass-pill-dark inline-flex items-center gap-1 rounded-full p-1"
 		>
 			<button
 				type="button"
 				aria-label="Compass mode"
 				aria-pressed={mode === 'compass'}
 				onClick={() => switchMode('compass')}
-				className="p-2 flex items-center justify-center rounded-full transition-transform active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
+				className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-all active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
+					mode === 'compass'
+						? 'ios-glass-tab-active-dark text-white'
+						: 'text-white/75 hover:text-white'
+				}`}
 			>
-				<span
-					aria-hidden="true"
-					className={`block w-1.5 h-1.5 rounded-full transition-colors duration-200 ${
-						mode === 'compass'
-							? 'bg-white'
-							: isLevelGreen
-								? 'bg-white/40'
-								: 'bg-white/30'
-					}`}
-				/>
+				Compass
 			</button>
 			<button
 				type="button"
 				aria-label="Level mode"
 				aria-pressed={mode === 'level'}
 				onClick={() => switchMode('level')}
-				className="p-2 flex items-center justify-center rounded-full transition-transform active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
+				className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-all active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
+					mode === 'level'
+						? 'ios-glass-tab-active-dark text-white'
+						: 'text-white/75 hover:text-white'
+				}`}
 			>
-				<span
-					aria-hidden="true"
-					className={`block w-1.5 h-1.5 rounded-full transition-colors duration-200 ${
-						mode === 'level' ? 'bg-white' : 'bg-white/30'
-					}`}
-				/>
+				Level
 			</button>
 		</nav>
 	);
@@ -645,12 +639,12 @@ export default function Compass() {
 
 			{/* Subtle floating iOS Safari-only sensor permission pill (never shown on desktop/Android) */}
 			{sensorPermission === 'prompt' && !sensorPromptDismissed && (
-				<div className="absolute top-[max(env(safe-area-inset-top),12px)] right-4 z-20 inline-flex items-center rounded-full bg-white/10 backdrop-blur-md">
+				<div className="ios-glass-pill-dark absolute top-[max(env(safe-area-inset-top),48px)] right-4 z-20 inline-flex items-center rounded-full">
 					<button
 						type="button"
 						onClick={handleEnableSensor}
 						aria-label="Enable compass sensor"
-						className="whitespace-nowrap pl-2.5 pr-1.5 py-1 text-[11px] font-medium text-white/85 hover:text-white transition-colors active:scale-[0.98]"
+						className="whitespace-nowrap pl-3 pr-1.5 py-1.5 text-[12px] font-medium text-white/90 hover:text-white transition-colors active:scale-[0.98]"
 					>
 						Enable Sensor
 					</button>
@@ -658,9 +652,9 @@ export default function Compass() {
 						type="button"
 						onClick={() => setSensorPromptDismissed(true)}
 						aria-label="Dismiss sensor prompt"
-						className="pr-2 pl-1 py-1 text-white/50 hover:text-white/85 transition-colors"
+						className="pr-2.5 pl-1 py-1.5 text-white/60 hover:text-white transition-colors"
 					>
-						<X aria-hidden="true" size={11} strokeWidth={2.2} />
+						<X aria-hidden="true" size={12} strokeWidth={2.2} />
 					</button>
 				</div>
 			)}
@@ -668,7 +662,7 @@ export default function Compass() {
 			{mode === 'compass' ? (
 				<>
 					{/* Compass Rose Centerpiece — pure OLED black void above */}
-					<main className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 pt-[max(env(safe-area-inset-top),28px)]">
+					<main className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 pt-[max(env(safe-area-inset-top),48px)]">
 						<CompassDial
 							dialRef={dialRef}
 							heading={heading}
@@ -685,12 +679,12 @@ export default function Compass() {
 						/>
 					</main>
 
-					{/* Bottom Telemetry Readout + Classic 2-Dot Pager (horizontal swipe switches to Level) */}
+					{/* Bottom Telemetry Readout + Liquid Glass Switcher (horizontal swipe switches to Level) */}
 					<footer
 						onPointerDown={handlePagerSwipeDown}
 						onPointerUp={handlePagerSwipeUp}
 						onPointerCancel={handlePagerSwipeCancel}
-						className="relative z-10 shrink-0 flex flex-col items-center text-center px-5 pb-[max(env(safe-area-inset-bottom),20px)]"
+						className="relative z-10 shrink-0 flex flex-col items-center text-center px-5 pb-safe ios-floating-dock-inset"
 					>
 						<div
 							className="tabular-nums tracking-tight leading-none text-white"
@@ -715,7 +709,7 @@ export default function Compass() {
 						</div>
 
 						<div className="mt-2 flex flex-col items-center gap-0.5">
-							<div className="inline-flex items-center gap-1">
+							<div className="inline-flex items-center gap-2">
 								<button
 									type="button"
 									onClick={handleOpenMaps}
@@ -724,7 +718,7 @@ export default function Compass() {
 									onPointerLeave={clearLongPressTimer}
 									onPointerCancel={clearLongPressTimer}
 									aria-label="Open coordinates in Maps"
-									className="inline-flex items-center gap-3 rounded-lg px-2 py-0.5 text-[15px] font-normal text-white/92 tabular-nums tracking-tight transition-all hover:text-white active:opacity-65 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
+									className="inline-flex items-center gap-3 rounded-lg px-2 py-1 text-[15px] font-normal text-white/92 tabular-nums tracking-tight transition-all hover:text-white active:opacity-65 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
 								>
 									<span>{formattedLat}</span>
 									<span>{formattedLon}</span>
@@ -741,13 +735,13 @@ export default function Compass() {
 											: 'Update with current GPS location'
 									}
 									title={hasLiveGps ? 'GPS Active' : 'Update with GPS'}
-									className={`inline-flex items-center justify-center rounded-full p-1 transition-all active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 ${
+									className={`ios-glass-circle-dark w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-full transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 ${
 										hasLiveGps
 											? 'text-[#0a84ff] hover:text-[#409cff]'
-											: 'text-white/40 hover:text-white/75'
+											: 'text-white/80 hover:text-white'
 									}`}
 								>
-									<LocateFixed aria-hidden="true" size={13} strokeWidth={2} />
+									<LocateFixed aria-hidden="true" size={17} strokeWidth={2} />
 								</button>
 							</div>
 							<div className="text-[15px] font-medium text-white/85">
@@ -781,7 +775,7 @@ export default function Compass() {
 					className="flex-1 relative z-10 flex flex-col justify-between touch-none cursor-ew-resize overflow-hidden focus-visible:outline-none"
 				>
 					{/* Centered Giant Tilt Readout */}
-					<div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-[max(env(safe-area-inset-top),28px)]">
+					<div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-[max(env(safe-area-inset-top),48px)]">
 						<div
 							className="tabular-nums tracking-tight leading-none text-white drop-shadow-[0_1px_12px_rgba(0,0,0,0.28)]"
 							style={{ fontSize: '72px', fontWeight: 200 }}
@@ -791,13 +785,13 @@ export default function Compass() {
 						</div>
 					</div>
 
-					{/* Bottom Interactive Tilt Slider Control + 2-Dot Pager */}
+					{/* Bottom Interactive Tilt Slider Control + Liquid Glass Switcher */}
 					<div
-						className="relative z-20 shrink-0 px-6 pb-[max(env(safe-area-inset-bottom),20px)] flex flex-col items-center gap-3"
+						className="relative z-20 shrink-0 px-5 pb-safe ios-floating-dock-inset flex flex-col items-center gap-3"
 						onPointerDown={event => event.stopPropagation()}
 					>
-						<div className="w-full max-w-[300px] flex items-center gap-3">
-							<span className="text-[11px] tabular-nums text-white/60 w-8 text-right">
+						<div className="ios-glass-pill-dark w-full max-w-[320px] rounded-full px-4 py-2.5 flex items-center gap-3">
+							<span className="text-[11px] font-medium tabular-nums text-white/80 w-8 text-right">
 								-90°
 							</span>
 							<input
@@ -811,9 +805,11 @@ export default function Compass() {
 									const next = Number(event.target.value);
 									scheduleTiltUpdate(Math.abs(next) < 0.7 ? 0 : next);
 								}}
-								className="flex-1 h-1.5 rounded-full appearance-none bg-white/25 accent-white cursor-pointer"
+								className="flex-1 h-1.5 rounded-full appearance-none bg-white/30 accent-white cursor-pointer"
 							/>
-							<span className="text-[11px] tabular-nums text-white/60 w-8">90°</span>
+							<span className="text-[11px] font-medium tabular-nums text-white/80 w-8">
+								90°
+							</span>
 						</div>
 
 						<button
@@ -823,10 +819,10 @@ export default function Compass() {
 								scheduleTiltUpdate(0);
 							}}
 							disabled={levelActive}
-							className={`rounded-full px-3.5 py-1 text-[12px] font-medium transition-all active:scale-[0.98] ${
+							className={`ios-glass-pill-dark rounded-full px-4 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.97] ${
 								levelActive
-									? 'bg-black/15 text-white/80 cursor-default'
-									: 'bg-white/15 hover:bg-white/25 text-white'
+									? 'text-white/85 cursor-default'
+									: 'text-white hover:brightness-110'
 							}`}
 						>
 							{levelActive ? 'Aligned 0°' : 'Reset to 0°'}
@@ -836,7 +832,7 @@ export default function Compass() {
 							onPointerDown={handlePagerSwipeDown}
 							onPointerUp={handlePagerSwipeUp}
 							onPointerCancel={handlePagerSwipeCancel}
-							className="mt-1 w-full flex justify-center"
+							className="mt-0.5 w-full flex justify-center"
 						>
 							{pagerIndicator}
 						</div>

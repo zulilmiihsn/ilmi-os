@@ -24,7 +24,7 @@ export const CameraBottomControls: React.FC<CameraBottomControlsProps> = ({
 	const isVideoMode = mode === 'VIDEO' || mode === 'SLO-MO';
 
 	return (
-		<div className="@xl:hidden shrink-0 bg-black z-20 pt-3 px-8 pb-[max(env(safe-area-inset-bottom),30px)]">
+		<div className="@xl:hidden shrink-0 bg-black z-20 pt-3 px-8 pb-safe ios-floating-dock-inset">
 			<div className="flex items-center justify-between max-w-[320px] mx-auto">
 				{/* Gallery Thumbnail */}
 				<button
@@ -32,20 +32,20 @@ export const CameraBottomControls: React.FC<CameraBottomControlsProps> = ({
 					onClick={() => {
 						window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: 'photos' }));
 					}}
-					className="w-11 h-11 rounded-lg overflow-hidden flex items-center justify-center bg-white/[0.12] active:scale-90 transition-transform"
+					className="ios-glass-circle-dark w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center active:scale-90 transition-transform"
 					aria-label="View recent photos"
 				>
 					{lastPhoto ? (
 						<Image
 							src={lastPhoto}
 							alt="Last photo"
-							width={44}
-							height={44}
+							width={48}
+							height={48}
 							className="w-full h-full object-cover"
 							unoptimized={true}
 						/>
 					) : (
-						<ImageIcon aria-hidden="true" size={18} className="text-white/65" />
+						<ImageIcon aria-hidden="true" size={19} className="text-white/80" />
 					)}
 				</button>
 
@@ -76,10 +76,10 @@ export const CameraBottomControls: React.FC<CameraBottomControlsProps> = ({
 						triggerHaptic('light');
 						flipCamera();
 					}}
-					className="w-11 h-11 rounded-full bg-white/[0.14] text-white flex items-center justify-center active:scale-90 transition-transform"
+					className="ios-glass-circle-dark w-12 h-12 rounded-full text-white flex items-center justify-center active:scale-90 transition-transform"
 					aria-label="Switch camera"
 				>
-					<RefreshCw aria-hidden="true" size={18} />
+					<RefreshCw aria-hidden="true" size={19} />
 				</button>
 			</div>
 		</div>

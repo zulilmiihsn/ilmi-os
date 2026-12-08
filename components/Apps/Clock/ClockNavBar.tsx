@@ -1,5 +1,7 @@
 'use client';
 
+import { Plus } from 'lucide-react';
+
 interface ClockNavBarProps {
 	activeTab: 'world' | 'alarms' | 'stopwatch' | 'timers';
 	isEditingCities: boolean;
@@ -28,15 +30,15 @@ export default function ClockNavBar({
 }: ClockNavBarProps) {
 	return (
 		<div
-			className={`@xl:hidden px-4 pt-3 pb-2 border-b z-10 backdrop-blur-md sticky top-0 transition-colors ${theme.header}`}
+			className={`@xl:hidden px-4 pt-3 pb-2 z-10 backdrop-blur-md sticky top-0 transition-colors ${theme.header}`}
 		>
-			{activeTab === 'world' && (
-				<>
-					<div className="flex items-center justify-between">
+			<div className="flex items-center justify-between h-9">
+				{activeTab === 'world' ? (
+					<>
 						<button
 							type="button"
 							onClick={onToggleEditCities}
-							className="relative text-[#ff9f0a] text-base font-medium after:absolute after:-inset-y-2.5 after:content-['']"
+							className="relative text-[#ff9f0a] text-[17px] font-normal active:opacity-60 after:absolute after:-inset-y-2 after:content-['']"
 							aria-label="Edit cities"
 						>
 							{isEditingCities ? 'Done' : 'Edit'}
@@ -44,23 +46,19 @@ export default function ClockNavBar({
 						<button
 							type="button"
 							onClick={onOpenCityPicker}
-							className="relative text-[#ff9f0a] text-2xl font-light leading-none after:absolute after:-inset-2.5 after:content-['']"
+							className="ios-glass-circle-dark w-8 h-8 rounded-full flex items-center justify-center text-[#ff9f0a] active:scale-90 transition-transform"
 							aria-label="Add city"
 						>
-							+
+							<Plus aria-hidden="true" size={18} strokeWidth={2.3} />
 						</button>
-					</div>
-					<h1 className={`${theme.text} text-ios-large-title`}>World Clock</h1>
-				</>
-			)}
-			{activeTab === 'alarms' && (
-				<>
-					<div className="flex items-center justify-between">
+					</>
+				) : activeTab === 'alarms' ? (
+					<>
 						<button
 							type="button"
 							onClick={onToggleEditAlarms}
 							disabled={alarmsCount === 0}
-							className="relative text-[#ff9f0a] text-base font-medium disabled:opacity-0 after:absolute after:-inset-y-2.5 after:content-['']"
+							className="relative text-[#ff9f0a] text-[17px] font-normal disabled:opacity-0 active:opacity-60 after:absolute after:-inset-y-2 after:content-['']"
 							aria-label={isEditingAlarms ? 'Done editing alarms' : 'Edit alarms'}
 						>
 							{isEditingAlarms ? 'Done' : 'Edit'}
@@ -68,19 +66,25 @@ export default function ClockNavBar({
 						<button
 							type="button"
 							onClick={onOpenAddAlarm}
-							className="relative text-[#ff9f0a] text-2xl font-light leading-none after:absolute after:-inset-2.5 after:content-['']"
+							className="ios-glass-circle-dark w-8 h-8 rounded-full flex items-center justify-center text-[#ff9f0a] active:scale-90 transition-transform"
 							aria-label="Add alarm"
 						>
-							+
+							<Plus aria-hidden="true" size={18} strokeWidth={2.3} />
 						</button>
-					</div>
-					<h1 className={`${theme.text} text-ios-large-title`}>Alarms</h1>
-				</>
-			)}
-			{activeTab === 'stopwatch' && (
-				<h1 className={`${theme.text} text-ios-large-title`}>Stopwatch</h1>
-			)}
-			{activeTab === 'timers' && <h1 className={`${theme.text} text-ios-large-title`}>Timers</h1>}
+					</>
+				) : (
+					<span aria-hidden="true" />
+				)}
+			</div>
+			<h1 className={`${theme.text} text-ios-large-title`}>
+				{activeTab === 'world'
+					? 'World Clock'
+					: activeTab === 'alarms'
+						? 'Alarms'
+						: activeTab === 'stopwatch'
+							? 'Stopwatch'
+							: 'Timers'}
+			</h1>
 		</div>
 	);
 }

@@ -167,7 +167,7 @@ function Clock() {
 				)}
 
 				<div
-					className="flex-1 overflow-y-auto overflow-x-hidden pb-4 @xl:pb-6"
+					className="flex-1 overflow-y-auto overflow-x-hidden pb-28 @xl:pb-6"
 					onScroll={() => state.setDeletableAlarmId(null)}
 				>
 					{state.activeTab === 'world' && (

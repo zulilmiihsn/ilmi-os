@@ -104,10 +104,10 @@ export default function TabBar({ activeTab, onTabChange, collapsed = false }: Ta
 			role="tablist"
 			aria-label="Files navigation"
 			data-collapsed={collapsed ? 'true' : 'false'}
-			className="ios-floating-dock-inset pb-safe shrink-0 px-4 pt-1.5 select-none"
+			className="absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none"
 		>
 			<div
-				className={`ios-glass-pill mx-auto rounded-full p-[4px] flex items-center gap-0.5 transition-[height,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+				className={`ios-glass-pill pointer-events-auto mx-auto rounded-full p-[4px] flex items-center gap-0.5 transition-[height,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
 					collapsed ? 'h-[44px] max-w-[230px]' : 'h-[58px] max-w-full'
 				}`}
 			>

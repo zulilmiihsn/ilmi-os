@@ -74,7 +74,7 @@ export default function ActionMenu({
 						type="button"
 						tabIndex={isOpen ? 0 : -1}
 						onClick={onNewFolder}
-						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-white/20 transition-colors border-b ${darkMode ? 'text-white border-gray-700' : 'text-black border-gray-200'}`}
+						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-black/5 dark:active:bg-white/10 transition-colors border-b ${darkMode ? 'text-white border-gray-700' : 'text-black border-gray-200'}`}
 					>
 						<svg
 							aria-hidden="true"
@@ -96,7 +96,7 @@ export default function ActionMenu({
 						type="button"
 						tabIndex={isOpen ? 0 : -1}
 						onClick={onUpload}
-						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-white/20 transition-colors border-b ${darkMode ? 'text-white border-gray-700' : 'text-black border-gray-200'}`}
+						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-black/5 dark:active:bg-white/10 transition-colors border-b ${darkMode ? 'text-white border-gray-700' : 'text-black border-gray-200'}`}
 					>
 						<svg
 							aria-hidden="true"
@@ -118,7 +118,7 @@ export default function ActionMenu({
 						type="button"
 						tabIndex={isOpen ? 0 : -1}
 						onClick={onCycleSort}
-						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-white/20 transition-colors ${darkMode ? 'text-white' : 'text-black'}`}
+						className={`w-full py-3 px-4 flex items-center gap-3 text-left font-medium active:bg-black/5 dark:active:bg-white/10 transition-colors ${darkMode ? 'text-white' : 'text-black'}`}
 					>
 						<svg
 							aria-hidden="true"

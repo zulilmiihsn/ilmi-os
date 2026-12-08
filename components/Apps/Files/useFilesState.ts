@@ -51,9 +51,7 @@ export function useFilesState() {
 	const [persistError, setPersistError] = useState<string | null>(null);
 	const [longPressTimer, setLongPressTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
 	const [navigationDirection, setNavigationDirection] = useState<'forward' | 'back' | null>(null);
-	const [isAnimating, setIsAnimating] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
-	const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const folderPathRef = useRef<FolderPath[]>(folderPath);
 	folderPathRef.current = folderPath;
 
@@ -63,15 +61,6 @@ export function useFilesState() {
 			if (timer) clearTimeout(timer);
 		};
 	}, [longPressTimer]);
-
-	useEffect(() => {
-		return () => {
-			if (navTimerRef.current) {
-				clearTimeout(navTimerRef.current);
-				navTimerRef.current = null;
-			}
-		};
-	}, []);
 
 	useEffect(() => {
 		const result = migrateLegacyFilesStorage();
@@ -179,21 +168,12 @@ export function useFilesState() {
 
 	const handleItemClick = (item: FileItem) => {
 		if (item.type === 'folder' && activeTab === 'browse') {
-			if (navTimerRef.current) {
-				clearTimeout(navTimerRef.current);
-				navTimerRef.current = null;
-			}
 			setNavigationDirection('forward');
-			setIsAnimating(true);
-			navTimerRef.current = setTimeout(() => {
-				navTimerRef.current = null;
-				const nextPath = [...folderPathRef.current, { id: item.id, name: item.name }];
-				folderPathRef.current = nextPath;
-				setCurrentFolderId(item.id);
-				setFolderPath(nextPath);
-				setSearchQuery('');
-				setIsAnimating(false);
-			}, 150);
+			const nextPath = [...folderPathRef.current, { id: item.id, name: item.name }];
+			folderPathRef.current = nextPath;
+			setCurrentFolderId(item.id);
+			setFolderPath(nextPath);
+			setSearchQuery('');
 		} else if (item.type === 'file') {
 			setSelectedItemId(item.id);
 			setPreviewItem(item);
@@ -204,36 +184,19 @@ export function useFilesState() {
 
 	const handleBack = () => {
 		if (folderPathRef.current.length > 1) {
-			if (navTimerRef.current) {
-				clearTimeout(navTimerRef.current);
-				navTimerRef.current = null;
-			}
 			setNavigationDirection('back');
-			setIsAnimating(true);
-			navTimerRef.current = setTimeout(() => {
-				navTimerRef.current = null;
-				const current = folderPathRef.current;
-				if (current.length <= 1) {
-					setIsAnimating(false);
-					return;
-				}
-				const newPath = current.slice(0, -1);
-				folderPathRef.current = newPath;
-				setFolderPath(newPath);
-				const parent = newPath[newPath.length - 1];
-				setCurrentFolderId(parent?.id ?? null);
-				setSearchQuery('');
-				setIsAnimating(false);
-			}, 150);
+			const current = folderPathRef.current;
+			const newPath = current.slice(0, -1);
+			folderPathRef.current = newPath;
+			setFolderPath(newPath);
+			const parent = newPath[newPath.length - 1];
+			setCurrentFolderId(parent?.id ?? null);
+			setSearchQuery('');
 		}
 	};
 
 	const handleTabChange = (tab: 'recents' | 'shared' | 'browse') => {
-		if (navTimerRef.current) {
-			clearTimeout(navTimerRef.current);
-			navTimerRef.current = null;
-			setIsAnimating(false);
-		}
+		setNavigationDirection(null);
 		setActiveTab(tab);
 		setSearchQuery('');
 		setShowActionMenu(false);
@@ -319,7 +282,6 @@ export function useFilesState() {
 		longPressTimer,
 		setLongPressTimer,
 		navigationDirection,
-		isAnimating,
 		fileInputRef,
 		enrichedItems,
 		handleUploadFiles,

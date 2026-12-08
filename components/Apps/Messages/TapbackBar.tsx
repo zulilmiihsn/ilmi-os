@@ -54,7 +54,7 @@ export function TapbackPicker({
 		<div
 			role="toolbar"
 			aria-label="Message reactions"
-			className={`inline-flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white/95 dark:bg-[#2c2c2e]/95 border border-black/10 dark:border-white/15 shadow-md backdrop-blur-md ${
+			className={`ios-glass-pill inline-flex items-center gap-1 @xl:gap-0.5 px-2 py-1.5 @xl:px-1.5 @xl:py-1 rounded-full ${
 				align === 'right' ? 'self-end' : 'self-start'
 			}`}
 		>
@@ -68,13 +68,13 @@ export function TapbackPicker({
 						aria-label={TAPBACK_LABELS[kind]}
 						aria-pressed={active}
 						title={TAPBACK_LABELS[kind]}
-						className={`w-6 h-6 rounded-full flex items-center justify-center transition-all active:scale-90 ${
+						className={`w-9 h-9 @xl:w-6 @xl:h-6 rounded-full flex items-center justify-center transition-all active:scale-90 ${
 							active
 								? 'bg-ios-blue text-white'
-								: 'text-gray-600 dark:text-gray-300 hover:bg-black/8 dark:hover:bg-white/12'
+								: 'text-gray-700 dark:text-gray-200 @xl:text-gray-600 dark:@xl:text-gray-300 hover:bg-black/8 dark:hover:bg-white/12'
 						}`}
 					>
-						<TapbackGlyph kind={kind} size={12} />
+						<TapbackGlyph kind={kind} size={14} />
 					</button>
 				);
 			})}

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
+import { useDarkStatusBar } from '../../../../utils/hooks/useDarkStatusBar';
 import { triggerHaptic } from '../../../../utils/haptic';
 import { appendPhoto } from '../../../../utils/photoStorage';
 import { generateId } from '../../../../utils/id';
@@ -123,6 +124,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 	const closeBtnRef = useRef<HTMLButtonElement>(null);
 	useRestoreFocus(true, rootRef);
 	useFocusTrap(true, rootRef);
+	useDarkStatusBar(true);
 
 	const initialClock = formatDefaultLockTime();
 	const [tab, setTab] = useState<StudioTab>('lockscreen');
@@ -538,7 +540,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 											maxLength={8}
 											value={timeText}
 											onChange={e => setTimeText(e.target.value)}
-											className="w-24 text-right bg-transparent text-[12px] text-white/90 outline-none focus:text-white tabular-nums"
+											className="w-24 text-right bg-transparent text-[16px] @[640px]:text-[12px] text-white/90 outline-none focus:text-white tabular-nums"
 										/>
 									</label>
 
@@ -549,7 +551,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 											maxLength={32}
 											value={dateText}
 											onChange={e => setDateText(e.target.value)}
-											className="flex-1 min-w-0 text-right bg-transparent text-[12px] text-white/90 outline-none focus:text-white"
+											className="flex-1 min-w-0 text-right bg-transparent text-[16px] @[640px]:text-[12px] text-white/90 outline-none focus:text-white"
 										/>
 									</label>
 								</div>
@@ -619,7 +621,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 													onChange={e => setNotifTitle(e.target.value)}
 													placeholder="Title"
 													aria-label="Notification title"
-													className="flex-1 min-w-0 bg-transparent text-[12px] font-medium text-white placeholder:text-white/35 outline-none"
+													className="flex-1 min-w-0 bg-transparent text-[16px] @[640px]:text-[12px] font-medium text-white placeholder:text-white/35 outline-none"
 												/>
 												<span className="h-3.5 w-[1px] bg-white/12" aria-hidden="true" />
 												<input
@@ -630,7 +632,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 													onChange={e => setNotifTime(e.target.value)}
 													placeholder="now"
 													aria-label="Notification time"
-													className="w-14 text-right bg-transparent text-[11.5px] text-white/60 placeholder:text-white/35 outline-none"
+													className="w-16 text-right bg-transparent text-[16px] @[640px]:text-[11.5px] text-white/60 placeholder:text-white/35 outline-none"
 												/>
 											</div>
 
@@ -643,7 +645,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 													onChange={e => setNotifBody(e.target.value)}
 													placeholder="Notification message..."
 													aria-label="Notification message"
-													className="w-full bg-transparent text-[12px] text-white/90 placeholder:text-white/35 outline-none"
+													className="w-full bg-transparent text-[16px] @[640px]:text-[12px] text-white/90 placeholder:text-white/35 outline-none"
 												/>
 											</div>
 										</div>
@@ -683,7 +685,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 											value={storyCaption}
 											onChange={e => setStoryCaption(e.target.value)}
 											placeholder="Add a caption..."
-											className="w-full bg-transparent text-[12px] text-white placeholder:text-white/35 outline-none"
+											className="w-full bg-transparent text-[16px] @[640px]:text-[12px] text-white placeholder:text-white/35 outline-none"
 										/>
 									</label>
 									<div className="px-3 py-2.5 flex items-center justify-between">
@@ -753,7 +755,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 											value={stickerLabel}
 											onChange={e => setStickerLabel(e.target.value)}
 											placeholder="e.g. POV, iLmi OS"
-											className="w-full bg-transparent text-[12px] text-white placeholder:text-white/35 outline-none"
+											className="w-full bg-transparent text-[16px] @[640px]:text-[12px] text-white placeholder:text-white/35 outline-none"
 										/>
 									</label>
 								</div>

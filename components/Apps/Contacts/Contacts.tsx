@@ -7,6 +7,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Cloud,
+	Globe,
 	Mail,
 	MessageCircle,
 	Phone,
@@ -456,7 +457,7 @@ export default function Contacts() {
 	const dividerColor = darkMode ? 'border-[#38383a]' : 'border-[#c6c6c8]/70';
 	const subtleText = darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]';
 	const searchBg = darkMode
-		? 'bg-[#1c1c1e] text-white placeholder-[#8e8e93]'
+		? 'bg-[#767680]/24 text-white placeholder-[#8e8e93]'
 		: 'bg-[#767680]/[0.12] text-[#1c1c1e] placeholder-[#6e6e73]';
 
 	const renderBanner = () => {
@@ -520,9 +521,9 @@ export default function Contacts() {
 						className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/25 via-black/10 to-transparent"
 					/>
 
-					{/* Poster Top Navigation Controls */}
+					{/* Poster Top Navigation Controls (pinned on scroll) */}
 					<div
-						className={`relative z-10 flex items-center justify-between ${
+						className={`sticky top-0 z-20 flex items-center justify-between ${
 							isMobileLayout ? 'mb-6' : 'mb-5'
 						}`}
 					>
@@ -534,7 +535,7 @@ export default function Contacts() {
 									setConfirmDeleteId(null);
 									setVideoNotice(null);
 								}}
-								className="inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full bg-black/25 hover:bg-black/35 active:scale-[0.98] backdrop-blur-md text-[15px] font-medium text-white transition"
+								className="ios-glass-pill-dark inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
 							>
 								<ChevronLeft aria-hidden="true" className="w-4 h-4 -ml-0.5" />
 								<span>Contacts</span>
@@ -548,7 +549,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => openEditModal(contact)}
-							className="px-3.5 py-1.5 rounded-full bg-black/25 hover:bg-black/35 active:scale-[0.98] backdrop-blur-md text-[15px] font-medium text-white transition"
+							className="ios-glass-pill-dark px-3.5 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
 						>
 							Edit
 						</button>
@@ -576,7 +577,7 @@ export default function Contacts() {
 						)}
 					</div>
 
-					{/* 4 Authentic iOS 18 Translucent Action Pills: message, call, video, mail */}
+					{/* 4 Authentic iOS 26 Liquid Glass Action Pills: message, call, video, mail */}
 					<div className="relative z-10 mt-6 grid grid-cols-4 gap-2 max-w-md mx-auto">
 						<button
 							type="button"
@@ -587,7 +588,7 @@ export default function Contacts() {
 									dispatchOpenApp('messages');
 								}
 							}}
-							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<MessageCircle aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">message</span>
@@ -595,7 +596,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => dispatchOpenApp('phone')}
-							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<Phone aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">call</span>
@@ -603,7 +604,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={handleVideoAction}
-							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<Video aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">video</span>
@@ -614,9 +615,9 @@ export default function Contacts() {
 							onClick={() => {
 								if (hasEmail) openMailTo(contact.email.trim());
 							}}
-							className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] backdrop-blur-md transition ${
+							className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] transition ${
 								hasEmail
-									? 'bg-white/[0.18] hover:bg-white/25 active:scale-[0.98]'
+									? 'ios-glass-pill-dark active:scale-[0.98]'
 									: 'bg-white/[0.1] opacity-45 cursor-not-allowed'
 							}`}
 						>
@@ -804,7 +805,7 @@ export default function Contacts() {
 					}}
 				>
 					<div
-						className={`relative z-10 flex items-center justify-between ${
+						className={`sticky top-0 z-20 flex items-center justify-between ${
 							isMobileLayout ? 'mb-6' : 'mb-5'
 						}`}
 					>
@@ -812,7 +813,7 @@ export default function Contacts() {
 							<button
 								type="button"
 								onClick={() => setMobileView('list')}
-								className="inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full bg-black/25 hover:bg-black/35 active:scale-[0.98] backdrop-blur-md text-[15px] font-medium text-white transition"
+								className="ios-glass-pill-dark inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
 							>
 								<ChevronLeft aria-hidden="true" className="w-4 h-4 -ml-0.5" />
 								<span>Contacts</span>
@@ -822,7 +823,7 @@ export default function Contacts() {
 								iLmi Cloud Directory
 							</span>
 						)}
-						<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md text-[12px] font-medium text-white">
+						<span className="ios-glass-pill-dark inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium text-white">
 							<span
 								aria-hidden="true"
 								className={`w-2 h-2 rounded-full ${user.online ? 'bg-emerald-400' : 'bg-white/50'}`}
@@ -859,7 +860,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => openMessagesTo(addr)}
-							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<MessageCircle aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">message</span>
@@ -867,7 +868,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => openMailTo(addr)}
-							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<Mail aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">mail</span>
@@ -875,7 +876,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => handleSaveCloudUserToContacts(user)}
-							className="flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] bg-white/[0.18] hover:bg-white/25 active:scale-[0.98] backdrop-blur-md transition"
+							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							{alreadySaved ? (
 								<Check aria-hidden="true" className="w-5 h-5 text-white" />
@@ -889,7 +890,13 @@ export default function Contacts() {
 					</div>
 				</div>
 
-				<div className="px-4 pt-4 pb-8 space-y-3 max-w-2xl mx-auto">
+				<div
+					className={`px-4 pt-4 space-y-3 max-w-2xl mx-auto ${
+						isMobileLayout
+							? 'pb-[max(env(safe-area-inset-bottom),2rem)]'
+							: 'pb-8'
+					}`}
+				>
 					<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
 						<div className={`text-[13px] ${subtleText} mb-0.5`}>iLmi address</div>
 						<button
@@ -966,7 +973,7 @@ export default function Contacts() {
 				onChange={e => setSearchQuery(e.target.value)}
 				placeholder="Search"
 				aria-label="Search contacts"
-				className={`w-full rounded-[10px] pl-9 pr-8 py-1.5 text-[15px] outline-none focus:ring-2 focus:ring-ios-blue/50 transition ${searchBg}`}
+				className={`w-full h-9 rounded-[10px] pl-9 pr-8 text-[17px] @xl:text-[14px] outline-none appearance-none [&::-webkit-search-cancel-button]:hidden transition ${searchBg}`}
 			/>
 			{searchQuery.length > 0 && (
 				<button
@@ -1112,15 +1119,20 @@ export default function Contacts() {
 		<div
 			className={`contacts-app @container relative w-full h-full flex flex-col overflow-hidden font-sans select-none ${bgCanvas}`}
 		>
-			{/* MOBILE (< @xl): Authentic iOS 18 Contacts */}
+			{/* MOBILE (< @xl): Authentic iOS 26 Contacts */}
 			<div className="flex flex-col flex-1 min-h-0 @xl:hidden">
 				{mobileView === 'detail' && selectedCloudUser ? (
-					renderCloudUserDetail(selectedCloudUser, true)
+					<div key="cloud-detail" className="ios-push-right flex flex-col flex-1 min-h-0">
+						{renderCloudUserDetail(selectedCloudUser, true)}
+					</div>
 				) : mobileView === 'detail' && selectedContact ? (
-					renderContactDetail(selectedContact, true)
+					<div key={`detail-${selectedContact.id}`} className="ios-push-right flex flex-col flex-1 min-h-0">
+						{renderContactDetail(selectedContact, true)}
+					</div>
 				) : mobileView === 'lists' ? (
 					<div
-						className={`flex flex-col flex-1 min-h-0 ${
+						key="lists"
+						className={`ios-push-left flex flex-col flex-1 min-h-0 ${
 							darkMode ? 'bg-[#000000]' : 'bg-[#f2f2f7]'
 						}`}
 					>
@@ -1140,7 +1152,7 @@ export default function Contacts() {
 
 						{/* iOS Lists Grouped Rows */}
 						<div className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(env(safe-area-inset-bottom),2rem)] space-y-6">
-							<div className={`${cardBg} rounded-[12px] overflow-hidden`}>
+							<div className={`${cardBg} rounded-[14px] overflow-hidden`}>
 								<button
 									type="button"
 									onClick={() => {
@@ -1186,7 +1198,7 @@ export default function Contacts() {
 								>
 									iCloud
 								</div>
-								<div className={`${cardBg} rounded-[12px] overflow-hidden`}>
+								<div className={`${cardBg} rounded-[14px] overflow-hidden divide-y ${darkMode ? 'divide-[#38383a]' : 'divide-[#c6c6c8]/60'}`}>
 									<button
 										type="button"
 										onClick={() => {
@@ -1224,13 +1236,50 @@ export default function Contacts() {
 											/>
 										</span>
 									</button>
+									<button
+										type="button"
+										onClick={() => {
+											setActiveList('ilmi');
+											setMobileView('list');
+										}}
+										className={`w-full px-4 py-3 flex items-center justify-between text-left active:scale-[0.99] transition ${
+											darkMode
+												? 'hover:bg-white/[0.04]'
+												: 'hover:bg-black/[0.03]'
+										}`}
+									>
+										<span className="flex items-center gap-3 min-w-0">
+											<Globe
+												aria-hidden="true"
+												className="w-5 h-5 text-ios-blue shrink-0"
+											/>
+											<span className="text-[17px] font-normal truncate">
+												iLmi Cloud
+											</span>
+										</span>
+										<span className="flex items-center gap-2 shrink-0">
+											{activeList === 'ilmi' && (
+												<Check
+													aria-hidden="true"
+													className="w-4 h-4 text-ios-blue"
+												/>
+											)}
+											<span className={`text-[17px] ${subtleText}`}>
+												{cloudUsers.length}
+											</span>
+											<ChevronRight
+												aria-hidden="true"
+												className={`w-4 h-4 ${subtleText}`}
+											/>
+										</span>
+									</button>
 								</div>
 							</div>
 						</div>
 					</div>
 				) : (
-					<div className={`relative flex flex-col flex-1 min-h-0 ${listBg}`}>
-						{/* iOS 18 Top Nav Row + Large Title Header */}
+					<div key="list" className={`motion-fast-enter relative flex flex-col flex-1 min-h-0 ${listBg}`}>
+						{/* iOS 26 Top Nav Row + Large Title Header */}
 						<div
 							className={`shrink-0 px-4 pt-2 pb-2.5 border-b ${dividerColor} ${listBg}`}
 						>
@@ -1251,9 +1300,9 @@ export default function Contacts() {
 									type="button"
 									onClick={openAddModal}
 									aria-label="Add Contact"
-									className="w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center text-ios-blue hover:bg-ios-blue/10 active:scale-[0.95] transition"
+									className="ios-glass-circle w-9 h-9 rounded-full flex items-center justify-center text-ios-blue active:scale-[0.94] transition"
 								>
-									<Plus aria-hidden="true" size={22} strokeWidth={2.1} />
+									<Plus aria-hidden="true" size={20} strokeWidth={2.2} />
 								</button>
 							</div>
 							<h1 className="text-ios-large-title tracking-tight mt-0.5 mb-2">

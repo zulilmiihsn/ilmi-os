@@ -42,7 +42,7 @@ import {
 	saveMemos,
 	type VoiceMemo,
 } from './memosStorage';
-import { CompactScrubber, WaveformScrubber } from './WaveformScrubbers';
+import { WaveformScrubber } from './WaveformScrubbers';
 
 type RecordingState = 'idle' | 'recording' | 'paused';
 type RecordingMode = 'mic' | 'simulated';
@@ -54,7 +54,6 @@ const LIVE_VISIBLE_BARS = 56;
 const MAX_AUDIO_BLOB_BYTES = 1_500_000;
 const SKIP_SECONDS = 15;
 const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5] as const;
-const RECORD_RED = '#ff3b30';
 
 interface WindowWithWebkitAudio extends Window {
 	webkitAudioContext?: typeof AudioContext;
@@ -1015,7 +1014,7 @@ export default function VoiceMemos() {
 								handleDeleteSingle(memo.id);
 							}}
 							aria-label={`Delete ${memo.title}`}
-							className="w-8 h-8 rounded-full flex items-center justify-center text-ios-blue hover:bg-ios-blue/10 active:scale-[0.94] transition"
+							className="w-9 h-9 rounded-full flex items-center justify-center text-ios-red hover:bg-ios-red/10 active:scale-[0.94] transition"
 						>
 							<Trash2 className="w-[18px] h-[18px]" aria-hidden="true" />
 						</button>
@@ -1058,199 +1057,211 @@ export default function VoiceMemos() {
 		);
 	};
 
-	const renderRecordDock = () => (
-		<div
-			className="pb-safe shrink-0 border-t border-black/8 dark:border-white/12 bg-[#f2f2f7]/92 dark:bg-[#1c1c1e]/92 backdrop-blur-2xl transition-all duration-300"
-			style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 30px)' }}
-		>
-			{activeFolder === 'deleted' ? (
-				<div className="px-5 pt-3.5 flex items-center justify-between">
-					<button
-						type="button"
-						onClick={handleRestoreAllDeleted}
-						disabled={deletedMemos.length === 0}
-						className="text-ios-body text-ios-blue disabled:opacity-35 active:opacity-60 transition"
-					>
-						Recover All
-					</button>
-					<button
-						type="button"
-						onClick={handleEraseAllDeleted}
-						disabled={deletedMemos.length === 0}
-						className="text-ios-body font-medium text-ios-red disabled:opacity-35 active:opacity-60 transition"
-					>
-						Delete All
-					</button>
-				</div>
-			) : isEditingList ? (
-				<div className="px-5 pt-3.5 flex items-center justify-between">
-					<button
-						type="button"
-						onClick={() => {
-							if (checkedIds.size === filteredMemos.length && filteredMemos.length > 0) {
-								setCheckedIds(new Set());
-							} else {
-								setCheckedIds(new Set(filteredMemos.map(m => m.id)));
-							}
-						}}
-						className="text-ios-body text-ios-blue active:opacity-60 transition"
-					>
-						{checkedIds.size === filteredMemos.length && filteredMemos.length > 0
-							? 'Deselect All'
-							: 'Select All'}
-					</button>
-					<span className="text-ios-footnote text-[#8e8e93] tabular-nums">
-						{checkedIds.size > 0 ? `${checkedIds.size} Selected` : 'Select Recordings'}
-					</span>
-					<button
-						type="button"
-						onClick={handleDeleteChecked}
-						disabled={checkedIds.size === 0}
-						className="text-ios-body font-medium text-ios-red disabled:opacity-35 active:opacity-60 transition"
-					>
-						Delete
-					</button>
-				</div>
-			) : (
-				<div className="px-5 pt-3">
-					{/* Expanded live recording sheet */}
-					{isRecordingActive && (
-						<div className="mb-4 flex flex-col items-center">
-							<div
-								aria-hidden="true"
-								className="w-9 h-1 rounded-full bg-black/15 dark:bg-white/20 mb-3"
-							/>
-							<div className="flex items-center gap-2">
-								<span
-									aria-hidden="true"
-									className={`w-2 h-2 rounded-full ${
-										recordingState === 'recording' ? 'animate-pulse' : 'opacity-45'
-									}`}
-									style={{ backgroundColor: RECORD_RED }}
-								/>
-								<p className="text-ios-headline text-black dark:text-white truncate max-w-[260px]">
-									{recordingTitle}
-								</p>
-							</div>
-							<p
-								className="mt-0.5 font-mono text-[22px] font-medium tabular-nums tracking-tight"
-								style={{ color: RECORD_RED }}
-							>
-								{formatRecordTimer(recordingElapsedMs)}
-							</p>
-							{recordingMode === 'simulated' && (
-								<p className="mt-1 flex items-center gap-1.5 text-ios-caption1 text-[#8e8e93]">
-									<MicOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-									<span>Mic unavailable — recording simulated waveform</span>
-								</p>
-							)}
+	const renderRecordDock = (isMobile: boolean) => {
+		const isActionPill = activeFolder === 'deleted' || isEditingList;
+		const wrapperClass = isMobile
+			? 'absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 flex justify-center'
+			: 'shrink-0 border-t border-black/8 dark:border-white/12 bg-[#f2f2f7]/92 dark:bg-[#1c1c1e]/92 backdrop-blur-2xl py-3 px-5';
 
-							{/* Live scrolling red waveform */}
-							<div
-								aria-label="Live audio waveform"
-								className="relative mt-3 w-full h-16 flex items-center justify-end gap-[2.5px] overflow-hidden rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-3"
-							>
-								<div
-									aria-hidden="true"
-									className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-black/8 dark:bg-white/10"
-								/>
-								{Array.from({ length: LIVE_VISIBLE_BARS }, (_, slotIdx) => {
-									const offset = LIVE_VISIBLE_BARS - livePeaks.length;
-									const sampleIdx = slotIdx - offset;
-									const peak =
-										sampleIdx >= 0 ? (livePeaks[sampleIdx] ?? MIN_PEAK) : null;
-									return (
-										<div
-											key={slotIdx}
-											aria-hidden="true"
-											className="flex-1 flex items-center justify-center h-full"
-										>
-											{peak !== null ? (
-												<span
-													className="w-full max-w-[3px] rounded-full transition-[height] duration-75"
-													style={{
-														height: `${Math.max(10, Math.round(clampPeak(peak) * 92))}%`,
-														backgroundColor: RECORD_RED,
-													}}
-												/>
-											) : (
-												<span className="w-full max-w-[2px] h-[2px] rounded-full bg-black/10 dark:bg-white/12" />
-											)}
-										</div>
-									);
-								})}
-							</div>
-						</div>
-					)}
+		const innerClass = isMobile
+			? isRecordingActive
+				? 'motion-smooth-sheet ios-glass-pill pointer-events-auto w-full max-w-md rounded-[28px] px-5 py-4 shadow-xl'
+				: isActionPill
+					? 'ios-glass-pill pointer-events-auto w-full max-w-md rounded-full px-5 h-[52px] flex items-center'
+					: 'ios-glass-pill pointer-events-auto rounded-full p-1.5 shadow-xl'
+			: 'w-full';
 
-					{/* Iconic iOS 18 Record / Stop outer ring + morphing red button */}
-					<div className="flex items-center justify-center relative min-h-[70px]">
-						{isRecordingActive && (
+		return (
+			<div className={wrapperClass}>
+				<div className={innerClass}>
+					{activeFolder === 'deleted' ? (
+						<div className="w-full flex items-center justify-between">
 							<button
 								type="button"
-								onClick={togglePauseRecording}
-								aria-label={
-									recordingState === 'paused' ? 'Resume recording' : 'Pause recording'
-								}
-								className="absolute left-2 px-3.5 py-1.5 rounded-full text-ios-subhead font-medium bg-black/8 dark:bg-white/12 text-black dark:text-white active:scale-[0.96] transition flex items-center gap-1.5"
+								onClick={handleRestoreAllDeleted}
+								disabled={deletedMemos.length === 0}
+								className="text-ios-body text-ios-blue disabled:opacity-35 active:opacity-60 transition"
 							>
-								{recordingState === 'paused' ? (
-									<>
-										<Mic className="w-4 h-4 text-ios-red" aria-hidden="true" />
-										<span>Resume</span>
-									</>
-								) : (
-									<>
-										<Pause className="w-4 h-4" aria-hidden="true" />
-										<span>Pause</span>
-									</>
-								)}
+								Recover All
 							</button>
-						)}
-
-						<button
-							type="button"
-							onClick={() => {
-								if (isRecordingActive) {
-									void stopAndSaveRecording();
-								} else {
-									void startRecording();
-								}
-							}}
-							disabled={isFinalizingRecording}
-							aria-label={isRecordingActive ? 'Stop recording' : 'Start recording'}
-							className="w-[66px] h-[66px] rounded-full border-[3.5px] border-[#8e8e93] dark:border-white/75 p-[3px] flex items-center justify-center active:scale-[0.95] transition-transform disabled:opacity-50"
-						>
-							<span
-								aria-hidden="true"
-								className={`bg-[#ff3b30] transition-all duration-200 ease-out ${
-									isRecordingActive
-										? 'w-6 h-6 rounded-[6px]'
-										: 'w-full h-full rounded-full'
-								}`}
-							/>
-						</button>
-
-						{isRecordingActive && (
+							<button
+								type="button"
+								onClick={handleEraseAllDeleted}
+								disabled={deletedMemos.length === 0}
+								className="text-ios-body font-medium text-ios-red disabled:opacity-35 active:opacity-60 transition"
+							>
+								Delete All
+							</button>
+						</div>
+					) : isEditingList ? (
+						<div className="w-full flex items-center justify-between">
 							<button
 								type="button"
 								onClick={() => {
-									void stopAndSaveRecording();
+									if (checkedIds.size === filteredMemos.length && filteredMemos.length > 0) {
+										setCheckedIds(new Set());
+									} else {
+										setCheckedIds(new Set(filteredMemos.map(m => m.id)));
+									}
 								}}
-								disabled={isFinalizingRecording}
-								className="absolute right-2 px-3 py-1.5 text-ios-headline text-ios-blue active:opacity-60 transition disabled:opacity-40"
+								className="text-ios-body text-ios-blue active:opacity-60 transition"
 							>
-								Done
+								{checkedIds.size === filteredMemos.length && filteredMemos.length > 0
+									? 'Deselect All'
+									: 'Select All'}
 							</button>
-						)}
-					</div>
+							<span className="text-ios-footnote text-[#8e8e93] tabular-nums">
+								{checkedIds.size > 0 ? `${checkedIds.size} Selected` : 'Select'}
+							</span>
+							<button
+								type="button"
+								onClick={handleDeleteChecked}
+								disabled={checkedIds.size === 0}
+								className="text-ios-body font-medium text-ios-red disabled:opacity-35 active:opacity-60 transition"
+							>
+								Delete
+							</button>
+						</div>
+					) : (
+						<div>
+							{/* Expanded live recording sheet */}
+							{isRecordingActive && (
+								<div className="mb-4 flex flex-col items-center">
+									<div
+										aria-hidden="true"
+										className="w-9 h-1 rounded-full bg-black/15 dark:bg-white/20 mb-3"
+									/>
+									<div className="flex items-center gap-2">
+										<span
+											aria-hidden="true"
+											className={`w-2 h-2 rounded-full bg-ios-red ${
+												recordingState === 'recording' ? 'animate-pulse' : 'opacity-45'
+											}`}
+										/>
+										<p className="text-ios-headline text-black dark:text-white truncate max-w-[260px]">
+											{recordingTitle}
+										</p>
+									</div>
+									<p className="mt-0.5 font-mono text-[22px] font-medium tabular-nums tracking-tight text-ios-red">
+										{formatRecordTimer(recordingElapsedMs)}
+									</p>
+									{recordingMode === 'simulated' && (
+										<p className="mt-1 flex items-center gap-1.5 text-ios-caption1 text-[#8e8e93]">
+											<MicOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+											<span>Mic unavailable — recording simulated waveform</span>
+										</p>
+									)}
+
+									{/* Live scrolling red waveform */}
+									<div
+										aria-label="Live audio waveform"
+										className="relative mt-3 w-full h-16 flex items-center justify-end gap-[2.5px] overflow-hidden rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-3"
+									>
+										<div
+											aria-hidden="true"
+											className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-black/8 dark:bg-white/10"
+										/>
+										{Array.from({ length: LIVE_VISIBLE_BARS }, (_, slotIdx) => {
+											const offset = LIVE_VISIBLE_BARS - livePeaks.length;
+											const sampleIdx = slotIdx - offset;
+											const peak =
+												sampleIdx >= 0 ? (livePeaks[sampleIdx] ?? MIN_PEAK) : null;
+											return (
+												<div
+													key={slotIdx}
+													aria-hidden="true"
+													className="flex-1 flex items-center justify-center h-full"
+												>
+													{peak !== null ? (
+														<span
+															className="w-full max-w-[3px] rounded-full bg-ios-red transition-[height] duration-75"
+															style={{
+																height: `${Math.max(10, Math.round(clampPeak(peak) * 92))}%`,
+															}}
+														/>
+													) : (
+														<span className="w-full max-w-[2px] h-[2px] rounded-full bg-black/10 dark:bg-white/12" />
+													)}
+												</div>
+											);
+										})}
+									</div>
+								</div>
+							)}
+
+							{/* Iconic iOS 26 Record / Stop outer ring + morphing red button */}
+							<div className="flex items-center justify-center relative min-h-[66px]">
+								{isRecordingActive && (
+									<button
+										type="button"
+										onClick={togglePauseRecording}
+										aria-label={
+											recordingState === 'paused' ? 'Resume recording' : 'Pause recording'
+										}
+										className="absolute left-0 px-3.5 py-1.5 rounded-full text-ios-subhead font-medium bg-black/8 dark:bg-white/12 text-black dark:text-white active:scale-[0.96] transition flex items-center gap-1.5"
+									>
+										{recordingState === 'paused' ? (
+											<>
+												<Mic className="w-4 h-4 text-ios-red" aria-hidden="true" />
+												<span>Resume</span>
+											</>
+										) : (
+											<>
+												<Pause className="w-4 h-4" aria-hidden="true" />
+												<span>Pause</span>
+											</>
+										)}
+									</button>
+								)}
+
+								<button
+									type="button"
+									onClick={() => {
+										if (isRecordingActive) {
+											void stopAndSaveRecording();
+										} else {
+											void startRecording();
+										}
+									}}
+									disabled={isFinalizingRecording}
+									aria-label={isRecordingActive ? 'Stop recording' : 'Start recording'}
+									className="w-[62px] h-[62px] rounded-full border-[3.5px] border-[#8e8e93] dark:border-white/75 p-[3px] flex items-center justify-center active:scale-[0.95] transition-transform disabled:opacity-50"
+								>
+									<span
+										aria-hidden="true"
+										className={`bg-ios-red transition-all duration-200 ease-out ${
+											isRecordingActive
+												? 'w-6 h-6 rounded-[6px]'
+												: 'w-full h-full rounded-full'
+										}`}
+									/>
+								</button>
+
+								{isRecordingActive && (
+									<button
+										type="button"
+										onClick={() => {
+											void stopAndSaveRecording();
+										}}
+										disabled={isFinalizingRecording}
+										className="absolute right-0 px-3 py-1.5 text-ios-headline text-ios-blue active:opacity-60 transition disabled:opacity-40"
+									>
+										Done
+									</button>
+								)}
+							</div>
+						</div>
+					)}
 				</div>
-			)}
-		</div>
-	);
+			</div>
+		);
+	};
 
 	const renderFoldersView = () => (
-		<div className="flex-1 min-h-0 flex flex-col bg-[#f2f2f7] dark:bg-black @xl:hidden">
+		<div
+			key="folders"
+			className="ios-push-left flex-1 min-h-0 flex flex-col bg-[#f2f2f7] dark:bg-black @xl:hidden"
+		>
 			<header className="shrink-0 px-4 pt-3 pb-2.5">
 				<div className="min-h-[28px]" aria-hidden="true" />
 				<h1 className="text-ios-large-title text-black dark:text-white tracking-tight">
@@ -1258,10 +1269,10 @@ export default function VoiceMemos() {
 				</h1>
 			</header>
 
-			<div className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-6">
+			<div className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(env(safe-area-inset-bottom),2rem)]">
 				<nav
 					aria-label="Voice Memos folders"
-					className="rounded-[12px] bg-white dark:bg-[#1c1c1e] divide-y divide-black/8 dark:divide-white/10 overflow-hidden"
+					className="rounded-[14px] bg-white dark:bg-[#1c1c1e] divide-y divide-[#c6c6c8]/55 dark:divide-[#38383a] overflow-hidden"
 				>
 					<button
 						type="button"
@@ -1434,14 +1445,6 @@ export default function VoiceMemos() {
 											<button
 												type="button"
 												onClick={() => {
-													if (
-														!isEditingList &&
-														isSelected &&
-														activeFolder !== 'deleted'
-													) {
-														startRename(memo, 'list');
-														return;
-													}
 													handleSelectMemo(memo.id);
 												}}
 												className="w-full text-left block"
@@ -1463,7 +1466,7 @@ export default function VoiceMemos() {
 														<span>{formatMemoDate(memo.createdAt)}</span>
 														{isFavorite && (
 															<Heart
-																className="w-3 h-3 text-ios-blue fill-current shrink-0"
+																className="w-3 h-3 text-ios-red fill-current shrink-0"
 																aria-label="Favorited"
 															/>
 														)}
@@ -1501,16 +1504,16 @@ export default function VoiceMemos() {
 												aria-label={`More actions for ${memo.title}`}
 												aria-haspopup="menu"
 												aria-expanded={isMenuOpen}
-												className="w-6 h-6 rounded-full border-[1.5px] border-ios-blue/75 flex items-center justify-center text-ios-blue hover:bg-ios-blue/10 active:scale-[0.94] transition"
+												className="ios-glass-circle w-8 h-8 rounded-full flex items-center justify-center text-ios-blue active:scale-[0.94] transition"
 											>
-												<MoreHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+												<MoreHorizontal className="w-4 h-4" aria-hidden="true" />
 											</button>
 
 											{isMenuOpen && (
 												<div
 													role="menu"
 													aria-label={`Actions for ${memo.title}`}
-													className="absolute right-0 top-7 z-30 w-44 rounded-xl border border-black/10 dark:border-white/15 bg-white/96 dark:bg-[#2c2c2e]/96 backdrop-blur-xl shadow-lg py-1"
+													className="motion-fast-enter absolute right-0 top-9 z-30 w-44 rounded-2xl border border-black/10 dark:border-white/15 bg-white/95 dark:bg-[#2c2c2e]/95 backdrop-blur-2xl shadow-xl py-1"
 												>
 													<button
 														type="button"
@@ -1549,7 +1552,7 @@ export default function VoiceMemos() {
 														<Heart
 															className={`w-3.5 h-3.5 ${
 																isFavorite
-																	? 'text-ios-blue fill-current'
+																	? 'text-ios-red fill-current'
 																	: 'text-[#8e8e93]'
 															}`}
 															aria-hidden="true"
@@ -1565,7 +1568,7 @@ export default function VoiceMemos() {
 														className="w-full px-3 py-2 text-left text-[14px] text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-between gap-2"
 													>
 														<span>Copy Info</span>
-														<Check className="w-3.5 h-3.5 text-[#8e8e93]" aria-hidden="true" />
+														<Copy className="w-3.5 h-3.5 text-[#8e8e93]" aria-hidden="true" />
 													</button>
 												</div>
 											)}
@@ -1573,13 +1576,16 @@ export default function VoiceMemos() {
 									)}
 								</div>
 
-								{/* Mobile (< @xl) authentic iOS 18 expanded scrubber & playback controls */}
+								{/* Mobile (< @xl) authentic iOS 26 expanded waveform scrubber & playback controls */}
 								{isExpandedMobile && (
-									<div className="mt-2 @xl:hidden">
-										<CompactScrubber
+									<div className="mt-2.5 @xl:hidden">
+										<WaveformScrubber
+											peaks={memo.peaks}
 											durationSec={memo.durationSec}
 											currentSec={activeCurrentSec}
 											onSeek={sec => handleSeek(memo, sec)}
+											darkMode={darkMode}
+											large={false}
 											memoTitle={memo.title}
 										/>
 										{renderTransportControls(memo, 'compact')}
@@ -1663,9 +1669,10 @@ export default function VoiceMemos() {
 
 				{/* Left / Primary Column (iOS single-column view, macOS sidebar at @xl) */}
 				<div
+					key={`list-${activeFolder}`}
 					className={`${
-						mobileView === 'folders' ? 'hidden @xl:flex' : 'flex'
-					} flex-1 min-h-0 flex-col @xl:flex-none @xl:w-[330px] @xl:border-r @xl:border-black/10 @xl:dark:border-white/12 bg-white dark:bg-black`}
+						mobileView === 'folders' ? 'hidden @xl:flex' : 'ios-push-right flex'
+					} relative flex-1 min-h-0 flex-col @xl:flex-none @xl:w-[330px] @xl:border-r @xl:border-black/10 @xl:dark:border-white/12 bg-white dark:bg-black`}
 				>
 					{/* Top Header */}
 					<header className="shrink-0 px-4 pt-3 pb-2.5">
@@ -1714,7 +1721,7 @@ export default function VoiceMemos() {
 								onChange={e => setSearchQuery(e.target.value)}
 								placeholder="Search"
 								aria-label="Search recordings"
-								className="w-full h-9 pl-8 pr-8 rounded-[10px] bg-[#767680]/12 dark:bg-[#767680]/24 text-ios-body text-black dark:text-white placeholder:text-[#8e8e93] outline-none focus:ring-2 focus:ring-ios-blue/40"
+								className="w-full h-9 pl-8 pr-8 rounded-[10px] bg-[#767680]/12 dark:bg-[#767680]/24 text-[17px] @xl:text-[14px] text-black dark:text-white placeholder:text-[#8e8e93] outline-none appearance-none [&::-webkit-search-cancel-button]:hidden"
 							/>
 							{searchQuery.length > 0 && (
 								<button
@@ -1732,12 +1739,12 @@ export default function VoiceMemos() {
 					{renderBanners()}
 
 					{/* Hairline List */}
-					<div className="flex-1 min-h-0 overflow-y-auto border-t border-black/10 dark:border-white/12">
+					<div className="flex-1 min-h-0 overflow-y-auto border-t border-black/10 dark:border-white/12 pb-36 @xl:pb-4">
 						{renderListRows()}
 					</div>
 
-					{/* Mobile (< @xl) Bottom Record Dock */}
-					<div className="@xl:hidden">{renderRecordDock()}</div>
+					{/* Mobile (< @xl) Floating Liquid Glass Record Dock */}
+					<div className="@xl:hidden">{renderRecordDock(true)}</div>
 
 					{/* Desktop (@xl) Edit-mode batch footer on left pane */}
 					{isEditingList && (
@@ -1859,7 +1866,7 @@ export default function VoiceMemos() {
 					)}
 
 					{/* Desktop Bottom Record Dock */}
-					{!isEditingList && renderRecordDock()}
+					{!isEditingList && renderRecordDock(false)}
 				</section>
 			</div>
 		</div>

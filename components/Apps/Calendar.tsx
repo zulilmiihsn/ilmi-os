@@ -454,10 +454,14 @@ function Calendar() {
 								: 'bg-[#f2f2f7] @xl:bg-white @xl:border-black/8'
 						}`}
 					>
-						<div className="flex items-center rounded-xl @xl:rounded-lg px-3 py-2 @xl:py-1.5 border bg-[#e3e3e8]/70 dark:bg-[#1c1c1e] border-black/5 dark:border-white/10 @xl:max-w-md @xl:mx-auto">
-							<Search aria-hidden="true" size={12} className="text-gray-400 mr-2 shrink-0" />
+						<div className="flex items-center h-9 @xl:h-auto rounded-[10px] @xl:rounded-lg px-2.5 @xl:px-3 @xl:py-1.5 border-0 @xl:border bg-[#767680]/12 dark:bg-[#767680]/24 @xl:bg-[#e3e3e8]/70 dark:@xl:bg-[#1c1c1e] @xl:border-black/5 dark:@xl:border-white/10 @xl:max-w-md @xl:mx-auto">
+							<Search
+								aria-hidden="true"
+								className="w-4 h-4 @xl:w-3 @xl:h-3 text-[#3c3c43]/60 dark:text-[#ebebf5]/60 @xl:text-gray-400 mr-2 shrink-0"
+							/>
 							<input
-								type="text"
+								type="search"
+								autoComplete="off"
 								value={searchQuery}
 								onChange={e => {
 									setSearchQuery(e.target.value);
@@ -470,7 +474,7 @@ function Calendar() {
 								placeholder="Search events"
 								aria-label="Search events"
 								autoFocus
-								className="flex-1 bg-transparent border-none outline-none text-sm placeholder-gray-400"
+								className="flex-1 min-w-0 bg-transparent border-none outline-none text-[17px] @xl:text-sm leading-tight placeholder-[#3c3c43]/60 dark:placeholder-[#ebebf5]/60 @xl:placeholder-gray-400 appearance-none [&::-webkit-search-cancel-button]:hidden"
 							/>
 							{searchQuery && (
 								<button
@@ -480,9 +484,9 @@ function Calendar() {
 										setSearchMiss(false);
 									}}
 									aria-label="Clear search"
-									className="text-gray-400"
+									className="relative text-[#3c3c43]/60 dark:text-[#ebebf5]/60 @xl:text-gray-400 after:absolute after:-inset-2.5 after:content-['']"
 								>
-									<X aria-hidden="true" size={12} />
+									<X aria-hidden="true" className="w-4 h-4 @xl:w-3 @xl:h-3" />
 								</button>
 							)}
 						</div>
@@ -532,57 +536,59 @@ function Calendar() {
 				</div>
 
 				{/* Mobile Selected Day Agenda Card */}
-				<div
-					className={`@xl:hidden shrink-0 mx-3 mt-2 mb-2.5 rounded-2xl border px-3.5 py-2.5 shadow-xs ${
-						darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'
-					}`}
-				>
+				<div className="@xl:hidden shrink-0 px-3 pt-2 pb-24">
 					<div
-						className={`flex items-center justify-between ${selectedDayEvents.length > 0 ? 'mb-2' : ''}`}
+						className={`rounded-2xl border px-3.5 py-2.5 shadow-xs ${
+							darkMode ? 'bg-[#1c1c1e] border-white/10' : 'bg-white border-black/5'
+						}`}
 					>
-						<h3 className="text-[13px] font-semibold text-gray-700 dark:text-gray-200">
-							{selectedDate.toLocaleDateString(undefined, {
-								weekday: 'short',
-								month: 'short',
-								day: 'numeric',
-							})}
-						</h3>
-						<span className="text-xs text-gray-500 dark:text-gray-400">
-							{selectedDayEvents.length === 0
-								? 'No events'
-								: `${selectedDayEvents.length} ${selectedDayEvents.length === 1 ? 'event' : 'events'}`}
-						</span>
-					</div>
-					{selectedDayEvents.length > 0 && (
-						<ul className="space-y-1.5 max-h-28 overflow-y-auto">
-							{selectedDayEvents.map(ev => {
-								const isHoliday = isHolidayEvent(ev);
-								return (
-									<li
-										key={`${ev.date}-${ev.title}`}
-										className="flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e]"
-									>
-										<span className="flex items-center gap-2 min-w-0">
-											<span
-												className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-													isHoliday ? 'bg-ios-red' : 'bg-ios-blue'
-												}`}
-											/>
-											<span className="truncate font-medium">{ev.title}</span>
-										</span>
-										<button
-											type="button"
-											onClick={() => handleDeleteEvent(ev)}
-											aria-label={`Delete ${ev.title}`}
-											className="p-1 text-gray-400 hover:text-ios-red transition-colors shrink-0"
+						<div
+							className={`flex items-center justify-between ${selectedDayEvents.length > 0 ? 'mb-2' : ''}`}
+						>
+							<h3 className="text-[13px] font-semibold text-gray-700 dark:text-gray-200">
+								{selectedDate.toLocaleDateString(undefined, {
+									weekday: 'short',
+									month: 'short',
+									day: 'numeric',
+								})}
+							</h3>
+							<span className="text-xs text-gray-500 dark:text-gray-400">
+								{selectedDayEvents.length === 0
+									? 'No events'
+									: `${selectedDayEvents.length} ${selectedDayEvents.length === 1 ? 'event' : 'events'}`}
+							</span>
+						</div>
+						{selectedDayEvents.length > 0 && (
+							<ul className="space-y-1.5 max-h-28 overflow-y-auto">
+								{selectedDayEvents.map(ev => {
+									const isHoliday = isHolidayEvent(ev);
+									return (
+										<li
+											key={`${ev.date}-${ev.title}`}
+											className="flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e]"
 										>
-											<Trash2 aria-hidden="true" size={13} />
-										</button>
-									</li>
-								);
-							})}
-						</ul>
-					)}
+											<span className="flex items-center gap-2 min-w-0">
+												<span
+													className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+														isHoliday ? 'bg-ios-red' : 'bg-ios-blue'
+													}`}
+												/>
+												<span className="truncate font-medium">{ev.title}</span>
+											</span>
+											<button
+												type="button"
+												onClick={() => handleDeleteEvent(ev)}
+												aria-label={`Delete ${ev.title}`}
+												className="p-1 text-gray-400 hover:text-ios-red transition-colors shrink-0"
+											>
+												<Trash2 aria-hidden="true" size={13} />
+											</button>
+										</li>
+									);
+								})}
+							</ul>
+						)}
+					</div>
 				</div>
 
 				{/* macOS Desktop Month Grid + Event Inspector Pane */}
@@ -738,12 +744,16 @@ function Calendar() {
 				)}
 
 				{/* iOS 26/27 Liquid Glass Floating Action Pill */}
-				<div className="@xl:hidden ios-floating-dock-inset shrink-0 px-4 pt-1.5 select-none">
-					<div className="ios-glass-pill h-[52px] rounded-full px-6 flex items-center justify-between text-ios-red">
+				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-40 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+					<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-2 flex items-center justify-between text-ios-red">
 						<button
 							type="button"
-							onClick={scrollToToday}
-							className="font-semibold text-[17px] active:opacity-60 transition-opacity"
+							onClick={() => {
+								setShowCalendars(false);
+								setShowInbox(false);
+								scrollToToday();
+							}}
+							className="h-10 px-4 rounded-full font-semibold text-[16px] active:scale-[0.97] active:opacity-60 transition-all"
 						>
 							Today
 						</button>
@@ -755,7 +765,9 @@ function Calendar() {
 								setShowCalendars(prev => !prev);
 							}}
 							aria-expanded={showCalendars}
-							className="font-normal text-[17px] active:opacity-60 transition-opacity"
+							className={`h-10 px-4 rounded-full text-[16px] active:scale-[0.97] transition-all ${
+								showCalendars ? 'ios-glass-tab-active font-semibold' : 'font-normal active:opacity-60'
+							}`}
 						>
 							Calendars
 						</button>
@@ -767,7 +779,9 @@ function Calendar() {
 								setShowInbox(prev => !prev);
 							}}
 							aria-expanded={showInbox}
-							className="font-normal text-[17px] active:opacity-60 transition-opacity"
+							className={`h-10 px-4 rounded-full text-[16px] active:scale-[0.97] transition-all ${
+								showInbox ? 'ios-glass-tab-active font-semibold' : 'font-normal active:opacity-60'
+							}`}
 						>
 							Inbox
 						</button>

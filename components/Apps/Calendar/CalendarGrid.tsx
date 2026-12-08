@@ -16,7 +16,8 @@ const Day = memo(
 		date,
 		isToday,
 		isSelected,
-		hasEvent,
+		hasHolidayEvent,
+		hasPersonalEvent,
 		onClick,
 		setTodayRef,
 		darkMode,
@@ -24,12 +25,14 @@ const Day = memo(
 		date: Date | null;
 		isToday: boolean;
 		isSelected: boolean;
-		hasEvent: boolean;
+		hasHolidayEvent: boolean;
+		hasPersonalEvent: boolean;
 		onClick: (date: Date) => void;
 		setTodayRef?: (el: HTMLDivElement | null) => void;
 		darkMode: boolean;
 	}) => {
 		if (!date) return <div className="flex-1"></div>;
+		const hasEvent = hasHolidayEvent || hasPersonalEvent;
 
 		return (
 			<div
@@ -68,11 +71,18 @@ const Day = memo(
 				>
 					{date.getDate()}
 				</div>
-				<div className="h-1.5 mt-0.5 flex items-center justify-center">
-					{hasEvent && (
+				<div className="h-1.5 mt-0.5 flex items-center justify-center gap-0.5">
+					{hasHolidayEvent && (
 						<div
 							className={`w-1.5 h-1.5 rounded-full ${
-								isToday || isSelected ? 'bg-ios-red' : 'bg-ios-red/75 dark:bg-ios-red/85'
+								isToday || isSelected ? 'bg-ios-red' : 'bg-ios-red/80 dark:bg-ios-red/90'
+							}`}
+						/>
+					)}
+					{hasPersonalEvent && (
+						<div
+							className={`w-1.5 h-1.5 rounded-full ${
+								isToday || isSelected ? 'bg-ios-blue' : 'bg-ios-blue/80 dark:bg-ios-blue/90'
 							}`}
 						/>
 					)}
@@ -84,7 +94,8 @@ const Day = memo(
 		return (
 			prev.isToday === next.isToday &&
 			prev.isSelected === next.isSelected &&
-			prev.hasEvent === next.hasEvent &&
+			prev.hasHolidayEvent === next.hasHolidayEvent &&
+			prev.hasPersonalEvent === next.hasPersonalEvent &&
 			prev.darkMode === next.darkMode &&
 			prev.date?.getTime() === next.date?.getTime()
 		);
@@ -101,6 +112,7 @@ const Week = memo(
 		onDateClick,
 		setTodayRef,
 		darkMode,
+		isLast,
 	}: {
 		weekDates: (Date | null)[];
 		today: Date;
@@ -109,16 +121,21 @@ const Week = memo(
 		onDateClick: (date: Date) => void;
 		setTodayRef: (el: HTMLDivElement | null) => void;
 		darkMode: boolean;
+		isLast: boolean;
 	}) => {
 		return (
-			<div className="flex border-b border-gray-100 dark:border-white/5 py-1">
+			<div
+				className={`flex py-1 ${isLast ? '' : 'border-b border-gray-100 dark:border-white/5'}`}
+			>
 				<div className="flex-1 grid grid-cols-7">
 					{weekDates.map((date, i) => {
 						if (!date) return <div key={`empty-${i}`} className="flex-1"></div>;
 						const dateStr = formatDateStr(date);
 						const isToday = isSameDay(date, today);
 						const isSelected = isSameDay(date, selectedDate);
-						const hasEvent = events.some(e => e.date === dateStr);
+						const dayEvents = events.filter(e => e.date === dateStr);
+						const hasHolidayEvent = dayEvents.some(e => isHolidayEvent(e));
+						const hasPersonalEvent = dayEvents.some(e => !isHolidayEvent(e));
 
 						return (
 							<Day
@@ -126,7 +143,8 @@ const Week = memo(
 								date={date}
 								isToday={isToday}
 								isSelected={isSelected}
-								hasEvent={hasEvent}
+								hasHolidayEvent={hasHolidayEvent}
+								hasPersonalEvent={hasPersonalEvent}
 								onClick={onDateClick}
 								setTodayRef={setTodayRef}
 								darkMode={darkMode}
@@ -214,6 +232,7 @@ export const Month = memo(
 							onDateClick={onDateClick}
 							setTodayRef={setTodayRef}
 							darkMode={darkMode}
+							isLast={idx === weeks.length - 1}
 						/>
 					))}
 				</div>
