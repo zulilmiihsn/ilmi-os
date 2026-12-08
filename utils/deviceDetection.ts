@@ -29,18 +29,20 @@ export function detectDevice(): DeviceInfo {
 	}
 
 	// Determine device type based on screen size and touch capability
-	if (hasTouch && width < 768) {
+	if (width >= 1024) {
+		isDesktop = true;
+		platform = 'macos';
+	} else if (hasTouch && width < 768) {
 		isMobile = true;
 		platform = 'ios';
-	} else if (hasTouch && width >= 768 && width < 1024) {
+	} else if (hasTouch) {
 		isTablet = true;
 		platform = 'ios';
-	} else if (!hasTouch && width >= 1024) {
+	} else if (platform === 'ios') {
+		isMobile = width < 768;
+		isTablet = width >= 768;
+	} else {
 		isDesktop = true;
-		platform = 'macos';
-	} else if (width >= 1024) {
-		isDesktop = true;
-		platform = 'macos';
 	}
 
 	return {

@@ -307,9 +307,7 @@ export function emptyTrash(): boolean {
 		idsToDelete.add(id);
 		const item = fs.items.find(i => i.id === id);
 		if (item?.type === 'folder') {
-			fs.items
-				.filter(child => child.parentId === id)
-				.forEach(child => collect(child.id));
+			fs.items.filter(child => child.parentId === id).forEach(child => collect(child.id));
 		}
 	};
 

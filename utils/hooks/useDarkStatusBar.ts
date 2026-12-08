@@ -52,9 +52,5 @@ export function useDarkStatusBar(active = true): void {
 }
 
 export function useIsDarkStatusBarOverride(): boolean {
-	return useSyncExternalStore(
-		subscribeDarkStatusBar,
-		isDarkStatusBarActive,
-		() => false
-	);
+	return useSyncExternalStore(subscribeDarkStatusBar, isDarkStatusBarActive, () => false);
 }

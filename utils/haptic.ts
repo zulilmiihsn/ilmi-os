@@ -9,16 +9,6 @@
 
 export type HapticType = 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error';
 
-// Track if user has interacted (required for vibrate API)
-let hasUserInteracted = false;
-
-/**
- * Mark that user has interacted (call this on first user interaction)
- */
-export function markUserInteraction(): void {
-	hasUserInteracted = true;
-}
-
 /**
  * Trigger haptic feedback if supported
  * Must be called within a user gesture handler (touchstart, touchend, click, etc.)
@@ -29,12 +19,6 @@ export function triggerHaptic(type: HapticType = 'medium'): boolean {
 	// Check if Vibration API is available
 	if (typeof navigator === 'undefined' || !navigator.vibrate) {
 		return false;
-	}
-
-	// Check if user has interacted (required by browser security)
-	if (!hasUserInteracted) {
-		// Try to mark interaction now (might work if called from user event)
-		hasUserInteracted = true;
 	}
 
 	// Check if device supports haptic feedback (iOS Safari, Chrome on Android)

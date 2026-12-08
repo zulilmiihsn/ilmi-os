@@ -21,7 +21,7 @@ export function isBrowser(): boolean {
 }
 
 /** Resolve the storage object inside the guarded block: the getter itself may throw. */
-function getStorage(): Storage | null {
+export function getLocalStorage(): Storage | null {
 	if (typeof window === 'undefined') return null;
 	try {
 		const storage = window.localStorage;
@@ -36,7 +36,7 @@ export function createVersionedStorage(version: number): StorageAdapter {
 	return {
 		load<T>(key: string, fallback: T): T {
 			try {
-				const storage = getStorage();
+				const storage = getLocalStorage();
 				if (!storage) return fallback;
 				const raw = storage.getItem(key);
 				if (!raw) return fallback;
@@ -50,7 +50,7 @@ export function createVersionedStorage(version: number): StorageAdapter {
 		},
 		save(key: string, value: unknown): boolean {
 			try {
-				const storage = getStorage();
+				const storage = getLocalStorage();
 				if (!storage) return false;
 				storage.setItem(key, JSON.stringify({ version, data: value }));
 				return true;
@@ -61,7 +61,7 @@ export function createVersionedStorage(version: number): StorageAdapter {
 		},
 		clear(key: string): void {
 			try {
-				const storage = getStorage();
+				const storage = getLocalStorage();
 				if (!storage) return;
 				storage.removeItem(key);
 			} catch (error) {
@@ -71,5 +71,5 @@ export function createVersionedStorage(version: number): StorageAdapter {
 	};
 }
 
-/** Default app-wide storage (bump version when persisted schemas change). */
+/** Default app-wide storage. */
 export const appStorage = createVersionedStorage(1);

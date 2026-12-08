@@ -2,20 +2,11 @@ import { create } from 'zustand';
 import type { AppMetadata } from '../types';
 import { isIosApp, isMacosApp } from '../types';
 import { IOS_LAYOUT } from '../constants';
+import { getLocalStorage } from '../utils/storage';
 import { computeOccupiedShift } from '../components/Mobile/HomeScreen/gridShift';
 
 export const IOS_LAYOUT_STORAGE_KEY = 'ilmi:ios-layout:v1';
 export const DOCK_PINNED_STORAGE_KEY = 'ilmi:dock-pinned:v1';
-
-function getStorage(): Storage | null {
-	if (typeof window === 'undefined') return null;
-	try {
-		const storage = window.localStorage;
-		return storage ?? null;
-	} catch {
-		return null;
-	}
-}
 
 function regionOf(pos: number): 'page0' | 'page1' | 'dock' {
 	if (pos >= IOS_LAYOUT.DOCK_BASE) return 'dock';
@@ -398,7 +389,7 @@ function persistIosLayout(
 ): boolean {
 	const state = get();
 	if (state.iosLayoutCorrupted) return false;
-	const storage = getStorage();
+	const storage = getLocalStorage();
 	if (!storage) return false;
 
 	if (!state.appsLayoutHydrated) {
@@ -427,7 +418,7 @@ function persistDockPinned(
 ): boolean {
 	const state = get();
 	if (state.dockPinnedCorrupted) return false;
-	const storage = getStorage();
+	const storage = getLocalStorage();
 	if (!storage) return false;
 
 	if (!state.appsLayoutHydrated) {
@@ -573,7 +564,7 @@ export const useAppsStore = create<AppsStore>((set, get) => ({
 		persistDockPinned(get, set);
 	},
 	hydrateAppsLayout: () => {
-		const storage = getStorage();
+		const storage = getLocalStorage();
 		if (!storage) return;
 
 		const { apps } = get();
@@ -618,6 +609,3 @@ export const useAppsStore = create<AppsStore>((set, get) => ({
 		set(nextPartial);
 	},
 }));
-
-// Selector functions for computed values
-export const selectIosApps = (state: AppsStore) => state.apps.filter(isIosApp);

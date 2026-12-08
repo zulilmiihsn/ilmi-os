@@ -273,9 +273,7 @@ export const useWindowsStore = create<WindowsStore>()((set, get) => ({
 		set(state => {
 			const nextWindows = state.windows.map(w => (w.id === id ? { ...w, isMinimized: true } : w));
 			const activeWindowId =
-				state.activeWindowId === id
-					? resolveNextActiveWindowId(nextWindows)
-					: state.activeWindowId;
+				state.activeWindowId === id ? resolveNextActiveWindowId(nextWindows) : state.activeWindowId;
 			return {
 				windows: nextWindows,
 				activeWindowId,

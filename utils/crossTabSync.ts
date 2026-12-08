@@ -1,8 +1,5 @@
 import { useSettingsStore } from '../stores/settings';
-import {
-	NOTIFICATIONS_STORAGE_KEY,
-	useNotificationsStore,
-} from '../stores/notifications';
+import { NOTIFICATIONS_STORAGE_KEY, useNotificationsStore } from '../stores/notifications';
 import { useControlCenterStore } from '../stores/controlCenter';
 import { useAppsStore } from '../stores/apps';
 

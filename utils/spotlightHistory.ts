@@ -61,7 +61,12 @@ export function isValidSpotlightUsage(value: unknown): value is SpotlightUsage {
 
 	for (const [key, count] of Object.entries(value.appCounts)) {
 		if (key.trim().length === 0 || UNSAFE_KEYS.has(key)) return false;
-		if (typeof count !== 'number' || !Number.isFinite(count) || !Number.isInteger(count) || count < 0) {
+		if (
+			typeof count !== 'number' ||
+			!Number.isFinite(count) ||
+			!Number.isInteger(count) ||
+			count < 0
+		) {
 			return false;
 		}
 	}

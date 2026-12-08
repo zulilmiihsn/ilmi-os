@@ -21,6 +21,7 @@ interface NotificationsState {
 	notifications: NotificationItem[];
 	activeBanner: NotificationItem | null;
 	hydrated: boolean;
+	storageCorrupted: boolean;
 	lastSaveError: boolean;
 	hydrateNotifications: () => void;
 	dismissNotification: (id: string) => boolean;
@@ -98,15 +99,38 @@ export function isValidNotificationList(val: unknown): val is NotificationItem[]
 
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
 
-function persistNotifications(list: NotificationItem[]): boolean {
-	if (typeof window === 'undefined') return false;
-	return appStorage.save(NOTIFICATIONS_STORAGE_KEY, list);
+function persistNotifications(
+	list: NotificationItem[],
+	state: Pick<NotificationsState, 'hydrated' | 'storageCorrupted'>
+): { saved: boolean; corrupted: boolean } {
+	if (typeof window === 'undefined') return { saved: false, corrupted: state.storageCorrupted };
+	if (state.storageCorrupted) return { saved: false, corrupted: true };
+
+	if (!state.hydrated) {
+		try {
+			const existing = window.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
+			if (existing !== null) {
+				const stored = appStorage.load<unknown>(NOTIFICATIONS_STORAGE_KEY, null);
+				if (!isValidNotificationList(stored)) {
+					return { saved: false, corrupted: true };
+				}
+			}
+		} catch {
+			return { saved: false, corrupted: false };
+		}
+	}
+
+	return {
+		saved: appStorage.save(NOTIFICATIONS_STORAGE_KEY, list),
+		corrupted: false,
+	};
 }
 
 export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 	notifications: INITIAL_NOTIFICATIONS,
 	activeBanner: null,
 	hydrated: false,
+	storageCorrupted: false,
 	lastSaveError: false,
 
 	hydrateNotifications: () => {
@@ -118,15 +142,15 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 			present = false;
 		}
 		if (!present) {
-			set({ hydrated: true });
+			set({ hydrated: true, storageCorrupted: false });
 			return;
 		}
 		const stored = appStorage.load<unknown>(NOTIFICATIONS_STORAGE_KEY, null);
 		if (isValidNotificationList(stored)) {
-			set({ notifications: stored, hydrated: true });
+			set({ notifications: stored, hydrated: true, storageCorrupted: false });
 		} else {
-			// Invalid payload: render defaults without overwriting stored bytes
-			set({ hydrated: true });
+			// Invalid payload: render defaults and lock writes without overwriting stored bytes
+			set({ hydrated: true, storageCorrupted: true });
 		}
 	},
 
@@ -134,19 +158,30 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 		let saved = false;
 		set(state => {
 			const next = state.notifications.filter(n => n.id !== id);
-			saved = persistNotifications(next);
+			const result = persistNotifications(next, state);
+			saved = result.saved;
 			return {
 				notifications: next,
 				activeBanner: state.activeBanner?.id === id ? null : state.activeBanner,
-				lastSaveError: !saved,
+				storageCorrupted: result.corrupted,
+				lastSaveError: !result.saved,
 			};
 		});
 		return saved;
 	},
 
 	clearAllNotifications: () => {
-		const saved = persistNotifications([]);
-		set({ notifications: [], activeBanner: null, lastSaveError: !saved });
+		let saved = false;
+		set(state => {
+			const result = persistNotifications([], state);
+			saved = result.saved;
+			return {
+				notifications: [],
+				activeBanner: null,
+				storageCorrupted: result.corrupted,
+				lastSaveError: !result.saved,
+			};
+		});
 		return saved;
 	},
 
@@ -162,11 +197,13 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 		let saved = false;
 		set(state => {
 			const next = [item, ...state.notifications].slice(0, 30);
-			saved = persistNotifications(next);
+			const result = persistNotifications(next, state);
+			saved = result.saved;
 			return {
 				notifications: next,
 				activeBanner: shouldShowBanner ? item : state.activeBanner,
-				lastSaveError: !saved,
+				storageCorrupted: result.corrupted,
+				lastSaveError: !result.saved,
 			};
 		});
 

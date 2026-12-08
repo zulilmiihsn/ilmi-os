@@ -46,8 +46,14 @@ function getGridBounds(viewport: DesktopViewport): {
 	rows: number;
 	anchorRightX: number;
 } {
-	const safeW = Math.max(DESKTOP_ICON_WIDTH + DESKTOP_MARGIN_LEFT + DESKTOP_MARGIN_RIGHT, viewport.width);
-	const safeH = Math.max(DESKTOP_ICON_HEIGHT + DESKTOP_MARGIN_TOP + DESKTOP_MARGIN_BOTTOM, viewport.height);
+	const safeW = Math.max(
+		DESKTOP_ICON_WIDTH + DESKTOP_MARGIN_LEFT + DESKTOP_MARGIN_RIGHT,
+		viewport.width
+	);
+	const safeH = Math.max(
+		DESKTOP_ICON_HEIGHT + DESKTOP_MARGIN_TOP + DESKTOP_MARGIN_BOTTOM,
+		viewport.height
+	);
 	const minX = DESKTOP_MARGIN_LEFT;
 	const maxX = Math.max(minX, safeW - DESKTOP_MARGIN_RIGHT - DESKTOP_ICON_WIDTH);
 	const minY = DESKTOP_MARGIN_TOP;

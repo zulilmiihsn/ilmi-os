@@ -54,12 +54,19 @@ export function subscribePhotosChanged(listener: () => void): () => void {
 	};
 }
 
+const SAFE_RASTER_DATA_URL_RE = /^data:image\/(webp|jpeg|png|gif|avif);base64,/i;
+const SAFE_VIDEO_DATA_URL_RE = /^data:video\/(mp4|webm|ogg|quicktime);base64,/i;
+
 export function isSafePhotoUrl(url: string): boolean {
-	if (url.length === 0) return false;
-	if (url.startsWith('data:image/') || url.startsWith('data:video/') || url.startsWith('blob:')) {
+	if (url.length === 0 || /[\r\n<>"]/.test(url)) return false;
+	if (
+		SAFE_RASTER_DATA_URL_RE.test(url) ||
+		SAFE_VIDEO_DATA_URL_RE.test(url) ||
+		url.startsWith('blob:')
+	) {
 		return true;
 	}
-	return url.startsWith('/') && !url.startsWith('//');
+	return url.startsWith('/') && !url.startsWith('//') && !url.includes('..');
 }
 
 export function isValidStoredPhoto(value: unknown): value is StoredPhoto {

@@ -13,6 +13,7 @@ export const OS_BACKUP_ALLOWED_KEYS = [
 	'ilmi_mail_hidden_v1',
 	'ilmi_messages_v1',
 	'ilmi_music_liked_v1',
+	'ilmi_music_saved_tracks_v1',
 	'ilmi_phone_recents_v1',
 	'ilmi_phone_favorites_v1',
 	'ilmi_safari_history_v1',
@@ -29,9 +30,19 @@ export const OS_BACKUP_ALLOWED_KEYS = [
 	'ilmi:maps-places:v1',
 	'ilmi:spotlight-usage:v1',
 	'ilmi:weather-cities:v1',
+	'ilmi:weather-unit:v1',
 	'ilmi:reminders:v1',
 	'ilmi:desktop-positions:v1',
+	'ilmi:contacts:v1',
+	'ilmi:flappy:best:v1',
+	'ilmi:voicememos:v1',
 ] as const;
+
+/**
+ * Sensitive device-local keys cleared on factory reset but intentionally excluded
+ * from portable JSON backup exports (e.g., cloud Sync Key credentials).
+ */
+const OS_FACTORY_RESET_ONLY_KEYS = ['ilmi:cloud:identity:v1'] as const;
 
 export type OsBackupAllowedKey = (typeof OS_BACKUP_ALLOWED_KEYS)[number];
 
@@ -242,6 +253,9 @@ export function factoryResetOs(): boolean {
 
 	try {
 		for (const key of OS_BACKUP_ALLOWED_KEYS) {
+			storage.removeItem(key);
+		}
+		for (const key of OS_FACTORY_RESET_ONLY_KEYS) {
 			storage.removeItem(key);
 		}
 		return true;

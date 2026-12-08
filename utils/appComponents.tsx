@@ -16,7 +16,7 @@ export { isValidComponentName };
 const LoadingComponent = () => <div className="w-full h-full bg-white dark:bg-black" />;
 
 // Dynamic imports for code splitting
-const Calculator = dynamic(() => import('../components/Apps/Calculator'), {
+const Calculator = dynamic(() => import('../components/Apps/Calculator/Calculator'), {
 	loading: () => <LoadingComponent />,
 	ssr: false,
 });
@@ -26,7 +26,7 @@ const Notes = dynamic(() => import('../components/Apps/Notes/Notes'), {
 	ssr: false,
 });
 
-const Finder = dynamic(() => import('../components/Apps/Finder'), {
+const Finder = dynamic(() => import('../components/Apps/Finder/Finder'), {
 	loading: () => <LoadingComponent />,
 	ssr: false,
 });
@@ -36,12 +36,12 @@ const Files = dynamic(() => import('../components/Apps/Files/Files'), {
 	ssr: false,
 });
 
-const Terminal = dynamic(() => import('../components/Apps/Terminal'), {
+const Terminal = dynamic(() => import('../components/Apps/Terminal/Terminal'), {
 	loading: () => <LoadingComponent />,
 	ssr: false,
 });
 
-const Settings = dynamic(() => import('../components/Apps/Settings'), {
+const Settings = dynamic(() => import('../components/Apps/Settings/Settings'), {
 	loading: () => <LoadingComponent />,
 	ssr: false,
 });
@@ -56,12 +56,12 @@ const Clock = dynamic(() => import('../components/Apps/Clock/Clock'), {
 	ssr: false,
 });
 
-const Camera = dynamic(() => import('../components/Apps/Camera'), {
+const Camera = dynamic(() => import('../components/Apps/Camera/Camera'), {
 	loading: () => <LoadingComponent />,
 	ssr: false,
 });
 
-const Calendar = dynamic(() => import('../components/Apps/Calendar'), {
+const Calendar = dynamic(() => import('../components/Apps/Calendar/Calendar'), {
 	loading: () => <LoadingComponent />,
 	ssr: false,
 });
@@ -71,7 +71,7 @@ const Mail = dynamic(() => import('../components/Apps/Mail/Mail'), {
 	ssr: false,
 });
 
-const Maps = dynamic(() => import('../components/Apps/Maps'), {
+const Maps = dynamic(() => import('../components/Apps/Maps/Maps'), {
 	loading: () => <LoadingComponent />,
 	ssr: false,
 });

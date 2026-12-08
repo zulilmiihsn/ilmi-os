@@ -1,4 +1,4 @@
-import { hashPasscode } from '../../stores/settings';
+import { sha256Hex } from '../crypto';
 import { appStorage } from '../storage';
 
 export const ILMI_DOMAIN = 'ilmi.os';
@@ -94,7 +94,11 @@ export function isSafeSharedPhotoDataUrl(value: unknown): value is string {
 }
 
 export function sanitizePhotoCaption(raw: string): string {
-	return raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim().slice(0, MAX_SHARED_PHOTO_CAPTION);
+	return raw
+		.replace(CONTROL_CHARS_RE, '')
+		.replace(/\r?\n/g, ' ')
+		.trim()
+		.slice(0, MAX_SHARED_PHOTO_CAPTION);
 }
 
 export interface VisitorMapPin {
@@ -146,8 +150,14 @@ export interface SharePlaySession {
 	updatedAt: number;
 }
 
-function isSafeHttpsUrl(value: unknown): value is string {
-	return typeof value === 'string' && /^https:\/\//i.test(value) && value.length <= 1024;
+export function isSafeHttpsUrl(value: unknown): value is string {
+	if (typeof value !== 'string' || value.length === 0 || value.length > 1024) return false;
+	try {
+		const parsed = new URL(value);
+		return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+	} catch {
+		return false;
+	}
 }
 
 /** Validate an incoming SharePlay broadcast payload safely. */
@@ -188,8 +198,10 @@ export function parseSharePlaySession(payload: unknown): SharePlaySession | null
 		return null;
 	}
 	const rawHue = Array.isArray(t.hue) ? t.hue : [];
-	const h0 = typeof rawHue[0] === 'string' && /^#[0-9a-f]{3,8}$/i.test(rawHue[0]) ? rawHue[0] : '#fa2d48';
-	const h1 = typeof rawHue[1] === 'string' && /^#[0-9a-f]{3,8}$/i.test(rawHue[1]) ? rawHue[1] : '#ff6482';
+	const h0 =
+		typeof rawHue[0] === 'string' && /^#[0-9a-f]{3,8}$/i.test(rawHue[0]) ? rawHue[0] : '#fa2d48';
+	const h1 =
+		typeof rawHue[1] === 'string' && /^#[0-9a-f]{3,8}$/i.test(rawHue[1]) ? rawHue[1] : '#ff6482';
 
 	const track: SharePlayTrack = {
 		id: t.id.trim(),
@@ -215,7 +227,10 @@ export function parseSharePlaySession(payload: unknown): SharePlaySession | null
 }
 
 /** Drift-compensated playback position for late SharePlay joiners. */
-export function computeSyncedPosition(session: SharePlaySession, nowMs: number = Date.now()): number {
+export function computeSyncedPosition(
+	session: SharePlaySession,
+	nowMs: number = Date.now()
+): number {
 	if (!session.isPlaying) {
 		return Math.max(0, Math.min(session.track.durationSec, session.position));
 	}
@@ -273,7 +288,8 @@ export function buildDirectoryUsers(
 	for (const prof of profiles) {
 		const h = prof.handle.trim().toLowerCase();
 		if (!h || h === me) continue;
-		const safeAvatar = isSafeAvatarDataUrl(prof.avatarUrl) && prof.avatarUrl ? prof.avatarUrl : undefined;
+		const safeAvatar =
+			isSafeAvatarDataUrl(prof.avatarUrl) && prof.avatarUrl ? prof.avatarUrl : undefined;
 		const existing = merged.get(h);
 		if (existing) {
 			if (existing.displayName === h && prof.displayName.trim()) {
@@ -409,7 +425,11 @@ export function sanitizeMailBody(raw: string): string {
 }
 
 export function sanitizeSharedNoteTitle(raw: string): string {
-	return raw.replace(CONTROL_CHARS_RE, '').replace(/\r?\n/g, ' ').trim().slice(0, MAX_SHARED_NOTE_TITLE);
+	return raw
+		.replace(CONTROL_CHARS_RE, '')
+		.replace(/\r?\n/g, ' ')
+		.trim()
+		.slice(0, MAX_SHARED_NOTE_TITLE);
 }
 
 export function sanitizeSharedNoteContent(raw: string): string {
@@ -444,6 +464,8 @@ export function getCloudConfig(
 	}
 }
 
+const DEVICE_TOKEN_SALT = 'ilmi:passcode:v1:';
+
 /** Generate a 256-bit cryptographically random secret and hash it via SHA-256. */
 export function generateTokenHash(): string {
 	let entropy = '';
@@ -454,7 +476,7 @@ export function generateTokenHash(): string {
 	} else {
 		entropy = `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 	}
-	return hashPasscode(`cloud-device:${entropy}`);
+	return sha256Hex(`${DEVICE_TOKEN_SALT}cloud-device:${entropy}`);
 }
 
 const TOKEN_HASH_RE = /^[0-9a-f]{64}$/;
@@ -470,9 +492,50 @@ export function isValidCloudIdentity(value: unknown): value is CloudIdentity {
 	);
 }
 
+export type CloudIdentityLoadResult =
+	| { status: 'ok'; identity: CloudIdentity }
+	| { status: 'absent'; identity: null }
+	| { status: 'invalid'; identity: null }
+	| { status: 'unavailable'; identity: null };
+
+export function loadCloudIdentityResult(): CloudIdentityLoadResult {
+	if (typeof window === 'undefined') {
+		return { status: 'unavailable', identity: null };
+	}
+
+	let raw: string | null;
+	try {
+		const storage = window.localStorage;
+		if (!storage) {
+			return { status: 'unavailable', identity: null };
+		}
+		raw = storage.getItem(CLOUD_IDENTITY_STORAGE_KEY);
+	} catch {
+		return { status: 'unavailable', identity: null };
+	}
+
+	if (raw === null) {
+		return { status: 'absent', identity: null };
+	}
+
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			return { status: 'invalid', identity: null };
+		}
+		const envelope = parsed as { version?: unknown; data?: unknown };
+		if (envelope.version !== 1 || !isValidCloudIdentity(envelope.data)) {
+			return { status: 'invalid', identity: null };
+		}
+		return { status: 'ok', identity: envelope.data };
+	} catch {
+		return { status: 'invalid', identity: null };
+	}
+}
+
 export function loadCloudIdentity(): CloudIdentity | null {
-	const stored = appStorage.load<unknown>(CLOUD_IDENTITY_STORAGE_KEY, null);
-	return isValidCloudIdentity(stored) ? stored : null;
+	const result = loadCloudIdentityResult();
+	return result.status === 'ok' ? result.identity : null;
 }
 
 export function saveCloudIdentity(identity: CloudIdentity): boolean {
