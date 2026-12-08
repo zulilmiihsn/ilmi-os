@@ -6,9 +6,7 @@ import {
 	GROUND_HEIGHT,
 	PIPE_WIDTH,
 	PLAYABLE_HEIGHT,
-	getSkyTheme,
 	type FlappyState,
-	type SkyTheme,
 } from './flappyEngine';
 
 export interface FlappyParticle {
@@ -22,70 +20,173 @@ export interface FlappyParticle {
 	maxLife: number;
 }
 
-const SKY_PALETTES: Record<
-	SkyTheme,
-	{
-		top: string;
-		mid: string;
-		bottom: string;
-		cloud: string;
-		cityFar: string;
-		cityNear: string;
-		stars: boolean;
-	}
-> = {
-	day: {
-		top: '#0284c7',
-		mid: '#38bdf8',
-		bottom: '#bae6fd',
-		cloud: 'rgba(255, 255, 255, 0.72)',
-		cityFar: 'rgba(14, 116, 144, 0.25)',
-		cityNear: 'rgba(12, 74, 110, 0.32)',
-		stars: false,
-	},
-	sunset: {
-		top: '#1e1b4b',
-		mid: '#c2410c',
-		bottom: '#fdba74',
-		cloud: 'rgba(254, 215, 170, 0.55)',
-		cityFar: 'rgba(67, 20, 7, 0.35)',
-		cityNear: 'rgba(41, 15, 18, 0.45)',
-		stars: false,
-	},
-	night: {
-		top: '#090d1f',
-		mid: '#172554',
-		bottom: '#1e3a5f',
-		cloud: 'rgba(148, 163, 184, 0.24)',
-		cityFar: 'rgba(15, 23, 42, 0.5)',
-		cityNear: 'rgba(2, 6, 23, 0.65)',
-		stars: true,
-	},
-};
+type Rgba = readonly [number, number, number, number];
 
-const STARS = [
-	{ x: 34, y: 42, r: 1.3 },
-	{ x: 92, y: 28, r: 1.6 },
-	{ x: 146, y: 66, r: 1.1 },
-	{ x: 204, y: 34, r: 1.5 },
-	{ x: 268, y: 52, r: 1.2 },
-	{ x: 322, y: 26, r: 1.7 },
-	{ x: 64, y: 98, r: 1.2 },
-	{ x: 184, y: 112, r: 1.1 },
-	{ x: 298, y: 102, r: 1.4 },
+interface SkyKeyframe {
+	top: Rgba;
+	mid: Rgba;
+	bottom: Rgba;
+	cloud: Rgba;
+	cloudHighlight: Rgba;
+	cityFar: Rgba;
+	cityNear: Rgba;
+	starAlpha: number;
+	windowAlpha: number;
+	sunAlpha: number;
+	moonAlpha: number;
+}
+
+export interface SampledSkyPalette {
+	top: string;
+	mid: string;
+	bottom: string;
+	cloud: string;
+	cloudHighlight: string;
+	cityFar: string;
+	cityNear: string;
+	starAlpha: number;
+	windowAlpha: number;
+	sunAlpha: number;
+	moonAlpha: number;
+}
+
+// Keyframes ordered cyclically: 0 = day, 1 = sunset, 2 = night (wraps smoothly back to 0 = day)
+const SKY_KEYFRAMES: readonly [SkyKeyframe, SkyKeyframe, SkyKeyframe] = [
+	{
+		// Day
+		top: [2, 132, 199, 1],
+		mid: [56, 189, 248, 1],
+		bottom: [186, 230, 253, 1],
+		cloud: [255, 255, 255, 0.72],
+		cloudHighlight: [255, 255, 255, 0.92],
+		cityFar: [14, 116, 144, 0.2],
+		cityNear: [12, 74, 110, 0.3],
+		starAlpha: 0,
+		windowAlpha: 0,
+		sunAlpha: 0.9,
+		moonAlpha: 0,
+	},
+	{
+		// Golden Sunset
+		top: [30, 27, 75, 1],
+		mid: [194, 65, 12, 1],
+		bottom: [253, 186, 116, 1],
+		cloud: [254, 215, 170, 0.58],
+		cloudHighlight: [255, 237, 213, 0.78],
+		cityFar: [67, 20, 7, 0.32],
+		cityNear: [41, 15, 18, 0.52],
+		starAlpha: 0.2,
+		windowAlpha: 0.45,
+		sunAlpha: 0.75,
+		moonAlpha: 0.12,
+	},
+	{
+		// Starry Night
+		top: [9, 13, 31, 1],
+		mid: [23, 37, 84, 1],
+		bottom: [30, 58, 95, 1],
+		cloud: [148, 163, 184, 0.22],
+		cloudHighlight: [203, 213, 225, 0.32],
+		cityFar: [15, 23, 42, 0.48],
+		cityNear: [2, 6, 23, 0.72],
+		starAlpha: 0.92,
+		windowAlpha: 0.85,
+		sunAlpha: 0,
+		moonAlpha: 0.95,
+	},
 ];
 
-const SKYLINE_BLOCKS = [
-	{ x: 0, w: 32, h: 64 },
-	{ x: 34, w: 22, h: 96 },
-	{ x: 58, w: 40, h: 52 },
-	{ x: 102, w: 26, h: 110 },
-	{ x: 132, w: 34, h: 72 },
-	{ x: 170, w: 28, h: 88 },
-	{ x: 202, w: 46, h: 58 },
-	{ x: 252, w: 24, h: 104 },
-	{ x: 280, w: 36, h: 76 },
-	{ x: 320, w: 40, h: 62 },
+function positiveMod(value: number, period: number): number {
+	return ((value % period) + period) % period;
+}
+
+function lerp(a: number, b: number, t: number): number {
+	return a + (b - a) * t;
+}
+
+function lerpRgba(a: Rgba, b: Rgba, t: number): string {
+	const r = Math.round(lerp(a[0], b[0], t));
+	const g = Math.round(lerp(a[1], b[1], t));
+	const bl = Math.round(lerp(a[2], b[2], t));
+	const al = lerp(a[3], b[3], t);
+	if (al >= 0.999) return `rgb(${r}, ${g}, ${bl})`;
+	return `rgba(${r}, ${g}, ${bl}, ${al.toFixed(3)})`;
+}
+
+/**
+ * Samples a smoothly interpolated sky/city/cloud palette for any continuous `skyPhase`.
+ * 0 = Day, 1 = Sunset, 2 = Night, 3 = Day (periodic with smoothstep twilight blending).
+ */
+export function sampleSkyPalette(skyPhase: number): SampledSkyPalette {
+	const wrapped = positiveMod(skyPhase, SKY_KEYFRAMES.length);
+	const idxA = Math.floor(wrapped) % SKY_KEYFRAMES.length;
+	const idxB = (idxA + 1) % SKY_KEYFRAMES.length;
+	const rawT = wrapped - Math.floor(wrapped);
+	// Smoothstep easing prevents harsh linear corner inflection when transitions start/finish
+	const t = rawT * rawT * (3 - 2 * rawT);
+
+	const a = SKY_KEYFRAMES[idxA] ?? SKY_KEYFRAMES[0];
+	const b = SKY_KEYFRAMES[idxB] ?? SKY_KEYFRAMES[0];
+
+	return {
+		top: lerpRgba(a.top, b.top, t),
+		mid: lerpRgba(a.mid, b.mid, t),
+		bottom: lerpRgba(a.bottom, b.bottom, t),
+		cloud: lerpRgba(a.cloud, b.cloud, t),
+		cloudHighlight: lerpRgba(a.cloudHighlight, b.cloudHighlight, t),
+		cityFar: lerpRgba(a.cityFar, b.cityFar, t),
+		cityNear: lerpRgba(a.cityNear, b.cityNear, t),
+		starAlpha: lerp(a.starAlpha, b.starAlpha, t),
+		windowAlpha: lerp(a.windowAlpha, b.windowAlpha, t),
+		sunAlpha: lerp(a.sunAlpha, b.sunAlpha, t),
+		moonAlpha: lerp(a.moonAlpha, b.moonAlpha, t),
+	};
+}
+
+const STARS = [
+	{ x: 34, y: 42, r: 1.3, twinkle: 0.4 },
+	{ x: 92, y: 28, r: 1.6, twinkle: 1.7 },
+	{ x: 146, y: 66, r: 1.1, twinkle: 3.1 },
+	{ x: 204, y: 34, r: 1.5, twinkle: 4.4 },
+	{ x: 268, y: 52, r: 1.2, twinkle: 2.3 },
+	{ x: 322, y: 26, r: 1.7, twinkle: 5.2 },
+	{ x: 64, y: 98, r: 1.2, twinkle: 0.9 },
+	{ x: 184, y: 112, r: 1.1, twinkle: 3.8 },
+	{ x: 298, y: 102, r: 1.4, twinkle: 2.8 },
+];
+
+const FAR_CITY_PERIOD = 420;
+const FAR_SKYLINE_BLOCKS = [
+	{ x: 0, w: 38, h: 78 },
+	{ x: 42, w: 28, h: 118 },
+	{ x: 74, w: 48, h: 66 },
+	{ x: 126, w: 32, h: 136 },
+	{ x: 164, w: 40, h: 92 },
+	{ x: 208, w: 30, h: 112 },
+	{ x: 244, w: 52, h: 74 },
+	{ x: 302, w: 34, h: 128 },
+	{ x: 342, w: 44, h: 88 },
+	{ x: 390, w: 30, h: 102 },
+];
+
+const NEAR_CITY_PERIOD = 380;
+const NEAR_SKYLINE_BLOCKS = [
+	{ x: 6, w: 34, h: 52, cols: 2 },
+	{ x: 46, w: 26, h: 82, cols: 2 },
+	{ x: 78, w: 42, h: 44, cols: 3 },
+	{ x: 126, w: 30, h: 94, cols: 2 },
+	{ x: 162, w: 38, h: 62, cols: 3 },
+	{ x: 206, w: 28, h: 76, cols: 2 },
+	{ x: 242, w: 46, h: 48, cols: 3 },
+	{ x: 294, w: 32, h: 86, cols: 2 },
+	{ x: 332, w: 42, h: 58, cols: 3 },
+];
+
+const CLOUD_LAYERS = [
+	{ baseX: 48, y: 66, scale: 0.62, speed: 0.34, bobAmp: 2.2, bobFreq: 0.018, phase: 0.4 },
+	{ baseX: 215, y: 122, scale: 0.78, speed: 0.56, bobAmp: 3.0, bobFreq: 0.022, phase: 2.1 },
+	{ baseX: 115, y: 92, scale: 0.94, speed: 0.84, bobAmp: 3.6, bobFreq: 0.026, phase: 4.3 },
+	{ baseX: 332, y: 54, scale: 0.68, speed: 0.46, bobAmp: 2.6, bobFreq: 0.02, phase: 5.5 },
 ];
 
 export function spawnFlapParticles(x: number, y: number): FlappyParticle[] {
@@ -145,13 +246,20 @@ function drawCloud(
 	x: number,
 	y: number,
 	scale: number,
-	fill: string
+	fill: string,
+	highlight: string
 ) {
 	ctx.fillStyle = fill;
 	ctx.beginPath();
 	ctx.arc(x, y, 16 * scale, 0, Math.PI * 2);
 	ctx.arc(x + 15 * scale, y - 6 * scale, 19 * scale, 0, Math.PI * 2);
 	ctx.arc(x + 33 * scale, y, 15 * scale, 0, Math.PI * 2);
+	ctx.fill();
+
+	// Soft upper rim highlight for subtle volumetric depth
+	ctx.fillStyle = highlight;
+	ctx.beginPath();
+	ctx.arc(x + 14 * scale, y - 9 * scale, 11 * scale, Math.PI, Math.PI * 2);
 	ctx.fill();
 }
 
@@ -205,8 +313,8 @@ export function renderFlappyFrame(
 	viewWidth: number = GAME_WIDTH
 ): void {
 	const width = Math.max(1, viewWidth);
-	const theme = getSkyTheme(state.score);
-	const pal = SKY_PALETTES[theme];
+	const pal = sampleSkyPalette(state.skyPhase);
+	const cyclePos = positiveMod(state.skyPhase, SKY_KEYFRAMES.length);
 
 	// Sky gradient across full visible width
 	const skyGrad = ctx.createLinearGradient(0, 0, 0, PLAYABLE_HEIGHT);
@@ -216,42 +324,111 @@ export function renderFlappyFrame(
 	ctx.fillStyle = skyGrad;
 	ctx.fillRect(0, 0, width, PLAYABLE_HEIGHT);
 
-	// Tiled stars at night
-	if (pal.stars) {
-		ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-		for (let tileX = 0; tileX < width; tileX += GAME_WIDTH) {
+	// Soft Sun (sinks gently toward the horizon from Day -> Sunset)
+	if (pal.sunAlpha > 0.01) {
+		const sunProgress = Math.min(1.4, cyclePos);
+		const sunX = width * 0.78;
+		const sunY = 92 + sunProgress * 125;
+		const glow = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 64);
+		glow.addColorStop(0, `rgba(254, 249, 195, ${(0.85 * pal.sunAlpha).toFixed(3)})`);
+		glow.addColorStop(0.45, `rgba(253, 224, 71, ${(0.32 * pal.sunAlpha).toFixed(3)})`);
+		glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(sunX, sunY, 64, 0, Math.PI * 2);
+		ctx.fill();
+	}
+
+	// Soft Crescent Moon (rises gently during Night)
+	if (pal.moonAlpha > 0.01) {
+		const moonX = width * 0.76;
+		const moonY = 96;
+		const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 44);
+		moonGlow.addColorStop(0, `rgba(226, 232, 240, ${(0.4 * pal.moonAlpha).toFixed(3)})`);
+		moonGlow.addColorStop(1, 'rgba(226, 232, 240, 0)');
+		ctx.fillStyle = moonGlow;
+		ctx.beginPath();
+		ctx.arc(moonX, moonY, 44, 0, Math.PI * 2);
+		ctx.fill();
+
+		ctx.save();
+		ctx.globalAlpha = pal.moonAlpha;
+		ctx.fillStyle = '#f8fafc';
+		ctx.beginPath();
+		ctx.arc(moonX, moonY, 15, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = pal.top;
+		ctx.beginPath();
+		ctx.arc(moonX + 6, moonY - 4, 13, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+	}
+
+	// Twinkling stars (fade in smoothly during dusk -> night -> dawn)
+	if (pal.starAlpha > 0.01) {
+		const starDrift = positiveMod(state.skyOffset * 0.08, GAME_WIDTH);
+		for (let tileX = -starDrift; tileX < width + GAME_WIDTH; tileX += GAME_WIDTH) {
 			for (const star of STARS) {
+				const sx = tileX + star.x;
+				if (sx < -4 || sx > width + 4) continue;
+				const twinkle = 0.65 + 0.35 * Math.sin(state.skyOffset * 0.09 + star.twinkle);
+				ctx.fillStyle = `rgba(255, 255, 255, ${(pal.starAlpha * twinkle).toFixed(3)})`;
 				ctx.beginPath();
-				ctx.arc(tileX + star.x, star.y, star.r, 0, Math.PI * 2);
+				ctx.arc(sx, star.y, star.r, 0, Math.PI * 2);
 				ctx.fill();
 			}
 		}
 	}
 
-	// Parallax clouds tiled seamlessly across full viewport width
-	const cloudShift = state.skyOffset;
-	const cloudSpan = Math.max(GAME_WIDTH, width) + 90;
-	const cloudLayers = [
-		{ baseX: 60, y: 86, scale: 0.9, speed: 1 },
-		{ baseX: 220, y: 134, scale: 0.72, speed: 0.7 },
-		{ baseX: 330, y: 62, scale: 0.65, speed: 1.15 },
-	];
-	for (let tileX = 0; tileX < cloudSpan; tileX += GAME_WIDTH) {
-		for (const c of cloudLayers) {
-			const cx =
-				((((tileX + c.baseX - cloudShift * c.speed) % cloudSpan) + cloudSpan) % cloudSpan) - 45;
-			if (cx < width + 60) {
-				drawCloud(ctx, cx, c.y, c.scale, pal.cloud);
-			}
+	// Multi-depth dynamic clouds (independent seamless wrapping per layer + gentle vertical bob)
+	const cloudTileCount = Math.ceil((width + 180) / GAME_WIDTH);
+	const cloudSpan = cloudTileCount * GAME_WIDTH + 120;
+	for (let tile = 0; tile < cloudTileCount; tile += 1) {
+		const tileX = tile * GAME_WIDTH;
+		for (const c of CLOUD_LAYERS) {
+			const cx = positiveMod(tileX + c.baseX - state.skyOffset * c.speed, cloudSpan) - 60;
+			if (cx > width + 60) continue;
+			const cy = c.y + Math.sin(state.skyOffset * c.bobFreq + c.phase + tile * 1.3) * c.bobAmp;
+			drawCloud(ctx, cx, cy, c.scale, pal.cloud, pal.cloudHighlight);
 		}
 	}
 
-	// Parallax distant skyline tiled edge-to-edge
-	const cityShift = (state.skyOffset * 0.5) % GAME_WIDTH;
+	// Far parallax city skyline (slower layer, seamless tile period)
+	const farShift = positiveMod(state.skyOffset * 0.26, FAR_CITY_PERIOD);
 	ctx.fillStyle = pal.cityFar;
-	for (let offset = -cityShift; offset < width; offset += GAME_WIDTH) {
-		for (const b of SKYLINE_BLOCKS) {
+	for (let offset = -farShift; offset < width; offset += FAR_CITY_PERIOD) {
+		for (const b of FAR_SKYLINE_BLOCKS) {
 			ctx.fillRect(offset + b.x, PLAYABLE_HEIGHT - b.h, b.w, b.h);
+		}
+	}
+
+	// Near parallax city skyline (faster foreground silhouettes + twilight windows)
+	const nearShift = positiveMod(state.skyOffset * 0.52, NEAR_CITY_PERIOD);
+	ctx.fillStyle = pal.cityNear;
+	for (let offset = -nearShift; offset < width; offset += NEAR_CITY_PERIOD) {
+		for (const b of NEAR_SKYLINE_BLOCKS) {
+			ctx.fillRect(offset + b.x, PLAYABLE_HEIGHT - b.h, b.w, b.h);
+		}
+	}
+
+	if (pal.windowAlpha > 0.02) {
+		ctx.fillStyle = `rgba(253, 224, 71, ${(0.55 * pal.windowAlpha).toFixed(3)})`;
+		for (let offset = -nearShift; offset < width; offset += NEAR_CITY_PERIOD) {
+			for (let bi = 0; bi < NEAR_SKYLINE_BLOCKS.length; bi += 1) {
+				const b = NEAR_SKYLINE_BLOCKS[bi];
+				if (!b) continue;
+				const topY = PLAYABLE_HEIGHT - b.h;
+				for (let wy = topY + 8; wy < PLAYABLE_HEIGHT - 12; wy += 12) {
+					for (let col = 0; col < b.cols; col += 1) {
+						// Deterministic lit pattern so windows stay steady without flickering
+						if ((bi * 7 + wy * 3 + col * 5) % 4 === 0) continue;
+						const wx = offset + b.x + 6 + col * 10;
+						if (wx + 4 < offset + b.x + b.w - 3) {
+							ctx.fillRect(wx, wy, 4, 5);
+						}
+					}
+				}
+			}
 		}
 	}
 

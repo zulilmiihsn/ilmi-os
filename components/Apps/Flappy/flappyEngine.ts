@@ -45,6 +45,8 @@ export interface FlappyState {
 	nextPipeId: number;
 	groundOffset: number;
 	skyOffset: number;
+	/** Continuous monotonic sky phase (0=day, 1=sunset, 2=night, 3=day...) for smooth twilight transitions. */
+	skyPhase: number;
 	score: number;
 	elapsedMs: number;
 	flashAlpha: number;
@@ -90,6 +92,7 @@ export function createInitialFlappyState(): FlappyState {
 		nextPipeId: 1,
 		groundOffset: 0,
 		skyOffset: 0,
+		skyPhase: 0,
 		score: 0,
 		elapsedMs: 0,
 		flashAlpha: 0,
@@ -172,7 +175,8 @@ export function stepFlappyGame(
 				birdAngle: Math.cos(nextWing) * 0.08,
 				wingPhase: nextWing,
 				groundOffset: (state.groundOffset + BASE_PIPE_SPEED * 0.65 * dt) % 24,
-				skyOffset: (state.skyOffset + 18 * dt) % GAME_WIDTH,
+				// Monotonic offset avoids modulo jump artifacts across parallax layers with different speeds.
+				skyOffset: state.skyOffset + 18 * dt,
 			},
 			scored: false,
 			died: false,
@@ -185,6 +189,7 @@ export function stepFlappyGame(
 
 	if (state.phase === 'gameover') {
 		const nextFlash = Math.max(0, state.flashAlpha - dt * 2.8);
+		const nextSkyOffset = state.skyOffset + 6 * dt;
 		const groundedY = PLAYABLE_HEIGHT - BIRD_VISUAL_RADIUS;
 		if (state.birdY < groundedY) {
 			const nextVy = Math.min(MAX_FALL_SPEED, state.birdVy + GRAVITY * dt);
@@ -195,20 +200,18 @@ export function stepFlappyGame(
 					birdY: nextY,
 					birdVy: nextVy,
 					birdAngle: Math.min(Math.PI / 2, state.birdAngle + dt * 5),
+					skyOffset: nextSkyOffset,
 					flashAlpha: nextFlash,
 				},
 				scored: false,
 				died: false,
 			};
 		}
-		if (nextFlash !== state.flashAlpha) {
-			return {
-				state: { ...state, flashAlpha: nextFlash },
-				scored: false,
-				died: false,
-			};
-		}
-		return { state, scored: false, died: false };
+		return {
+			state: { ...state, skyOffset: nextSkyOffset, flashAlpha: nextFlash },
+			scored: false,
+			died: false,
+		};
 	}
 
 	// Active playing tick
@@ -265,6 +268,14 @@ export function stepFlappyGame(
 		}
 	}
 
+	const targetSkyPhase = Math.floor(Math.max(0, nextScore) / 10);
+	const skyDiff = targetSkyPhase - state.skyPhase;
+	const nextSkyPhase =
+		Math.abs(skyDiff) < 0.0005
+			? targetSkyPhase
+			: state.skyPhase + skyDiff * (1 - Math.exp(-dt * 1.45));
+	const parallaxRate = 20 + (speed - BASE_PIPE_SPEED) * 0.28;
+
 	return {
 		state: {
 			phase: died ? 'gameover' : 'playing',
@@ -275,7 +286,8 @@ export function stepFlappyGame(
 			pipes: movedPipes,
 			nextPipeId,
 			groundOffset: (state.groundOffset + speed * dt) % 24,
-			skyOffset: (state.skyOffset + 22 * dt) % GAME_WIDTH,
+			skyOffset: state.skyOffset + parallaxRate * dt,
+			skyPhase: nextSkyPhase,
 			score: nextScore,
 			elapsedMs: state.elapsedMs + dt * 1000,
 			flashAlpha: died ? 0.65 : Math.max(0, state.flashAlpha - dt * 3),

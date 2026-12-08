@@ -18,6 +18,8 @@ import {
 	type FlappyPipe,
 } from './flappyEngine';
 
+import { sampleSkyPalette } from './flappyRenderer';
+
 describe('flappyEngine', () => {
 	it('starts in ready state and transitions to playing on first flap', () => {
 		const initial = createInitialFlappyState();
@@ -106,5 +108,44 @@ describe('flappyEngine', () => {
 		const step = stepFlappyGame(started, 0.03, () => 0.5, 720);
 		expect(step.state.pipes.length).toBe(1);
 		expect(step.state.pipes[0]?.x).toBeGreaterThanOrEqual(720);
+	});
+
+	it('advances skyOffset monotonically without wrapping snaps and blends skyPhase smoothly', () => {
+		let state = {
+			...applyFlap(createInitialFlappyState()),
+			birdY: 220,
+			birdVy: 0,
+			skyOffset: GAME_WIDTH - 1,
+			score: 10,
+			skyPhase: 0,
+			pipes: [
+				{
+					id: 1,
+					x: GAME_WIDTH + 200,
+					gapY: 220,
+					gapHeight: 140,
+					passed: false,
+				},
+			],
+		};
+
+		const step1 = stepFlappyGame(state, 0.05, () => 0.5);
+		state = step1.state;
+		// Monotonic skyOffset crosses GAME_WIDTH without jumping back to 0
+		expect(state.skyOffset).toBeGreaterThan(GAME_WIDTH);
+		// skyPhase eases gradually instead of snapping straight from 0 to 1
+		expect(state.skyPhase).toBeGreaterThan(0);
+		expect(state.skyPhase).toBeLessThan(0.25);
+
+		// Palette interpolates smoothly across day (0) -> sunset (1) -> night (2) -> day (3)
+		const day = sampleSkyPalette(0);
+		const duskMid = sampleSkyPalette(0.5);
+		const night = sampleSkyPalette(2);
+		const nextDay = sampleSkyPalette(3);
+		expect(day.starAlpha).toBe(0);
+		expect(duskMid.starAlpha).toBeGreaterThan(0);
+		expect(duskMid.starAlpha).toBeLessThan(night.starAlpha);
+		expect(night.moonAlpha).toBeGreaterThan(0.9);
+		expect(nextDay.top).toBe(day.top);
 	});
 });
