@@ -569,37 +569,47 @@ export default function Compass() {
 	}, [tilt, pitch]);
 
 	const pagerIndicator = (
-		<nav
-			aria-label="Compass view switcher"
-			className="ios-glass-pill-dark inline-flex items-center gap-1 rounded-full p-1"
+		<div
+			onPointerDown={handlePagerSwipeDown}
+			onPointerUp={handlePagerSwipeUp}
+			onPointerCancel={handlePagerSwipeCancel}
+			className="relative z-20 shrink-0 px-5 pt-3 pb-safe ios-floating-dock-inset flex justify-center"
 		>
-			<button
-				type="button"
-				aria-label="Compass mode"
-				aria-pressed={mode === 'compass'}
-				onClick={() => switchMode('compass')}
-				className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-all active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
-					mode === 'compass'
-						? 'ios-glass-tab-active-dark text-white'
-						: 'text-white/75 hover:text-white'
-				}`}
+			<nav
+				aria-label="Compass view switcher"
+				className="ios-glass-pill-dark relative grid grid-cols-2 w-[196px] rounded-full p-1"
 			>
-				Compass
-			</button>
-			<button
-				type="button"
-				aria-label="Level mode"
-				aria-pressed={mode === 'level'}
-				onClick={() => switchMode('level')}
-				className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-all active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
-					mode === 'level'
-						? 'ios-glass-tab-active-dark text-white'
-						: 'text-white/75 hover:text-white'
-				}`}
-			>
-				Level
-			</button>
-		</nav>
+				<span
+					aria-hidden="true"
+					className="ios-glass-tab-active-dark pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+					style={{
+						transform: mode === 'level' ? 'translate3d(100%, 0, 0)' : 'translate3d(0%, 0, 0)',
+					}}
+				/>
+				<button
+					type="button"
+					aria-label="Compass mode"
+					aria-pressed={mode === 'compass'}
+					onClick={() => switchMode('compass')}
+					className={`relative z-10 py-1.5 rounded-full text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
+						mode === 'compass' ? 'text-white' : 'text-white/75 hover:text-white'
+					}`}
+				>
+					Compass
+				</button>
+				<button
+					type="button"
+					aria-label="Level mode"
+					aria-pressed={mode === 'level'}
+					onClick={() => switchMode('level')}
+					className={`relative z-10 py-1.5 rounded-full text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
+						mode === 'level' ? 'text-white' : 'text-white/75 hover:text-white'
+					}`}
+				>
+					Level
+				</button>
+			</nav>
+		</div>
 	);
 
 	return (
@@ -608,13 +618,14 @@ export default function Compass() {
 			{mode === 'level' && (
 				<div
 					aria-hidden="true"
-					className={`pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+					className={`pointer-events-none absolute inset-0 z-0 overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
 						isLevelGreen ? 'bg-[#30d158]' : 'bg-black'
 					}`}
 				>
 					<div
-						className="w-[220vmax] h-[220vmax] flex flex-col"
-						style={{ transform: `rotate(${tilt}deg)` }}
+						data-level-horizon="true"
+						className="absolute left-1/2 top-1/2 w-[250vmax] h-[250vmax] flex flex-col"
+						style={{ transform: `translate(-50%, -50%) rotate(${tilt}deg)` }}
 					>
 						<div
 							className={`flex-1 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -660,7 +671,7 @@ export default function Compass() {
 			)}
 
 			{mode === 'compass' ? (
-				<>
+				<div className="flex-1 min-h-0 flex flex-col justify-between">
 					{/* Compass Rose Centerpiece — pure OLED black void above */}
 					<main className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 pt-[max(env(safe-area-inset-top),48px)]">
 						<CompassDial
@@ -679,12 +690,12 @@ export default function Compass() {
 						/>
 					</main>
 
-					{/* Bottom Telemetry Readout + Liquid Glass Switcher (horizontal swipe switches to Level) */}
+					{/* Bottom Telemetry Readout (horizontal swipe switches to Level) */}
 					<footer
 						onPointerDown={handlePagerSwipeDown}
 						onPointerUp={handlePagerSwipeUp}
 						onPointerCancel={handlePagerSwipeCancel}
-						className="relative z-10 shrink-0 flex flex-col items-center text-center px-5 pb-safe ios-floating-dock-inset"
+						className="relative z-10 shrink-0 flex flex-col items-center text-center px-5 pb-1"
 					>
 						<div
 							className="tabular-nums tracking-tight leading-none text-white"
@@ -753,10 +764,8 @@ export default function Compass() {
 									: 'Elevation Unavailable'}
 							</div>
 						</div>
-
-						<div className="mt-4">{pagerIndicator}</div>
 					</footer>
-				</>
+				</div>
 			) : (
 				/* Authentic Apple Spirit Level Mode */
 				<div
@@ -772,7 +781,7 @@ export default function Compass() {
 					onPointerUp={handleLevelPointerUp}
 					onPointerCancel={handleLevelPointerUp}
 					onKeyDown={handleLevelKeyDown}
-					className="flex-1 relative z-10 flex flex-col justify-between touch-none cursor-ew-resize overflow-hidden focus-visible:outline-none"
+					className="flex-1 min-h-0 relative z-10 flex flex-col justify-between touch-none cursor-ew-resize overflow-hidden focus-visible:outline-none"
 				>
 					{/* Centered Giant Tilt Readout */}
 					<div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-[max(env(safe-area-inset-top),48px)]">
@@ -785,9 +794,9 @@ export default function Compass() {
 						</div>
 					</div>
 
-					{/* Bottom Interactive Tilt Slider Control + Liquid Glass Switcher */}
+					{/* Bottom Interactive Tilt Slider Control */}
 					<div
-						className="relative z-20 shrink-0 px-5 pb-safe ios-floating-dock-inset flex flex-col items-center gap-3"
+						className="relative z-20 shrink-0 px-5 pb-1 flex flex-col items-center gap-3"
 						onPointerDown={event => event.stopPropagation()}
 					>
 						<div className="ios-glass-pill-dark w-full max-w-[320px] rounded-full px-4 py-2.5 flex items-center gap-3">
@@ -827,18 +836,12 @@ export default function Compass() {
 						>
 							{levelActive ? 'Aligned 0°' : 'Reset to 0°'}
 						</button>
-
-						<div
-							onPointerDown={handlePagerSwipeDown}
-							onPointerUp={handlePagerSwipeUp}
-							onPointerCancel={handlePagerSwipeCancel}
-							className="mt-0.5 w-full flex justify-center"
-						>
-							{pagerIndicator}
-						</div>
 					</div>
 				</div>
 			)}
+
+			{/* Persistent Liquid Glass Mode Switcher — fixed geometry across Compass & Level */}
+			{pagerIndicator}
 		</div>
 	);
 }

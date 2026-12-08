@@ -115,10 +115,35 @@ test.describe('iOS stock apps (Contacts, Voice Memos, Compass)', () => {
 		await unlockBtn.click();
 		await expect(unlockBtn).toBeHidden();
 
-		// Switch to Level page via classic 2-dot pager and adjust tilt back to 0°.
+		// Switcher pill must stay anchored at the exact same coordinates across Compass & Level modes.
+		const switcher = compass.getByRole('navigation', { name: 'Compass view switcher' });
+		const compassSwitcherBox = await switcher.boundingBox();
+		expect(compassSwitcherBox).not.toBeNull();
+
+		// Switch to Level page via segmented switcher and adjust tilt back to 0°.
 		await compass.getByRole('button', { name: 'Level mode' }).click();
 		const levelSlider = compass.getByRole('slider', { name: 'Spirit level tilt angle' });
 		await expect(levelSlider).toBeVisible();
+		const horizonCheck = await compass.evaluate(el => {
+			const horizon = el.querySelector<HTMLElement>('[data-level-horizon="true"]');
+			const rect = el.getBoundingClientRect();
+			const diag = Math.hypot(rect.width, rect.height);
+			return {
+				width: horizon?.offsetWidth ?? 0,
+				height: horizon?.offsetHeight ?? 0,
+				diag,
+			};
+		});
+		expect(horizonCheck.width).toBeGreaterThan(horizonCheck.diag);
+		expect(horizonCheck.height).toBeGreaterThan(horizonCheck.diag);
+		const levelSwitcherBox = await switcher.boundingBox();
+		expect(levelSwitcherBox).not.toBeNull();
+		if (compassSwitcherBox && levelSwitcherBox) {
+			expect(Math.abs(levelSwitcherBox.x - compassSwitcherBox.x)).toBeLessThan(0.5);
+			expect(Math.abs(levelSwitcherBox.y - compassSwitcherBox.y)).toBeLessThan(0.5);
+			expect(Math.abs(levelSwitcherBox.width - compassSwitcherBox.width)).toBeLessThan(0.5);
+			expect(Math.abs(levelSwitcherBox.height - compassSwitcherBox.height)).toBeLessThan(0.5);
+		}
 		await levelSlider.focus();
 		await levelSlider.press('Shift+ArrowRight');
 		await expect(levelSlider).not.toHaveAttribute('aria-valuenow', '0');

@@ -1082,63 +1082,65 @@ export default function Weather() {
 						</div>
 					</main>
 
-					{/* iOS 26/27 Liquid Glass Floating Weather Pill Bar (overlays scrollable forecast) */}
-					<footer className="pb-safe ios-floating-dock-inset absolute bottom-0 inset-x-0 z-20 pointer-events-none flex @xl:hidden flex-col px-4 pt-1.5 select-none">
-						<div className="ios-glass-pill-dark pointer-events-auto h-[52px] rounded-full flex items-center justify-between px-4">
-							<button
-								type="button"
-								onClick={handleRefresh}
-								aria-label="Refresh weather"
-								className="w-10 h-10 -ml-1.5 rounded-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-all"
-							>
-								<RefreshCw
-									className={`w-[21px] h-[21px] ${isRefreshingActive ? 'animate-spin' : ''}`}
-									aria-hidden="true"
-								/>
-							</button>
+					{/* iOS 26 Split Atmospheric Liquid Glass Weather Controls (overlays scrollable forecast) */}
+					<footer className="pb-safe ios-floating-dock-inset absolute bottom-0 inset-x-0 z-20 pointer-events-none flex @xl:hidden items-center justify-between px-5 pt-6 bg-gradient-to-t from-black/32 via-black/12 to-transparent select-none">
+						<button
+							type="button"
+							onClick={handleRefresh}
+							aria-label="Refresh weather"
+							className="pointer-events-auto w-11 h-11 rounded-full bg-white/16 hover:bg-white/24 active:bg-white/30 backdrop-blur-xl backdrop-saturate-150 border border-white/28 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.45),0_4px_14px_rgba(0,0,0,0.16)] flex items-center justify-center text-white/95 hover:text-white active:scale-[0.94] transition-[transform,background-color] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+						>
+							<RefreshCw
+								className={`w-[19px] h-[19px] ${isRefreshingActive ? 'animate-spin' : ''}`}
+								aria-hidden="true"
+							/>
+						</button>
 
-							<div className="flex items-center gap-1.5" role="tablist" aria-label="Saved cities">
-								{cities.map((city, idx) => {
-									const isSelected = activeCity?.id === city.id;
-									return (
-										<button
-											key={city.id}
-											type="button"
-											role="tab"
-											aria-selected={isSelected}
-											aria-label={city.name}
-											onClick={() => handleSelectCity(city.id)}
-											className="p-1 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-full"
-										>
-											{idx === 0 ? (
-												<Navigation
-													aria-hidden="true"
-													className={`w-[9px] h-[9px] transition-colors duration-200 ${
-														isSelected ? 'text-white fill-white' : 'text-white/40 fill-white/40'
-													}`}
-												/>
-											) : (
-												<span
-													aria-hidden="true"
-													className={`block rounded-full transition-all duration-200 ${
-														isSelected ? 'w-[7px] h-[7px] bg-white' : 'w-[6px] h-[6px] bg-white/35'
-													}`}
-												/>
-											)}
-										</button>
-									);
-								})}
-							</div>
-
-							<button
-								type="button"
-								onClick={() => setMobileListOpen(true)}
-								aria-label="Manage cities"
-								className="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-all"
-							>
-								<List className="w-[22px] h-[22px]" aria-hidden="true" />
-							</button>
+						<div
+							className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/14 backdrop-blur-xl backdrop-saturate-150 border border-white/22 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35),0_4px_14px_rgba(0,0,0,0.14)]"
+							role="tablist"
+							aria-label="Saved cities"
+						>
+							{cities.map((city, idx) => {
+								const isSelected = activeCity?.id === city.id;
+								return (
+									<button
+										key={city.id}
+										type="button"
+										role="tab"
+										aria-selected={isSelected}
+										aria-label={city.name}
+										onClick={() => handleSelectCity(city.id)}
+										className="p-1 flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-full"
+									>
+										{idx === 0 ? (
+											<Navigation
+												aria-hidden="true"
+												className={`w-[9px] h-[9px] transition-colors duration-200 ${
+													isSelected ? 'text-white fill-white' : 'text-white/45 fill-white/45'
+												}`}
+											/>
+										) : (
+											<span
+												aria-hidden="true"
+												className={`block rounded-full transition-all duration-200 ${
+													isSelected ? 'w-[7px] h-[7px] bg-white' : 'w-[6px] h-[6px] bg-white/40'
+												}`}
+											/>
+										)}
+									</button>
+								);
+							})}
 						</div>
+
+						<button
+							type="button"
+							onClick={() => setMobileListOpen(true)}
+							aria-label="Manage cities"
+							className="pointer-events-auto w-11 h-11 rounded-full bg-white/16 hover:bg-white/24 active:bg-white/30 backdrop-blur-xl backdrop-saturate-150 border border-white/28 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.45),0_4px_14px_rgba(0,0,0,0.16)] flex items-center justify-center text-white/95 hover:text-white active:scale-[0.94] transition-[transform,background-color] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+						>
+							<List className="w-[20px] h-[20px]" aria-hidden="true" />
+						</button>
 					</footer>
 						</>
 					)}

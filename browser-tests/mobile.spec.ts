@@ -230,6 +230,11 @@ test.describe('mobile shell', () => {
 		await page.getByRole('button', { name: 'Open Notification Center' }).click();
 		const ncDialog = page.getByRole('dialog', { name: 'Notification Center' });
 		await expect(ncDialog).toBeVisible({ timeout: 5000 });
+		await expect
+			.poll(async () => ncDialog.evaluate(el => Math.abs(el.getBoundingClientRect().top)), {
+				timeout: 3000,
+			})
+			.toBeLessThan(1);
 		const notifCards = ncDialog.locator('[data-notification-id]');
 		await expect(notifCards.first()).toBeVisible({ timeout: 5000 });
 		const beforeCount = await notifCards.count();
@@ -245,7 +250,21 @@ test.describe('mobile shell', () => {
 		}
 		await expect(notifCards).toHaveCount(beforeCount - 1, { timeout: 3000 });
 
-		await ncDialog.getByRole('button', { name: 'Clear All' }).click();
+		const clearBtn = ncDialog.getByRole('button', { name: 'Clear All' });
+		await expect(clearBtn).toBeVisible();
+		const clearStyle = await clearBtn.evaluate(el => {
+			const s = getComputedStyle(el);
+			return {
+				bg: s.backgroundColor,
+				bf:
+					s.backdropFilter ||
+					(s as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter ||
+					'',
+			};
+		});
+		expect(clearStyle.bg).toMatch(/(255,\s*255,\s*255|oklab\((?:0\.99\d*|1(?:\.0+)?)\b)/);
+		expect(clearStyle.bf).toContain('blur');
+		await clearBtn.click();
 		await expect(ncDialog.getByText('No Older Notifications')).toBeVisible({ timeout: 3000 });
 	});
 

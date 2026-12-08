@@ -16,7 +16,8 @@ interface NotificationListProps {
 }
 
 const DISMISS_DURATION_MS = 280;
-const CLEAR_ALL_STAGGER_MS = 40;
+const CLEAR_ALL_SLIDE_MS = 340;
+const CLEAR_ALL_STAGGER_MS = 65;
 const SWIPE_DISMISS_PX = 68;
 
 const isSafeLocalIcon = (icon: unknown): icon is string =>
@@ -87,7 +88,7 @@ export default function NotificationList({
 		triggerHaptic('light');
 		setIsClearingAll(true);
 		const totalWait =
-			DISMISS_DURATION_MS + Math.min(notifications.length - 1, 5) * CLEAR_ALL_STAGGER_MS;
+			CLEAR_ALL_SLIDE_MS + Math.min(notifications.length - 1, 6) * CLEAR_ALL_STAGGER_MS + 40;
 		const timer = setTimeout(() => {
 			timersRef.current.delete(timer);
 			onClearAll();
@@ -125,40 +126,42 @@ export default function NotificationList({
 	return (
 		<div className="flex-1 w-full max-w-md mx-auto px-4 py-3 overflow-y-auto overflow-x-hidden">
 			<div
-				className="flex items-center justify-between px-1 pb-2.5"
+				className="flex items-center justify-between px-1 pt-1 pb-3"
 				style={{
 					transition: 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease',
 					transform: isOpen && !isClearingAll ? 'translateY(0)' : 'translateY(-12px)',
 					opacity: isOpen && !isClearingAll ? 1 : 0,
 				}}
 			>
-				<span className="text-white/95 text-sm font-semibold tracking-tight [text-shadow:0_1px_3px_rgba(0,0,0,0.45)]">
+				<span className="text-white/95 text-[21px] font-normal tracking-[-0.015em] leading-tight [text-shadow:0_1px_8px_rgba(0,0,0,0.32)]">
 					Notification Center
 				</span>
 				<button
 					type="button"
 					tabIndex={isOpen ? 0 : -1}
+					aria-label="Clear All"
 					onClick={handleAnimatedClearAll}
-					className="ios-glass-pill-dark text-xs font-medium active:scale-95 text-white/95 px-3 py-1 rounded-full transition-transform duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
+					className="bg-white/72 hover:bg-white/84 active:bg-white/90 text-gray-900 border-white/55 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.65),0_2px_10px_rgba(0,0,0,0.12)] dark:bg-[#1e1e20]/58 dark:hover:bg-[#1e1e20]/72 dark:active:bg-[#1e1e20]/80 dark:text-white/95 dark:border-white/18 dark:shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.22),0_2px_10px_rgba(0,0,0,0.24)] backdrop-blur-xl backdrop-saturate-150 border text-[13px] font-medium active:scale-[0.96] px-3.5 py-1.5 rounded-full transition-[transform,background-color] duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
 				>
-					Clear All
+					Clear
 				</button>
 			</div>
 
 			<div>
 				{notifications.map((item, idx) => {
 					const exitDir = dismissingIds.get(item.id);
-					const isExiting = isClearingAll || Boolean(exitDir);
+					const isSingleDismissing = Boolean(exitDir) && !isClearingAll;
+					const isExiting = isClearingAll || isSingleDismissing;
 					const isDraggingThis = dragState?.id === item.id;
 					const dragDx = isDraggingThis ? dragState.dx : 0;
-					const exitDelayMs = isClearingAll ? Math.min(idx, 5) * CLEAR_ALL_STAGGER_MS : 0;
+					const exitDelayMs = isClearingAll ? Math.min(idx, 6) * CLEAR_ALL_STAGGER_MS : 0;
 					const enterDelayMs = isOpen ? Math.min(180, 40 + idx * 35) : 0;
 
-					const exitTranslateX = exitDir === 'right' || isClearingAll ? 160 : -160;
+					const exitTranslateX = exitDir === 'right' || isClearingAll ? '115%' : '-115%';
 					const cardTransform = isDraggingThis
 						? `translate3d(${dragDx}px, 0, 0)`
 						: isExiting
-							? `translate3d(${exitTranslateX}px, 0, 0) scale(0.95)`
+							? `translate3d(${exitTranslateX}, 0, 0)`
 							: isOpen
 								? 'translate3d(0, 0, 0) scale(1)'
 								: 'translate3d(0, -16px, 0) scale(0.96)';
@@ -171,19 +174,27 @@ export default function NotificationList({
 								? 1
 								: 0;
 
+					const cardTransition = isDraggingThis
+						? 'none'
+						: isClearingAll
+							? `transform ${CLEAR_ALL_SLIDE_MS}ms cubic-bezier(0.32, 0.72, 0, 1) ${exitDelayMs}ms, opacity 220ms ease-in ${exitDelayMs + 100}ms`
+							: isSingleDismissing
+								? `transform ${DISMISS_DURATION_MS}ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease-in 60ms`
+								: `transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) ${enterDelayMs}ms, opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1) ${enterDelayMs}ms`;
+
 					return (
 						<div
 							key={item.id}
 							style={{
 								display: 'grid',
-								gridTemplateRows: isExiting ? '0fr' : '1fr',
-								marginBottom: isExiting ? 0 : 12,
-								transition:
-									'grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
-								transitionDelay: isExiting ? `${exitDelayMs}ms` : '0ms',
+								gridTemplateRows: isSingleDismissing ? '0fr' : '1fr',
+								marginBottom: isSingleDismissing ? 0 : 12,
+								transition: isSingleDismissing
+									? 'grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1) 0.08s, margin-bottom 0.22s cubic-bezier(0.22, 1, 0.36, 1) 0.08s'
+									: 'none',
 							}}
 						>
-							<div className="overflow-hidden">
+							<div className={isSingleDismissing ? 'overflow-hidden' : 'overflow-visible'}>
 								<div
 									data-notification-id={item.id}
 									onDragStart={e => e.preventDefault()}
@@ -225,16 +236,9 @@ export default function NotificationList({
 										pointerStartRef.current = null;
 										setDragState(null);
 									}}
-									className="relative bg-white/82 dark:bg-[#242426]/84 backdrop-blur-md border border-white/40 dark:border-white/15 text-gray-900 dark:text-white rounded-[20px] shadow-[0_6px_20px_rgba(0,0,0,0.16)] touch-pan-y select-none"
+									className="relative bg-white/70 dark:bg-[#1e1e20]/62 backdrop-blur-xl backdrop-saturate-150 border border-white/45 dark:border-white/16 text-gray-900 dark:text-white rounded-[22px] shadow-[0_6px_22px_rgba(0,0,0,0.16)] touch-pan-y select-none"
 									style={{
-										transition: isDraggingThis
-											? 'none'
-											: 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1)',
-										transitionDelay: isDraggingThis
-											? '0ms'
-											: isExiting
-												? `${exitDelayMs}ms`
-												: `${enterDelayMs}ms`,
+										transition: cardTransition,
 										transform: cardTransform,
 										opacity: cardOpacity,
 									}}
@@ -250,7 +254,7 @@ export default function NotificationList({
 												handleAnimatedDismiss(item.id, 'left');
 											}
 										}}
-										className="w-full flex items-center gap-3 px-3.5 py-3 text-left bg-transparent border-0 cursor-pointer rounded-[20px] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
+										className="w-full flex items-center gap-3 px-3.5 py-3 text-left bg-transparent border-0 cursor-pointer rounded-[22px] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
 									>
 										{/* Modern iOS Left-Aligned Squircle App Icon */}
 										<div className="w-[38px] h-[38px] relative rounded-[9px] overflow-hidden bg-black/10 dark:bg-white/15 flex items-center justify-center shrink-0 shadow-xs">

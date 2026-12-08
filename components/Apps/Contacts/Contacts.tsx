@@ -535,7 +535,7 @@ export default function Contacts() {
 									setConfirmDeleteId(null);
 									setVideoNotice(null);
 								}}
-								className="ios-glass-pill-dark inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
+								className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
 							>
 								<ChevronLeft aria-hidden="true" className="w-4 h-4 -ml-0.5" />
 								<span>Contacts</span>
@@ -549,7 +549,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => openEditModal(contact)}
-							className="ios-glass-pill-dark px-3.5 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
+							className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] px-3.5 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
 						>
 							Edit
 						</button>
@@ -588,7 +588,7 @@ export default function Contacts() {
 									dispatchOpenApp('messages');
 								}
 							}}
-							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
+							className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<MessageCircle aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">message</span>
@@ -596,7 +596,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => dispatchOpenApp('phone')}
-							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
+							className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<Phone aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">call</span>
@@ -604,7 +604,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={handleVideoAction}
-							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
+							className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<Video aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">video</span>
@@ -617,7 +617,7 @@ export default function Contacts() {
 							}}
 							className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] transition ${
 								hasEmail
-									? 'ios-glass-pill-dark active:scale-[0.98]'
+									? 'bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] active:scale-[0.98]'
 									: 'bg-white/[0.1] opacity-45 cursor-not-allowed'
 							}`}
 						>
@@ -813,7 +813,7 @@ export default function Contacts() {
 							<button
 								type="button"
 								onClick={() => setMobileView('list')}
-								className="ios-glass-pill-dark inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
+								className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] inline-flex items-center gap-0.5 pl-2 pr-3 py-1.5 rounded-full active:scale-[0.98] text-[15px] font-medium text-white transition"
 							>
 								<ChevronLeft aria-hidden="true" className="w-4 h-4 -ml-0.5" />
 								<span>Contacts</span>
@@ -823,7 +823,7 @@ export default function Contacts() {
 								iLmi Cloud Directory
 							</span>
 						)}
-						<span className="ios-glass-pill-dark inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium text-white">
+						<span className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium text-white">
 							<span
 								aria-hidden="true"
 								className={`w-2 h-2 rounded-full ${user.online ? 'bg-emerald-400' : 'bg-white/50'}`}
@@ -860,7 +860,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => openMessagesTo(addr)}
-							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
+							className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<MessageCircle aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">message</span>
@@ -868,7 +868,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => openMailTo(addr)}
-							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
+							className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							<Mail aria-hidden="true" className="w-5 h-5 text-white" />
 							<span className="text-[11px] font-medium text-white/95">mail</span>
@@ -876,7 +876,7 @@ export default function Contacts() {
 						<button
 							type="button"
 							onClick={() => handleSaveCloudUserToContacts(user)}
-							className="ios-glass-pill-dark flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
+							className="bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)] flex flex-col items-center justify-center gap-1 py-2.5 px-1.5 rounded-[14px] active:scale-[0.98] transition"
 						>
 							{alreadySaved ? (
 								<Check aria-hidden="true" className="w-5 h-5 text-white" />
