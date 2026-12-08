@@ -1,5 +1,5 @@
-import { loadFileSystem, formatFileSize } from '../../../utils/fileSystem';
-import { loadPhotos, PHOTO_STORAGE_KEY } from '../../../utils/photoStorage';
+import { loadFileSystem, formatFileSize } from '@/utils/fileSystem';
+import { loadPhotos, PHOTO_STORAGE_KEY } from '@/utils/photoStorage';
 
 export interface StorageCategory {
 	id: 'files' | 'photos' | 'notes' | 'other';
@@ -64,15 +64,20 @@ export function computeStorageBreakdown(): StorageBreakdown {
 		const rawNotes = localStorage.getItem(NOTES_KEY);
 		notesBytes = utf16Bytes(rawNotes);
 		if (rawNotes) {
-			const parsed: unknown = JSON.parse(rawNotes);
-			if (Array.isArray(parsed)) {
-				notesCount = parsed.length;
-			} else if (
-				typeof parsed === 'object' &&
-				parsed !== null &&
-				Array.isArray((parsed as { data?: unknown }).data)
-			) {
-				notesCount = (parsed as { data: unknown[] }).data.length;
+			try {
+				const parsed: unknown = JSON.parse(rawNotes);
+				if (Array.isArray(parsed)) {
+					notesCount = parsed.length;
+				} else if (
+					typeof parsed === 'object' &&
+					parsed !== null &&
+					Array.isArray((parsed as { data?: unknown }).data)
+				) {
+					notesCount = (parsed as { data: unknown[] }).data.length;
+				}
+			} catch {
+				// Preserve actual stored byte size even when notes JSON is corrupted.
+				notesCount = 0;
 			}
 		}
 	} catch {

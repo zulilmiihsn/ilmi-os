@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef, memo } from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
-import { formatIlmiAddress, type DirectoryUser } from '../../../utils/ilmiCloud/protocol';
-import type { CloudStatus } from '../../../stores/cloud';
+import { triggerHaptic } from '@/utils/haptic';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { formatIlmiAddress, type DirectoryUser } from '@/utils/ilmiCloud/protocol';
+import type { CloudStatus } from '@/stores/cloud';
 
 type SendResult = boolean | { ok: boolean; error?: string };
 
@@ -199,7 +199,9 @@ function ComposeModal({
 						/>
 					</div>
 					{directoryUsers.length > 0 && (
-						<div className={`flex items-center gap-1.5 flex-wrap px-4 py-2 border-b ${separatorClass}`}>
+						<div
+							className={`flex items-center gap-1.5 flex-wrap px-4 py-2 border-b ${separatorClass}`}
+						>
 							<span className="text-[11px] text-gray-500 dark:text-gray-400">People:</span>
 							{directoryUsers.slice(0, 10).map(peer => {
 								const address = formatIlmiAddress(peer.handle);
@@ -225,7 +227,9 @@ function ComposeModal({
 							})}
 						</div>
 					)}
-					<div className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b ${separatorClass}`}>
+					<div
+						className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b ${separatorClass}`}
+					>
 						<div className="flex items-center min-w-0">
 							<span className="text-gray-500 dark:text-gray-400 w-16 shrink-0">From:</span>
 							<span className="text-gray-500 dark:text-gray-400 truncate">

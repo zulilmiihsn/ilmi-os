@@ -10,7 +10,7 @@ import {
 	type StyleSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { VisitorMapPin } from '../../../utils/ilmiCloud/protocol';
+import type { VisitorMapPin } from '@/utils/ilmiCloud/protocol';
 import {
 	TILE_SIZE,
 	clampZoom,
@@ -100,6 +100,7 @@ export function MapViewport({
 	const baseStyleRef = useRef<StyleSpecification | null>(null);
 	const styleLoadedRef = useRef(false);
 	const appliedThemeKeyRef = useRef<string | null>(null);
+	const pendingAutoZoomRef = useRef<number | null>(null);
 	const isUserInteractingRef = useRef(false);
 
 	const [webglFailed, setWebglFailed] = useState(false);
@@ -116,6 +117,9 @@ export function MapViewport({
 		active: false,
 	});
 
+	const themeRef = useRef({ darkMode, mapStyle });
+	themeRef.current = { darkMode, mapStyle };
+
 	const routePropsRef = useRef({ routeOrigin, selectedPlace, showDirections, darkMode, mapStyle });
 	routePropsRef.current = { routeOrigin, selectedPlace, showDirections, darkMode, mapStyle };
 
@@ -123,8 +127,13 @@ export function MapViewport({
 	callbacksRef.current = { onMoveCenter, onChangeZoom };
 
 	const syncRouteLayer = useCallback((map: MapLibreMap) => {
-		const { routeOrigin: ro, selectedPlace: sp, showDirections: sd, darkMode: dm, mapStyle: ms } =
-			routePropsRef.current;
+		const {
+			routeOrigin: ro,
+			selectedPlace: sp,
+			showDirections: sd,
+			darkMode: dm,
+			mapStyle: ms,
+		} = routePropsRef.current;
 		const data = buildRouteGeoJson(ro, sp, sd);
 		const existing = map.getSource(ROUTE_SOURCE_ID) as GeoJSONSource | undefined;
 		if (existing) {
@@ -172,11 +181,15 @@ export function MapViewport({
 			if (disposed) return;
 			baseStyleRef.current = baseStyle;
 
-			const initialThemeKey = `${darkMode ? 'dark' : 'light'}:${mapStyle}`;
+			const { darkMode: currentDarkMode, mapStyle: currentMapStyle } = themeRef.current;
+			const initialThemeKey = `${currentDarkMode ? 'dark' : 'light'}:${currentMapStyle}`;
 			appliedThemeKeyRef.current = initialThemeKey;
 			const styleSpec = baseStyle
-				? buildAppleMapsStyle(baseStyle, { darkMode, mapStyle })
-				: buildRasterFallbackStyle(mapStyle);
+				? buildAppleMapsStyle(baseStyle, {
+						darkMode: currentDarkMode,
+						mapStyle: currentMapStyle,
+					})
+				: buildRasterFallbackStyle(currentMapStyle);
 
 			try {
 				setWorkerUrl('/maplibre-gl-worker.js');
@@ -284,8 +297,14 @@ export function MapViewport({
 		const z = map.getZoom();
 		const sameCenter =
 			Math.abs(c.lat - center.lat) < 0.0003 && Math.abs(c.lng - center.lon) < 0.0003;
-		const sameZoom = Math.abs(z - zoom) < 0.08;
+		const matchesPendingAutoZoom =
+			pendingAutoZoomRef.current !== null && Math.abs(zoom - pendingAutoZoomRef.current) < 0.08;
+		if (matchesPendingAutoZoom) {
+			pendingAutoZoomRef.current = null;
+		}
+		const sameZoom = matchesPendingAutoZoom || Math.abs(z - zoom) < 0.08;
 		if (sameCenter && sameZoom) return;
+		pendingAutoZoomRef.current = null;
 		map.easeTo({
 			center: [center.lon, center.lat],
 			zoom,
@@ -300,12 +319,21 @@ export function MapViewport({
 		const targetPitch = viewMode === '3D' ? 58 : 0;
 		const targetBearing = viewMode === '3D' ? -15 : 0;
 		const currentZoom = map.getZoom();
+		const nextZoom = viewMode === '3D' && currentZoom < 14.8 ? 15 : currentZoom;
+		if (nextZoom !== currentZoom) {
+			pendingAutoZoomRef.current = nextZoom;
+		} else {
+			pendingAutoZoomRef.current = null;
+		}
 		map.easeTo({
 			pitch: targetPitch,
 			bearing: targetBearing,
-			zoom: viewMode === '3D' && currentZoom < 14.8 ? 15 : currentZoom,
+			zoom: nextZoom,
 			duration: 600,
 		});
+		if (nextZoom !== currentZoom) {
+			callbacksRef.current.onChangeZoom(nextZoom);
+		}
 	}, [viewMode, webglFailed]);
 
 	// Snap north-up when Compass reset button is tapped
@@ -328,7 +356,14 @@ export function MapViewport({
 		const map = mapRef.current;
 		if (!map || webglFailed || !styleLoadedRef.current) return;
 		syncRouteLayer(map);
-	}, [routeOrigin.lat, routeOrigin.lon, selectedPlace, showDirections, webglFailed, syncRouteLayer]);
+	}, [
+		routeOrigin.lat,
+		routeOrigin.lon,
+		selectedPlace,
+		showDirections,
+		webglFailed,
+		syncRouteLayer,
+	]);
 
 	// Project coordinates using MapLibre (tracks pan, zoom, 3D pitch & rotation) or fallback math
 	const projectLatLon = useCallback(
@@ -371,8 +406,7 @@ export function MapViewport({
 			pt: projectLatLon(pin.lat, pin.lon),
 		}))
 		.filter(
-			({ pt }) =>
-				pt.x >= -64 && pt.x <= size.width + 64 && pt.y >= -64 && pt.y <= size.height + 64
+			({ pt }) => pt.x >= -64 && pt.x <= size.width + 64 && pt.y >= -64 && pt.y <= size.height + 64
 		);
 
 	// Fallback drag/wheel handlers (active only when WebGL is unavailable)
@@ -415,9 +449,7 @@ export function MapViewport({
 
 	const isDarkExplore = darkMode && mapStyle === 'explore';
 	const attributionText =
-		mapStyle === 'satellite'
-			? '© Esri, Maxar · World Imagery'
-			: '© OpenFreeMap · OpenStreetMap';
+		mapStyle === 'satellite' ? '© Esri, Maxar · World Imagery' : '© OpenFreeMap · OpenStreetMap';
 
 	return (
 		<div
@@ -435,9 +467,7 @@ export function MapViewport({
 			} ${darkMode || mapStyle === 'satellite' ? 'bg-[#162030]' : 'bg-[#f3f2ec]'}`}
 		>
 			{/* Native WebGL Vector MapLibre GL Canvas (Apple Maps Light / Dark / Hybrid 3D) */}
-			{!webglFailed && (
-				<div ref={mapHostRef} className="absolute inset-0 w-full h-full" />
-			)}
+			{!webglFailed && <div ref={mapHostRef} className="absolute inset-0 w-full h-full" />}
 
 			{/* Graceful Raster Fallback Layer (only rendered if WebGL is unavailable) */}
 			{webglFailed && (

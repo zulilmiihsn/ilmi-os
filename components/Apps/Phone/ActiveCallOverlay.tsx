@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Grid3x3, Mic, MicOff, PhoneOff, Plus, User, Video, Volume2 } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
-import { useDarkStatusBar } from '../../../utils/hooks/useDarkStatusBar';
+import { triggerHaptic } from '@/utils/haptic';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useDarkStatusBar } from '@/utils/hooks/useDarkStatusBar';
 import { formatCallDuration } from './recents';
 
 interface ActiveCallOverlayProps {
@@ -73,7 +73,9 @@ export default function ActiveCallOverlay({
 					>
 						<span
 							className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
-								muted ? 'bg-white text-[#121622]' : 'ios-glass-circle-dark text-white hover:brightness-110'
+								muted
+									? 'bg-white text-[#121622]'
+									: 'ios-glass-circle-dark text-white hover:brightness-110'
 							}`}
 						>
 							{muted ? (
@@ -109,7 +111,9 @@ export default function ActiveCallOverlay({
 					>
 						<span
 							className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
-								speaker ? 'bg-white text-[#121622]' : 'ios-glass-circle-dark text-white hover:brightness-110'
+								speaker
+									? 'bg-white text-[#121622]'
+									: 'ios-glass-circle-dark text-white hover:brightness-110'
 							}`}
 						>
 							<Volume2 aria-hidden="true" size={24} />

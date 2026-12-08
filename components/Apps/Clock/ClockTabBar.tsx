@@ -1,7 +1,7 @@
 'use client';
 
 import { memo } from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 
 type TabType = 'world' | 'alarms' | 'stopwatch' | 'timers';
 
@@ -111,7 +111,13 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 							strokeWidth="2.1"
 							strokeLinecap="round"
 						/>
-						<circle cx="12" cy="13" r="7.5" fill="currentColor" mask="url(#clock-tab-stopwatch-mask)" />
+						<circle
+							cx="12"
+							cy="13"
+							r="7.5"
+							fill="currentColor"
+							mask="url(#clock-tab-stopwatch-mask)"
+						/>
 					</svg>
 				) : (
 					<svg
@@ -136,12 +142,7 @@ function ClockTabBar({ activeTab, onTabChange }: ClockTabBarProps) {
 						<defs>
 							<mask id="clock-tab-timer-mask">
 								<rect width="24" height="24" fill="white" />
-								<path
-									d="M12 8.2V13"
-									stroke="black"
-									strokeWidth="2.1"
-									strokeLinecap="round"
-								/>
+								<path d="M12 8.2V13" stroke="black" strokeWidth="2.1" strokeLinecap="round" />
 							</mask>
 						</defs>
 						<path

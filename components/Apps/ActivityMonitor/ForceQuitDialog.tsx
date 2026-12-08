@@ -11,12 +11,7 @@ export interface ForceQuitDialogProps {
 	onConfirm: () => void;
 }
 
-export function ForceQuitDialog({
-	process,
-	dialogRef,
-	onCancel,
-	onConfirm,
-}: ForceQuitDialogProps) {
+export function ForceQuitDialog({ process, dialogRef, onCancel, onConfirm }: ForceQuitDialogProps) {
 	return (
 		<div
 			className="absolute inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-[2px] p-4"

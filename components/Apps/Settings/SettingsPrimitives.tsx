@@ -20,8 +20,8 @@ import {
 	Wifi,
 	type LucideIcon,
 } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
-import { isImageWallpaper } from '../../../stores/settings';
+import { triggerHaptic } from '@/utils/haptic';
+import { isImageWallpaper } from '@/stores/settings';
 
 export const SETTINGS_THEME = {
 	light: {
@@ -35,7 +35,8 @@ export const SETTINGS_THEME = {
 		bg: 'bg-black',
 		text: 'text-white',
 		textSecondary: 'text-[#8e8e93]',
-		sectionBg: 'bg-[#1c1c1e] @xl:bg-white/[0.05] border border-white/[0.06] @xl:border-white/[0.08]',
+		sectionBg:
+			'bg-[#1c1c1e] @xl:bg-white/[0.05] border border-white/[0.06] @xl:border-white/[0.08]',
 		separator: 'border-[#38383a] @xl:border-white/[0.08]',
 	},
 };
@@ -73,7 +74,9 @@ export const Section = ({
 }) => {
 	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
 	return (
-		<div className={`mb-5 mx-4 sm:mx-6 md:max-w-2xl md:mx-auto @xl:mx-0 @xl:max-w-none @xl:mb-5 ${className}`}>
+		<div
+			className={`mb-5 mx-4 sm:mx-6 md:max-w-2xl md:mx-auto @xl:mx-0 @xl:max-w-none @xl:mb-5 ${className}`}
+		>
 			{title && (
 				<h2
 					className={`text-[12px] uppercase @xl:normal-case mb-1.5 pl-4 @xl:pl-1 @xl:text-[13px] @xl:font-semibold font-normal tracking-wide @xl:tracking-normal transition-colors ${theme.textSecondary} ${darkMode ? '@xl:text-white/85' : '@xl:text-black/80'}`}
@@ -81,7 +84,9 @@ export const Section = ({
 					{title}
 				</h2>
 			)}
-			<div className={`${theme.sectionBg} rounded-[12px] @xl:rounded-[10px] overflow-hidden transition-colors`}>
+			<div
+				className={`${theme.sectionBg} rounded-[12px] @xl:rounded-[10px] overflow-hidden transition-colors`}
+			>
 				{children}
 			</div>
 			{footer && (
@@ -149,7 +154,11 @@ export const ListItem = ({
 				<div
 					className={`w-[29px] h-[29px] @xl:w-6 @xl:h-6 rounded-[7px] @xl:rounded-[6px] flex items-center justify-center ${iconColor} text-white shadow-xs shrink-0 text-sm`}
 				>
-					{icon ? icon : ItemIcon ? <ItemIcon aria-hidden="true" size={15} className="@xl:w-[13px] @xl:h-[13px]" /> : null}
+					{icon ? (
+						icon
+					) : ItemIcon ? (
+						<ItemIcon aria-hidden="true" size={15} className="@xl:w-[13px] @xl:h-[13px]" />
+					) : null}
 				</div>
 			</div>
 
@@ -158,11 +167,15 @@ export const ListItem = ({
 				className={`flex-1 flex items-center justify-between py-2.5 @xl:py-2.5 pr-3.5 border-b min-w-0 ${!isLast && showSeparator ? theme.separator : 'border-transparent'} ${isLastDesktop ? '@xl:border-transparent' : ''} transition-colors`}
 			>
 				<div className="min-w-0 pr-2">
-					<span className={`block text-[16px] @xl:text-[13px] ${theme.text} font-normal truncate tracking-[-0.01em]`}>
+					<span
+						className={`block text-[16px] @xl:text-[13px] ${theme.text} font-normal truncate tracking-[-0.01em]`}
+					>
 						{label}
 					</span>
 					{subtitle && (
-						<span className={`block text-[12px] @xl:text-[11px] ${theme.textSecondary} mt-0.5 leading-snug`}>
+						<span
+							className={`block text-[12px] @xl:text-[11px] ${theme.textSecondary} mt-0.5 leading-snug`}
+						>
 							{subtitle}
 						</span>
 					)}
@@ -171,7 +184,9 @@ export const ListItem = ({
 				<div className="flex items-center gap-1.5 shrink-0">
 					{children}
 					{value && (
-						<span className={`${theme.textSecondary} text-[15px] @xl:text-[13px] max-w-[140px] truncate`}>
+						<span
+							className={`${theme.textSecondary} text-[15px] @xl:text-[13px] max-w-[140px] truncate`}
+						>
 							{value}
 						</span>
 					)}
@@ -202,11 +217,7 @@ export const Toggle = ({
 }) => (
 	<div
 		className={`w-[51px] h-[31px] @xl:w-[38px] @xl:h-[22px] rounded-full p-[2px] flex items-center cursor-pointer transition-colors duration-300 ease-in-out ${
-			checked
-				? 'bg-ios-green @xl:bg-ios-blue'
-				: darkMode
-					? 'bg-[#39393d]'
-					: 'bg-[#e9e9ea]'
+			checked ? 'bg-ios-green @xl:bg-ios-blue' : darkMode ? 'bg-[#39393d]' : 'bg-[#e9e9ea]'
 		}`}
 		onClick={e => {
 			e.stopPropagation();
@@ -271,44 +282,3 @@ export const WallpaperOption = ({
 		)}
 	</button>
 );
-
-export const ProfileHeader = ({
-	darkMode,
-	onClick,
-}: {
-	darkMode: boolean;
-	onClick?: () => void;
-}) => {
-	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
-
-	return (
-		<button
-			type="button"
-			onClick={() => {
-				if (onClick) {
-					triggerHaptic('light');
-					onClick();
-				}
-			}}
-			className="w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] md:w-full md:max-w-2xl mx-4 sm:mx-6 md:mx-auto mb-6 flex items-center gap-4 px-4 py-3 text-left rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/5 dark:border-white/10 cursor-pointer active:scale-[0.99] transition-all"
-		>
-			<div className="relative shrink-0">
-				<div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-br from-ios-blue to-ios-indigo text-white text-xl font-bold shadow-md">
-					U
-				</div>
-			</div>
-			<div className="flex-1 min-w-0">
-				<h2 className={`text-lg font-semibold tracking-tight ${theme.text}`}>User</h2>
-				<p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-					Apple ID, iCloud+, Media &amp; Purchases
-				</p>
-			</div>
-			<ChevronRight
-				aria-hidden="true"
-				size={15}
-				strokeWidth={2.2}
-				className="text-[#c7c7cc] dark:text-[#545458]"
-			/>
-		</button>
-	);
-};

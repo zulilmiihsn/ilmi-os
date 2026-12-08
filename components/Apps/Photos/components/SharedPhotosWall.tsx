@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { Check, Download, Globe, Heart, Monitor, Trash2 } from 'lucide-react';
-import { useCloudStore } from '../../../../stores/cloud';
-import { useSettingsStore } from '../../../../stores/settings';
-import { appendPhoto } from '../../../../utils/photoStorage';
-import { generateId } from '../../../../utils/id';
-import { triggerHaptic } from '../../../../utils/haptic';
-import type { SharedPhotoRecord } from '../../../../utils/ilmiCloud/protocol';
+import { useCloudStore } from '@/stores/cloud';
+import { useSettingsStore } from '@/stores/settings';
+import { appendPhoto } from '@/utils/photoStorage';
+import { generateId } from '@/utils/id';
+import { triggerHaptic } from '@/utils/haptic';
+import type { SharedPhotoRecord } from '@/utils/ilmiCloud/protocol';
 import { formatPhotoDateTime } from '../photoHelpers';
 
 export default function SharedPhotosWall() {
@@ -183,7 +183,11 @@ export default function SharedPhotosWall() {
 												title="Delete"
 												className="w-9 h-9 @xl:w-auto @xl:h-auto @xl:p-1.5 flex items-center justify-center rounded-full @xl:rounded-md text-ios-red hover:bg-ios-red/10 active:scale-95 transition-all"
 											>
-												<Trash2 aria-hidden="true" size={15} className="@xl:w-[13px] @xl:h-[13px]" />
+												<Trash2
+													aria-hidden="true"
+													size={15}
+													className="@xl:w-[13px] @xl:h-[13px]"
+												/>
 											</button>
 										)}
 									</div>

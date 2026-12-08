@@ -1,20 +1,20 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useSettingsStore } from '../../../stores/settings';
-import { useNotificationsStore } from '../../../stores/notifications';
+import { useSettingsStore } from '@/stores/settings';
+import { useNotificationsStore } from '@/stores/notifications';
 import {
 	CLOUD_MESSAGES_EVENT,
 	MESSAGES_DM_EVENT,
 	consumePendingMessagesDmTo,
 	useCloudStore,
-} from '../../../stores/cloud';
+} from '@/stores/cloud';
 import {
 	buildDirectoryUsers,
 	parseIlmiAddress,
 	type TapbackKind,
-} from '../../../utils/ilmiCloud/protocol';
-import { triggerHaptic } from '../../../utils/haptic';
+} from '@/utils/ilmiCloud/protocol';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	addIncomingMessage,
 	addMessage,
@@ -31,14 +31,10 @@ import { ConversationListView } from './ConversationListView';
 import { ChatView } from './ChatView';
 import { LoungeView } from './LoungeView';
 
-type View =
-	| { name: 'list' }
-	| { name: 'chat'; id: string }
-	| { name: 'new' }
-	| { name: 'lounge' };
+type View = { name: 'list' } | { name: 'chat'; id: string } | { name: 'new' } | { name: 'lounge' };
 
 export default function Messages() {
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
 	const cloudHandle = useCloudStore(s => s.handle);
 	const cloudConfigured = useCloudStore(s => s.configured);
 	const onlinePeers = useCloudStore(s => s.onlinePeers);
@@ -188,7 +184,7 @@ export default function Messages() {
 		if (cloudPeer) {
 			if (!cloudConfigured) {
 				setRecipientError(
-					'Configure NEXT_PUBLIC_SUPABASE_URL & ANON_KEY to message live @ilmi.os users.'
+					'Live @ilmi.os messaging is unavailable because cloud sync is not configured.'
 				);
 				return;
 			}
@@ -245,11 +241,7 @@ export default function Messages() {
 	const desktopActive =
 		view.name === 'lounge' ? null : (active ?? (view.name === 'list' ? (convos[0] ?? null) : null));
 	const selectedConvoId =
-		view.name === 'chat'
-			? view.id
-			: view.name === 'list'
-				? (convos[0]?.id ?? null)
-				: null;
+		view.name === 'chat' ? view.id : view.name === 'list' ? (convos[0]?.id ?? null) : null;
 	const visible = useMemo(() => filterConversations(convos, query), [convos, query]);
 	const directoryUsers = useMemo(
 		() => buildDirectoryUsers(onlinePeers, directory, cloudHandle),
@@ -340,7 +332,11 @@ export default function Messages() {
 					{/* Left pane: Conversation list (full width on < @xl in list view, persistent 256px sidebar on @xl:) */}
 					<div
 						className={`${
-							view.name === 'list' ? (returningToList ? 'flex ios-push-left' : 'flex') : 'hidden @xl:flex'
+							view.name === 'list'
+								? returningToList
+									? 'flex ios-push-left'
+									: 'flex'
+								: 'hidden @xl:flex'
 						} relative flex-col w-full @xl:w-[256px] @xl:shrink-0 h-full overflow-hidden ${
 							darkMode
 								? '@xl:bg-[#161618] @xl:border-r @xl:border-white/10'

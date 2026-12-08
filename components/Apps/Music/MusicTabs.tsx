@@ -214,11 +214,7 @@ export function SearchTab({
 					className="flex items-center gap-2"
 				>
 					<div className="flex-1 flex items-center rounded-[12px] @xl:rounded-lg px-3 h-10 @xl:h-8 bg-[#767680]/12 dark:bg-[#767680]/24 transition-colors">
-						<SearchIcon
-							aria-hidden="true"
-							size={15}
-							className="text-[#8e8e93] mr-2 shrink-0"
-						/>
+						<SearchIcon aria-hidden="true" size={15} className="text-[#8e8e93] mr-2 shrink-0" />
 						<input
 							id="music-search-input"
 							name="music-search-query"

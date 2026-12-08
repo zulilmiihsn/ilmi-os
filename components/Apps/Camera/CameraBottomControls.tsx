@@ -3,7 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { Image as ImageIcon, RefreshCw } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import { CameraMode } from './types';
 
 interface CameraBottomControlsProps {

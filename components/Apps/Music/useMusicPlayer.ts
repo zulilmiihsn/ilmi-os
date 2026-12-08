@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
-import { useNowPlayingStore, type MusicControlAction } from '../../../stores/nowPlaying';
-import { useCloudStore } from '../../../stores/cloud';
+import { triggerHaptic } from '@/utils/haptic';
+import { useNowPlayingStore, type MusicControlAction } from '@/stores/nowPlaying';
+import { useCloudStore } from '@/stores/cloud';
 import {
 	computeSyncedPosition,
 	type SharePlaySession,
 	type SharePlayTrack,
-} from '../../../utils/ilmiCloud/protocol';
+} from '@/utils/ilmiCloud/protocol';
 import {
 	DEFAULT_LIBRARY_TRACKS,
 	buildQueue,
@@ -24,13 +24,13 @@ import {
 	type DemoTrack,
 	type RepeatMode,
 } from './library';
+import { getEnginePosition, playTrack, setEngineVolume, stopPlayback } from './audioEngine';
 
 // Shared across window reopens in the same session to avoid burning iTunes rate limits.
 const appleMusicSearchCache = createCatalogCache();
 // Track session local blob URLs across window close/reopen so active background tracks
 // stay playable while superseded ones are still cleanly revoked.
 const trackedLocalBlobUrls = new Set<string>();
-import { getEnginePosition, playTrack, setEngineVolume, stopPlayback } from './audioEngine';
 
 export function useMusicPlayer() {
 	const [localTracks, setLocalTracks] = useState<DemoTrack[]>([]);
@@ -135,6 +135,7 @@ export function useMusicPlayer() {
 	const likedCorruptedRef = useRef(false);
 	const playToken = useRef(0);
 	const searchSeq = useRef(0);
+	const searchAbortRef = useRef<AbortController | null>(null);
 	const stateRef = useRef({ queue, qi, repeat });
 	stateRef.current = { queue, qi, repeat };
 	const advanceRef = useRef(() => {});
@@ -188,6 +189,8 @@ export function useMusicPlayer() {
 		}
 		return () => {
 			mountedRef.current = false;
+			searchAbortRef.current?.abort();
+			searchAbortRef.current = null;
 			// Keep audio playing in the background like real iOS so Dynamic Island & Control Center stay live!
 			const latestStore = useNowPlayingStore.getState();
 			latestStore.setPlayerMounted(false);
@@ -312,11 +315,15 @@ export function useMusicPlayer() {
 		} else if (!isAdding) {
 			nextSaved = savedTracks.filter(t => t.id !== id);
 		}
-		if (nextSaved !== savedTracks && !saveSavedTracks(nextSaved)) {
+		const savedChanged = nextSaved !== savedTracks;
+		if (savedChanged && !saveSavedTracks(nextSaved)) {
 			setPersistError(true);
 			return;
 		}
 		if (!saveLiked(nextLiked)) {
+			if (savedChanged) {
+				saveSavedTracks(savedTracks);
+			}
 			setPersistError(true);
 			return;
 		}
@@ -373,6 +380,8 @@ export function useMusicPlayer() {
 
 	const searchAppleMusic = useCallback(async (rawTerm: string) => {
 		const term = rawTerm.trim();
+		searchAbortRef.current?.abort();
+		searchAbortRef.current = null;
 		if (!term) {
 			setCatalogTracks([]);
 			setCatalogError(null);
@@ -387,14 +396,17 @@ export function useMusicPlayer() {
 			return;
 		}
 
+		const controller = new AbortController();
+		searchAbortRef.current = controller;
 		setCatalogLoading(true);
 		setCatalogError(null);
 		try {
 			const res = await fetch(
-				`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=12`
+				`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=12`,
+				{ signal: controller.signal }
 			);
 			if (res.status === 429 || res.status === 403) {
-				if (seq !== searchSeq.current) return;
+				if (seq !== searchSeq.current || controller.signal.aborted || !mountedRef.current) return;
 				setCatalogError(
 					'Apple Music search limit reached — try again in a minute, or use offline library.'
 				);
@@ -402,16 +414,21 @@ export function useMusicPlayer() {
 			}
 			if (!res.ok) throw new Error('Catalog unavailable');
 			const json: unknown = await res.json();
-			if (seq !== searchSeq.current) return;
+			if (seq !== searchSeq.current || controller.signal.aborted || !mountedRef.current) return;
 			const parsed = parseItunesResults(json);
 			appleMusicSearchCache.set(term, parsed);
 			setCatalogTracks(parsed);
 			if (parsed.length === 0) setCatalogError(`No Apple Music songs found for "${term}".`);
 		} catch {
-			if (seq !== searchSeq.current) return;
+			if (seq !== searchSeq.current || controller.signal.aborted || !mountedRef.current) return;
 			setCatalogError('Could not reach Apple Music catalog. Offline library is still available.');
 		} finally {
-			if (seq === searchSeq.current) setCatalogLoading(false);
+			if (searchAbortRef.current === controller) {
+				searchAbortRef.current = null;
+			}
+			if (seq === searchSeq.current && mountedRef.current) {
+				setCatalogLoading(false);
+			}
 		}
 	}, []);
 
@@ -419,6 +436,8 @@ export function useMusicPlayer() {
 		setSearchQuery(value);
 		if (!value.trim()) {
 			searchSeq.current++;
+			searchAbortRef.current?.abort();
+			searchAbortRef.current = null;
 			setCatalogLoading(false);
 			setCatalogTracks([]);
 			setCatalogError(null);
@@ -475,7 +494,8 @@ export function useMusicPlayer() {
 		return () => window.removeEventListener('ilmi:music-control', onControl);
 	}, []);
 	// Apply incoming remote SharePlay session changes cleanly without echoing back
-	const applyRemoteSessionRef = useRef((session: SharePlaySession) => {
+	const applyRemoteSessionRef = useRef<(session: SharePlaySession) => void>(() => {});
+	applyRemoteSessionRef.current = (session: SharePlaySession) => {
 		const remoteTrack: DemoTrack = {
 			id: session.track.id,
 			title: session.track.title,
@@ -504,6 +524,7 @@ export function useMusicPlayer() {
 		} else {
 			stopPlayback();
 			playToken.current++;
+			setPlayingTrack(remoteTrack);
 			setQueue([remoteTrack.id]);
 			setQi(0);
 			setDuration(remoteTrack.durationSec);
@@ -511,7 +532,7 @@ export function useMusicPlayer() {
 			setIsPlaying(false);
 			applyingRemoteRef.current = false;
 		}
-	});
+	};
 
 	useEffect(() => {
 		if (!sharePlayJoined || !sharePlaySession) return;
@@ -534,7 +555,9 @@ export function useMusicPlayer() {
 			lastAppliedSessionTsRef.current = curSession.updatedAt;
 			applyRemoteSessionRef.current(curSession);
 		} else {
-			const currentTrack = allTracksRef.current.find(t => t.id === stateRef.current.queue[stateRef.current.qi]);
+			const currentTrack = allTracksRef.current.find(
+				t => t.id === stateRef.current.queue[stateRef.current.qi]
+			);
 			if (currentTrack && currentTrack.source !== 'local') {
 				broadcastTrackState(currentTrack, isPlaying, getEnginePosition());
 			}

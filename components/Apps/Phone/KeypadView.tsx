@@ -78,11 +78,7 @@ export default function KeypadView({
 				<div
 					aria-live="polite"
 					className={`${
-						number.length > 16
-							? 'text-2xl'
-							: number.length > 12
-								? 'text-3xl'
-								: 'text-4xl'
+						number.length > 16 ? 'text-2xl' : number.length > 12 ? 'text-3xl' : 'text-4xl'
 					} font-light tracking-tight tabular-nums max-w-full text-center break-all leading-tight transition-[font-size] duration-150`}
 				>
 					{number || <span className="opacity-0 select-none">0</span>}
@@ -130,9 +126,7 @@ export default function KeypadView({
 								<span
 									aria-hidden="true"
 									className={`text-[9.5px] font-bold tracking-[0.12em] pl-[0.12em] leading-none mt-1 ${
-										key.letters
-											? 'text-gray-600 dark:text-gray-300'
-											: 'invisible select-none'
+										key.letters ? 'text-gray-600 dark:text-gray-300' : 'invisible select-none'
 									}`}
 								>
 									{key.letters || '\u00A0'}

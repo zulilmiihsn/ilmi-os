@@ -16,20 +16,20 @@ import {
 	User,
 	X,
 } from 'lucide-react';
-import { useControlCenterStore } from '../../../stores/controlCenter';
-import { useNotificationsStore } from '../../../stores/notifications';
-import { useSettingsStore } from '../../../stores/settings';
-import { formatFileSize } from '../../../utils/fileSystem';
-import { savePhotos } from '../../../utils/photoStorage';
-import { triggerHaptic } from '../../../utils/haptic';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { useNotificationsStore } from '@/stores/notifications';
+import { useSettingsStore } from '@/stores/settings';
+import { formatFileSize } from '@/utils/fileSystem';
+import { savePhotos } from '@/utils/photoStorage';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	exportOsBackup,
 	factoryResetOs,
 	formatBackupFilename,
 	importOsBackup,
-} from '../../../utils/osBackup';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
+} from '@/utils/osBackup';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { ListItem, Section, SETTINGS_THEME, Toggle } from './SettingsPrimitives';
 import type { StorageBreakdown } from './storageMetrics';
 
@@ -68,7 +68,8 @@ const FOCUS_PROFILES: {
 ];
 
 export function NotificationsView({ darkMode }: { darkMode: boolean }) {
-	const { notificationsEnabled, setNotificationsEnabled } = useSettingsStore();
+	const notificationsEnabled = useSettingsStore(s => s.notificationsEnabled);
+	const setNotificationsEnabled = useSettingsStore(s => s.setNotificationsEnabled);
 	const { notifications, dismissNotification, clearAllNotifications, addNotification } =
 		useNotificationsStore();
 	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
@@ -173,7 +174,9 @@ export function NotificationsView({ darkMode }: { darkMode: boolean }) {
 }
 
 export function FocusView({ darkMode }: { darkMode: boolean }) {
-	const { focusMode, activeFocus, setActiveFocus } = useControlCenterStore();
+	const focusMode = useControlCenterStore(s => s.focusMode);
+	const activeFocus = useControlCenterStore(s => s.activeFocus);
+	const setActiveFocus = useControlCenterStore(s => s.setActiveFocus);
 
 	return (
 		<>
@@ -463,11 +466,10 @@ export function TimeMachineResetSection({
 
 				<div className="p-4 space-y-3">
 					<div>
-						<p className={`text-[13px] font-medium ${theme.text}`}>
-							Back Up or Restore iLmi OS
-						</p>
+						<p className={`text-[13px] font-medium ${theme.text}`}>Back Up or Restore iLmi OS</p>
 						<p className={`text-[11px] ${theme.textSecondary} mt-0.5 leading-relaxed`}>
-							Export your settings, files, notes, photos, and app data to JSON, restore from an earlier backup, or erase everything back to factory defaults.
+							Export your settings, files, notes, photos, and app data to JSON, restore from an
+							earlier backup, or erase everything back to factory defaults.
 						</p>
 					</div>
 
@@ -570,7 +572,8 @@ export function TimeMachineResetSection({
 								id="erase-all-dialog-desc"
 								className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-relaxed"
 							>
-								This clears all saved iLmi files, notes, photos, preferences, and passcode data in this browser. Export a backup first if you want to keep a copy.
+								This clears all saved iLmi files, notes, photos, preferences, and passcode data in
+								this browser. Export a backup first if you want to keep a copy.
 							</p>
 						</div>
 						<div className="grid grid-cols-2 border-t border-black/10 dark:border-white/10">

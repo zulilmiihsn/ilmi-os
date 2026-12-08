@@ -9,7 +9,7 @@
  *   when localStorage fails.
  */
 
-import { generateId } from '../../../utils/id';
+import { generateId } from '@/utils/id';
 
 export const VOICE_MEMOS_STORAGE_KEY = 'ilmi:voicememos:v1';
 
@@ -40,24 +40,19 @@ export interface NewMemoInput {
 	audioDataUrl?: string | null;
 }
 
-const SAFE_AUDIO_DATA_URL_RE = /^data:audio\/[a-zA-Z0-9.+-]+(?:;[a-zA-Z0-9=._+-]+)*;base64,[A-Za-z0-9+/=]+$/;
+const SAFE_AUDIO_DATA_URL_RE =
+	/^data:audio\/[a-zA-Z0-9.+-]+(?:;[a-zA-Z0-9=._+-]+)*;base64,[A-Za-z0-9+/=]+$/;
 
 const SEED_PEAKS_ARCHITECTURE: readonly number[] = [
-	0.14, 0.22, 0.36, 0.58, 0.74, 0.62, 0.45, 0.31,
-	0.18, 0.26, 0.52, 0.84, 0.96, 0.78, 0.66, 0.41,
-	0.24, 0.16, 0.33, 0.61, 0.88, 0.92, 0.71, 0.54,
-	0.38, 0.21, 0.15, 0.29, 0.49, 0.76, 0.85, 0.68,
-	0.52, 0.34, 0.19, 0.28, 0.64, 0.91, 0.82, 0.63,
-	0.47, 0.35, 0.25, 0.42, 0.56, 0.39, 0.22, 0.12,
+	0.14, 0.22, 0.36, 0.58, 0.74, 0.62, 0.45, 0.31, 0.18, 0.26, 0.52, 0.84, 0.96, 0.78, 0.66, 0.41,
+	0.24, 0.16, 0.33, 0.61, 0.88, 0.92, 0.71, 0.54, 0.38, 0.21, 0.15, 0.29, 0.49, 0.76, 0.85, 0.68,
+	0.52, 0.34, 0.19, 0.28, 0.64, 0.91, 0.82, 0.63, 0.47, 0.35, 0.25, 0.42, 0.56, 0.39, 0.22, 0.12,
 ];
 
 const SEED_PEAKS_SAMARINDA: readonly number[] = [
-	0.12, 0.19, 0.41, 0.67, 0.82, 0.59, 0.34, 0.21,
-	0.15, 0.38, 0.72, 0.94, 0.86, 0.64, 0.48, 0.29,
-	0.17, 0.24, 0.55, 0.79, 0.68, 0.44, 0.27, 0.16,
-	0.32, 0.61, 0.88, 0.91, 0.73, 0.52, 0.36, 0.22,
-	0.14, 0.28, 0.57, 0.74, 0.62, 0.46, 0.31, 0.19,
-	0.25, 0.49, 0.66, 0.53, 0.37, 0.24, 0.16, 0.11,
+	0.12, 0.19, 0.41, 0.67, 0.82, 0.59, 0.34, 0.21, 0.15, 0.38, 0.72, 0.94, 0.86, 0.64, 0.48, 0.29,
+	0.17, 0.24, 0.55, 0.79, 0.68, 0.44, 0.27, 0.16, 0.32, 0.61, 0.88, 0.91, 0.73, 0.52, 0.36, 0.22,
+	0.14, 0.28, 0.57, 0.74, 0.62, 0.46, 0.31, 0.19, 0.25, 0.49, 0.66, 0.53, 0.37, 0.24, 0.16, 0.11,
 ];
 
 export function createDefaultMemos(): VoiceMemo[] {
@@ -315,13 +310,9 @@ export function addMemo(memos: readonly VoiceMemo[], input: NewMemoInput): Voice
 	const trimmedTitle = input.title?.trim() ?? '';
 	const title = trimmedTitle.length > 0 ? trimmedTitle : nextRecordingTitle(memos);
 	const createdAt =
-		input.createdAt && isValidIsoDate(input.createdAt)
-			? input.createdAt
-			: new Date().toISOString();
+		input.createdAt && isValidIsoDate(input.createdAt) ? input.createdAt : new Date().toISOString();
 	const durationSec =
-		Number.isFinite(input.durationSec) && input.durationSec > 0
-			? Math.round(input.durationSec)
-			: 1;
+		Number.isFinite(input.durationSec) && input.durationSec > 0 ? Math.round(input.durationSec) : 1;
 	const audioDataUrl =
 		typeof input.audioDataUrl === 'string' && SAFE_AUDIO_DATA_URL_RE.test(input.audioDataUrl)
 			? input.audioDataUrl
@@ -339,11 +330,7 @@ export function addMemo(memos: readonly VoiceMemo[], input: NewMemoInput): Voice
 	return [memo, ...memos];
 }
 
-export function renameMemo(
-	memos: readonly VoiceMemo[],
-	id: string,
-	title: string
-): VoiceMemo[] {
+export function renameMemo(memos: readonly VoiceMemo[], id: string, title: string): VoiceMemo[] {
 	const trimmed = title.trim();
 	if (trimmed.length === 0) return [...memos];
 	return memos.map(memo => (memo.id === id ? { ...memo, title: trimmed } : memo));

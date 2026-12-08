@@ -1,5 +1,5 @@
 import { Email, Mailbox } from './types';
-import { formatIlmiAddress, type CloudMailRecord } from '../../../utils/ilmiCloud/protocol';
+import { formatIlmiAddress, type CloudMailRecord } from '@/utils/ilmiCloud/protocol';
 
 export const STORAGE_KEY = 'ilmi_mail_data_v1';
 

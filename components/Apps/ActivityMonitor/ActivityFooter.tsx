@@ -1,6 +1,7 @@
 'use client';
 
-import { formatFileSize } from '../../../utils/fileSystem';
+import { useControlCenterStore } from '@/stores/controlCenter';
+import { formatFileSize } from '@/utils/fileSystem';
 import {
 	formatMemoryMb,
 	VIRTUAL_MEMORY_MB,
@@ -70,6 +71,8 @@ export function ActivityFooter({
 	totalEnergyImpact,
 	topEnergyProcess,
 }: ActivityFooterProps) {
+	const lowPowerMode = useControlCenterStore(s => s.lowPowerMode);
+
 	return (
 		<footer className="min-h-[112px] shrink-0 border-t border-black/10 dark:border-white/10 bg-[#f5f5f7] dark:bg-[#18181a] px-3 @md:px-4 py-2.5 grid grid-cols-2 @md:grid-cols-3 gap-3 @md:gap-4 items-center">
 			{/* Left: Tab-Specific Metric Breakdown */}
@@ -166,7 +169,15 @@ export function ActivityFooter({
 						</div>
 						<div className="flex items-center justify-between gap-2">
 							<span className="text-gray-600 dark:text-gray-400 truncate">Low Power Mode:</span>
-							<span className="font-semibold shrink-0 text-gray-800 dark:text-gray-200">Off</span>
+							<span
+								className={`font-semibold shrink-0 ${
+									lowPowerMode
+										? 'text-[#d97706] dark:text-[#ffd60a]'
+										: 'text-gray-800 dark:text-gray-200'
+								}`}
+							>
+								{lowPowerMode ? 'On' : 'Off'}
+							</span>
 						</div>
 					</>
 				)}

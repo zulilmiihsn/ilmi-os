@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, memo } from 'react';
-import { useSettingsStore } from '../../stores/settings';
-import { useNotificationsStore } from '../../stores/notifications';
-import { appStorage } from '../../utils/storage';
-import { triggerHaptic } from '../../utils/haptic';
+import { useSettingsStore } from '@/stores/settings';
+import { useNotificationsStore } from '@/stores/notifications';
+import { appStorage } from '@/utils/storage';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	CalendarDays,
 	ChevronLeft,
@@ -15,8 +15,8 @@ import {
 	Trash2,
 	X,
 } from 'lucide-react';
-import { useRestoreFocus } from '../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import {
 	CALENDAR_STORAGE_KEY,
 	type CalendarEvent,
@@ -25,13 +25,13 @@ import {
 	getDefaultCalendarEvents,
 	isHolidayEvent,
 	resolveInitialCalendarEvents,
-} from './Calendar/calendarUtils';
-import { DesktopMonthGrid, Month } from './Calendar/CalendarGrid';
-import { AddEventSheet } from './Calendar/AddEventSheet';
-import { CalendarsSheet, InboxSheet } from './Calendar/CalendarBottomSheets';
+} from './calendarUtils';
+import { DesktopMonthGrid, Month } from './CalendarGrid';
+import { AddEventSheet } from './AddEventSheet';
+import { CalendarsSheet, InboxSheet } from './CalendarBottomSheets';
 
 function Calendar() {
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
 	const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
 	const [displayMonth, setDisplayMonth] = useState<{ year: number; month: number }>(() => {
 		const now = new Date();
@@ -66,14 +66,18 @@ function Calendar() {
 	const handlePrevMonth = () => {
 		triggerHaptic('light');
 		setDisplayMonth(prev =>
-			prev.month === 0 ? { year: prev.year - 1, month: 11 } : { year: prev.year, month: prev.month - 1 }
+			prev.month === 0
+				? { year: prev.year - 1, month: 11 }
+				: { year: prev.year, month: prev.month - 1 }
 		);
 	};
 
 	const handleNextMonth = () => {
 		triggerHaptic('light');
 		setDisplayMonth(prev =>
-			prev.month === 11 ? { year: prev.year + 1, month: 0 } : { year: prev.year, month: prev.month + 1 }
+			prev.month === 11
+				? { year: prev.year + 1, month: 0 }
+				: { year: prev.year, month: prev.month + 1 }
 		);
 	};
 
@@ -102,6 +106,7 @@ function Calendar() {
 	const [saveFailed, setSaveFailed] = useState(false);
 	const [storageCorrupted, setStorageCorrupted] = useState(false);
 	const [addEventError, setAddEventError] = useState<string | null>(null);
+	const [deleteEventError, setDeleteEventError] = useState<string | null>(null);
 	const skipInitialSave = useRef(false);
 	const storageCorruptedRef = useRef(false);
 
@@ -156,6 +161,7 @@ function Calendar() {
 			setStorageCorrupted(resolved.storageCorrupted);
 			if (!resolved.storageCorrupted) {
 				setSaveFailed(false);
+				setDeleteEventError(null);
 			}
 			setEvents([...resolved.events]);
 		};
@@ -225,11 +231,14 @@ function Calendar() {
 			: [...events, { date: iso, title }];
 		if (!appStorage.save(CALENDAR_STORAGE_KEY, nextEvents)) {
 			setSaveFailed(true);
-			setAddEventError('Could not save event. Storage may be unavailable — your draft is kept open.');
+			setAddEventError(
+				'Could not save event. Storage may be unavailable — your draft is kept open.'
+			);
 			return;
 		}
 		setSaveFailed(false);
 		setAddEventError(null);
+		setDeleteEventError(null);
 		skipInitialSave.current = true;
 		setEvents(nextEvents);
 		setNewTitle('');
@@ -250,9 +259,21 @@ function Calendar() {
 		triggerHaptic('light');
 		if (storageCorruptedRef.current) {
 			setSaveFailed(true);
+			setDeleteEventError(
+				'Stored calendar data is corrupted. Could not delete event so existing data is preserved.'
+			);
 			return;
 		}
-		setEvents(prev => prev.filter(e => !(e.date === target.date && e.title === target.title)));
+		const nextEvents = events.filter(e => !(e.date === target.date && e.title === target.title));
+		if (!appStorage.save(CALENDAR_STORAGE_KEY, nextEvents)) {
+			setSaveFailed(true);
+			setDeleteEventError('Could not delete event. Storage may be unavailable — event was kept.');
+			return;
+		}
+		setSaveFailed(false);
+		setDeleteEventError(null);
+		skipInitialSave.current = true;
+		setEvents(nextEvents);
 	};
 
 	const displayMonthName = MONTH_NAMES[displayMonth.month] ?? '';
@@ -261,28 +282,24 @@ function Calendar() {
 		<div className="calendar-app @container w-full h-full overflow-hidden font-sans select-none">
 			<div
 				className={`relative w-full h-full flex flex-col overflow-hidden transition-colors duration-300 ${
-					darkMode
-						? 'bg-black @xl:bg-[#1e1e20] text-white'
-						: 'bg-[#f2f2f7] @xl:bg-white text-black'
+					darkMode ? 'bg-black @xl:bg-[#1e1e20] text-white' : 'bg-[#f2f2f7] @xl:bg-white text-black'
 				}`}
 			>
-				{(storageCorrupted || saveFailed) && (
+				{(storageCorrupted || saveFailed || deleteEventError) && (
 					<div
 						role="alert"
 						className="mx-4 mt-2 px-3 py-2 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400 shrink-0"
 					>
 						{storageCorrupted
 							? 'Stored calendar data is corrupted. Showing default events in read-only mode so your saved data is not overwritten.'
-							: 'Could not save calendar events. Storage may be unavailable.'}
+							: (deleteEventError ?? 'Could not save calendar events. Storage may be unavailable.')}
 					</div>
 				)}
 
 				{/* macOS Desktop Top Toolbar */}
 				<div
 					className={`hidden @xl:flex h-[48px] shrink-0 items-center justify-between px-4 border-b z-20 transition-colors ${
-						darkMode
-							? 'bg-[#252527]/95 border-white/10'
-							: 'bg-[#f5f5f7]/95 border-black/10'
+						darkMode ? 'bg-[#252527]/95 border-white/10' : 'bg-[#f5f5f7]/95 border-black/10'
 					}`}
 				>
 					<div className="flex items-center gap-1.5">
@@ -686,9 +703,7 @@ function Calendar() {
 						</div>
 
 						<div
-							className={`p-3 border-t shrink-0 ${
-								darkMode ? 'border-white/10' : 'border-black/8'
-							}`}
+							className={`p-3 border-t shrink-0 ${darkMode ? 'border-white/10' : 'border-black/8'}`}
 						>
 							<button
 								type="button"

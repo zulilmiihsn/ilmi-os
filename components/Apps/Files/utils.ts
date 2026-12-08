@@ -1,5 +1,5 @@
-import type { FileItem as SharedFileItem } from '../../../utils/fileSystem';
-import { isValidFileSystemData, loadFileSystem, saveFileSystem } from '../../../utils/fileSystem';
+import type { FileItem as SharedFileItem } from '@/utils/fileSystem';
+import { isValidFileSystemData, loadFileSystem, saveFileSystem } from '@/utils/fileSystem';
 
 // The Files app previously persisted its own flat `{ items }` list under this
 // key, without parent folders. Items are migrated once into the shared

@@ -115,11 +115,7 @@ export function loadOpenFreeMapBaseStyle(): Promise<StyleSpecification | null> {
 	return cachedBaseStylePromise;
 }
 
-function setPaint(
-	layer: LayerSpecification,
-	key: string,
-	value: unknown
-): void {
+function setPaint(layer: LayerSpecification, key: string, value: unknown): void {
 	const mutable = layer as { paint?: Record<string, unknown> };
 	mutable.paint = { ...(mutable.paint ?? {}), [key]: value };
 }
@@ -143,7 +139,11 @@ function sanitizeNullRefLengthFilter(filter: unknown): unknown {
 		filter[1][1] === 'ref_length' &&
 		typeof filter[2] === 'number'
 	) {
-		return ['all', ['has', 'ref_length'], ['<=', ['to-number', ['get', 'ref_length'], 99], filter[2]]];
+		return [
+			'all',
+			['has', 'ref_length'],
+			['<=', ['to-number', ['get', 'ref_length'], 99], filter[2]],
+		];
 	}
 	return filter.map(item => sanitizeNullRefLengthFilter(item));
 }
@@ -218,13 +218,25 @@ export function buildAppleMapsStyle(
 			}
 			if (layer.type === 'line') {
 				if (id.includes('motorway')) {
-					setPaint(layer, 'line-color', id.includes('casing') ? 'rgba(0,0,0,0.45)' : 'rgba(247,201,109,0.78)');
+					setPaint(
+						layer,
+						'line-color',
+						id.includes('casing') ? 'rgba(0,0,0,0.45)' : 'rgba(247,201,109,0.78)'
+					);
 				} else if (id.includes('trunk') || id.includes('primary')) {
-					setPaint(layer, 'line-color', id.includes('casing') ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.58)');
+					setPaint(
+						layer,
+						'line-color',
+						id.includes('casing') ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.58)'
+					);
 				} else if (id.includes('boundary')) {
 					setPaint(layer, 'line-color', 'rgba(255,255,255,0.45)');
 				} else {
-					setPaint(layer, 'line-color', id.includes('casing') ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.34)');
+					setPaint(
+						layer,
+						'line-color',
+						id.includes('casing') ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.34)'
+					);
 				}
 				nextLayers.push(layer);
 				continue;
@@ -244,7 +256,13 @@ export function buildAppleMapsStyle(
 		if (layer.type === 'fill') {
 			if (id === 'water') {
 				setPaint(layer, 'fill-color', p.water);
-			} else if (id === 'park' || id === 'landcover_grass' || id === 'landuse_pitch' || id === 'landuse_track' || id === 'landuse_cemetery') {
+			} else if (
+				id === 'park' ||
+				id === 'landcover_grass' ||
+				id === 'landuse_pitch' ||
+				id === 'landuse_track' ||
+				id === 'landuse_cemetery'
+			) {
 				setPaint(layer, 'fill-color', p.park);
 				setPaint(layer, 'fill-opacity', 1);
 			} else if (id === 'landcover_wood') {

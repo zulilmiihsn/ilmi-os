@@ -243,7 +243,10 @@ export function isValidSavedTrack(value: unknown): value is DemoTrack {
 		return false;
 	}
 	if (r.album !== undefined && typeof r.album !== 'string') return false;
-	if (r.audioUrl !== undefined && (typeof r.audioUrl !== 'string' || !/^https:\/\//i.test(r.audioUrl))) {
+	if (
+		r.audioUrl !== undefined &&
+		(typeof r.audioUrl !== 'string' || !/^https:\/\//i.test(r.audioUrl))
+	) {
 		return false;
 	}
 	if (
@@ -446,7 +449,7 @@ export function nextIndex(queue: string[], current: number, repeat: RepeatMode):
 
 /** Previous index; restarts the song when past 3s (like iOS). Pure and testable. */
 export function prevIndex(
-	queue: string[],
+	_queue: string[],
 	current: number,
 	positionSec: number,
 	repeat: RepeatMode

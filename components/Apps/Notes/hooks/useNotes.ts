@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Note, NoteView } from '../types';
-import { generateId } from '../../../../utils/id';
-import { appStorage } from '../../../../utils/storage';
+import { generateId } from '@/utils/id';
+import { appStorage } from '@/utils/storage';
 import {
 	LEGACY_NOTES_STORAGE_KEY,
 	NOTES_STORAGE_KEY,
@@ -12,7 +12,7 @@ import {
 	resolveInitialNotes,
 	type NotesLoadInput,
 	type NotesLoadResult,
-} from './notesStorage';
+} from '../notesStorage';
 
 export {
 	decodeNotes,

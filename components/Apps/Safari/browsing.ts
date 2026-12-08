@@ -1,4 +1,4 @@
-import { generateId } from '../../../utils/id';
+import { generateId } from '@/utils/id';
 
 export interface BrowserTab {
 	id: string;
@@ -66,6 +66,23 @@ export interface LoadStorageResult<T> {
 	corrupted: boolean;
 }
 
+function isValidHttpUrl(value: unknown): value is string {
+	if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return false;
+	try {
+		const { protocol } = new URL(value);
+		return protocol === 'http:' || protocol === 'https:';
+	} catch {
+		return false;
+	}
+}
+
+function isValidHistoryEntry(entry: unknown): entry is HistoryEntry {
+	if (typeof entry !== 'object' || entry === null) return false;
+	const url: unknown = Reflect.get(entry, 'url');
+	const at: unknown = Reflect.get(entry, 'at');
+	return isValidHttpUrl(url) && typeof at === 'string';
+}
+
 function loadListResult(key: string): LoadStorageResult<string[]> {
 	if (typeof window === 'undefined') return { data: [], corrupted: false };
 	let raw: string | null;
@@ -78,7 +95,7 @@ function loadListResult(key: string): LoadStorageResult<string[]> {
 	if (raw === null) return { data: [], corrupted: false };
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		if (!Array.isArray(parsed) || !parsed.every(x => typeof x === 'string')) {
+		if (!Array.isArray(parsed) || !parsed.every(isValidHttpUrl)) {
 			console.warn(`[Safari] stored list failed validation: ${key}`);
 			return { data: [], corrupted: true };
 		}
@@ -128,20 +145,11 @@ export function loadHistoryResult(): LoadStorageResult<HistoryEntry[]> {
 	if (raw === null) return { data: [], corrupted: false };
 	try {
 		const parsed: unknown = JSON.parse(raw);
-		if (
-			!Array.isArray(parsed) ||
-			!parsed.every(
-				e =>
-					typeof e === 'object' &&
-					e !== null &&
-					typeof (e as { url?: unknown }).url === 'string' &&
-					typeof (e as { at?: unknown }).at === 'string'
-			)
-		) {
+		if (!Array.isArray(parsed) || !parsed.every(isValidHistoryEntry)) {
 			console.warn('[Safari] stored history failed validation, showing empty');
 			return { data: [], corrupted: true };
 		}
-		return { data: parsed as HistoryEntry[], corrupted: false };
+		return { data: parsed, corrupted: false };
 	} catch (error) {
 		console.warn('[Safari] failed to load history, showing empty', error);
 		return { data: [], corrupted: true };

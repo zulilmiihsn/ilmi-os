@@ -1,31 +1,18 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-	AppWindow,
-	ChevronDown,
-	ChevronUp,
-	Cpu,
-	Database,
-	HardDrive,
-	Layers,
-	LayoutGrid,
-	Search,
-	X,
-	XCircle,
-} from 'lucide-react';
-import { useWindowsStore } from '../../../stores/windows';
-import { useAppsStore } from '../../../stores/apps';
-import { formatFileSize, subscribeFileSystemChanged } from '../../../utils/fileSystem';
-import { subscribePhotosChanged } from '../../../utils/photoStorage';
-import { useFocusTrap, useRestoreFocus } from '../../../utils/hooks';
+import { Search, X, XCircle } from 'lucide-react';
+import { useWindowsStore } from '@/stores/windows';
+import { useAppsStore } from '@/stores/apps';
+import { subscribeFileSystemChanged } from '@/utils/fileSystem';
+import { subscribePhotosChanged } from '@/utils/photoStorage';
+import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
 import {
 	buildProcessRows,
 	buildSparklinePaths,
 	computeTelemetrySummary,
 	filterProcesses,
 	filterStorageEntries,
-	formatMemoryMb,
 	formatStorageQuota,
 	HISTORY_LENGTH,
 	readStorageSnapshot,
@@ -42,6 +29,8 @@ import {
 } from './activityMetrics';
 import { ActivityFooter } from './ActivityFooter';
 import { ForceQuitDialog } from './ForceQuitDialog';
+import { StorageTabPanel } from './StorageTabPanel';
+import { ProcessTabPanel } from './ProcessTabPanel';
 
 const TELEMETRY_INTERVAL_MS = 1500;
 const SPARKLINE_WIDTH = 240;
@@ -53,32 +42,6 @@ const TABS: readonly { id: ActivityTab; label: string; defaultSort: ProcessSortK
 	{ id: 'storage', label: 'Storage', defaultSort: 'cpu' },
 	{ id: 'energy', label: 'Energy', defaultSort: 'energyImpact' },
 ];
-
-function SystemGlyph({ processId, selected }: { processId: string; selected: boolean }) {
-	const colorClass = selected
-		? 'text-white'
-		: 'text-gray-500 dark:text-gray-400';
-
-	switch (processId) {
-		case 'sys:kernel_task':
-			return <Cpu size={14} aria-hidden="true" className={colorClass} />;
-		case 'sys:windowserver':
-			return <Layers size={14} aria-hidden="true" className={colorClass} />;
-		case 'sys:dock':
-			return <LayoutGrid size={14} aria-hidden="true" className={colorClass} />;
-		default:
-			return <AppWindow size={14} aria-hidden="true" className={colorClass} />;
-	}
-}
-
-function SortIndicator({ active, direction }: { active: boolean; direction: SortDirection }) {
-	if (!active) return null;
-	return direction === 'asc' ? (
-		<ChevronUp size={12} aria-hidden="true" className="shrink-0" />
-	) : (
-		<ChevronDown size={12} aria-hidden="true" className="shrink-0" />
-	);
-}
 
 export default function ActivityMonitor() {
 	const windows = useWindowsStore(state => state.windows);
@@ -100,32 +63,20 @@ export default function ActivityMonitor() {
 	);
 
 	const dialogRef = useRef<HTMLDivElement>(null);
+	const activeTabRef = useRef<ActivityTab>(activeTab);
+	const tickRef = useRef(0);
+	const tabRefs = useRef<Partial<Record<ActivityTab, HTMLButtonElement | null>>>({});
 	const isDialogOpen = confirmQuitTarget !== null;
 	useFocusTrap(isDialogOpen, dialogRef);
 	useRestoreFocus(isDialogOpen, dialogRef);
 
+	useEffect(() => {
+		activeTabRef.current = activeTab;
+	}, [activeTab]);
+
 	const refreshStorage = useCallback(() => {
 		setStorageSnapshot(readStorageSnapshot());
 	}, []);
-
-	// Live 1.5s telemetry ticker + storage sync, cleaned up on unmount.
-	useEffect(() => {
-		const intervalId = window.setInterval(() => {
-			setTick(prev => prev + 1);
-			setStorageSnapshot(readStorageSnapshot());
-		}, TELEMETRY_INTERVAL_MS);
-
-		const unsubFs = subscribeFileSystemChanged(refreshStorage);
-		const unsubPhotos = subscribePhotosChanged(refreshStorage);
-		window.addEventListener('storage', refreshStorage);
-
-		return () => {
-			window.clearInterval(intervalId);
-			unsubFs();
-			unsubPhotos();
-			window.removeEventListener('storage', refreshStorage);
-		};
-	}, [refreshStorage]);
 
 	const allProcesses = useMemo(
 		() => buildProcessRows({ windows, runningApps, apps, tick }),
@@ -152,33 +103,58 @@ export default function ActivityMonitor() {
 			return Math.max(0, Math.round(totalEnergyImpact * wave * 10) / 10);
 		})
 	);
-	const prevTickRef = useRef(tick);
 
+	// Live 1.5s telemetry ticker + event-driven storage sync, cleaned up on unmount.
 	useEffect(() => {
-		if (tick === prevTickRef.current) return;
-		prevTickRef.current = tick;
-		setHistory(prev => {
+		const intervalId = window.setInterval(() => {
+			const nextTick = tickRef.current + 1;
+			tickRef.current = nextTick;
+
+			const currentWindows = useWindowsStore.getState().windows;
+			const { apps: currentApps, runningApps: currentRunningApps } = useAppsStore.getState();
+			const nextProcesses = buildProcessRows({
+				windows: currentWindows,
+				runningApps: currentRunningApps,
+				apps: currentApps,
+				tick: nextTick,
+			});
+			const nextTelemetry = computeTelemetrySummary(nextProcesses, currentWindows.length);
+			const nextEnergyImpact =
+				Math.round(nextProcesses.reduce((sum, proc) => sum + proc.energyImpact, 0) * 10) / 10;
 			const nextSample: TelemetrySample = {
-				system: telemetry.systemPercent,
-				user: telemetry.userPercent,
-				memoryPercent: telemetry.memoryPercent,
+				system: nextTelemetry.systemPercent,
+				user: nextTelemetry.userPercent,
+				memoryPercent: nextTelemetry.memoryPercent,
 			};
-			const trimmed =
-				prev.length >= HISTORY_LENGTH ? prev.slice(prev.length - HISTORY_LENGTH + 1) : prev;
-			return [...trimmed, nextSample];
-		});
-		setEnergyHistory(prev => {
-			const trimmed =
-				prev.length >= HISTORY_LENGTH ? prev.slice(prev.length - HISTORY_LENGTH + 1) : prev;
-			return [...trimmed, totalEnergyImpact];
-		});
-	}, [
-		tick,
-		telemetry.systemPercent,
-		telemetry.userPercent,
-		telemetry.memoryPercent,
-		totalEnergyImpact,
-	]);
+
+			setTick(nextTick);
+			setHistory(prev => {
+				const trimmed =
+					prev.length >= HISTORY_LENGTH ? prev.slice(prev.length - HISTORY_LENGTH + 1) : prev;
+				return [...trimmed, nextSample];
+			});
+			setEnergyHistory(prev => {
+				const trimmed =
+					prev.length >= HISTORY_LENGTH ? prev.slice(prev.length - HISTORY_LENGTH + 1) : prev;
+				return [...trimmed, nextEnergyImpact];
+			});
+
+			if (activeTabRef.current === 'storage') {
+				setStorageSnapshot(readStorageSnapshot());
+			}
+		}, TELEMETRY_INTERVAL_MS);
+
+		const unsubFs = subscribeFileSystemChanged(refreshStorage);
+		const unsubPhotos = subscribePhotosChanged(refreshStorage);
+		window.addEventListener('storage', refreshStorage);
+
+		return () => {
+			window.clearInterval(intervalId);
+			unsubFs();
+			unsubPhotos();
+			window.removeEventListener('storage', refreshStorage);
+		};
+	}, [refreshStorage]);
 
 	const visibleProcesses = useMemo(() => {
 		const filtered = filterProcesses(allProcesses, searchQuery);
@@ -228,6 +204,7 @@ export default function ActivityMonitor() {
 		if (!nextTab) return;
 		event.preventDefault();
 		handleTabChange(nextTab.id);
+		tabRefs.current[nextTab.id]?.focus();
 	};
 
 	const handleProcessSort = (key: ProcessSortKey) => {
@@ -438,6 +415,9 @@ export default function ActivityMonitor() {
 							return (
 								<button
 									key={tab.id}
+									ref={el => {
+										tabRefs.current[tab.id] = el;
+									}}
 									type="button"
 									role="tab"
 									id={`activity-tab-${tab.id}`}
@@ -488,469 +468,27 @@ export default function ActivityMonitor() {
 
 				{/* Main View: Process Table OR Real-Time Storage Breakdown */}
 				{activeTab === 'storage' ? (
-					<div
-						role="tabpanel"
-						id="activity-panel-storage"
-						aria-labelledby="activity-tab-storage"
-						className="flex-1 overflow-y-auto flex flex-col"
-					>
-						{/* Subsystem Storage Summary Bar */}
-						<div className="px-4 py-3 border-b border-black/10 dark:border-white/10 bg-[#fafafa] dark:bg-[#222225] shrink-0">
-							<div className="flex items-center justify-between gap-2 mb-2">
-								<div className="flex items-center gap-2">
-									<HardDrive size={14} aria-hidden="true" className="text-gray-500 dark:text-gray-400" />
-									<span className="text-[12px] font-semibold">Browser Storage (localStorage)</span>
-								</div>
-								<span className="text-[11px] font-medium tabular-nums text-gray-600 dark:text-gray-300">
-									{storageQuotaText}
-								</span>
-							</div>
-
-							<div className="w-full h-2.5 rounded-full bg-black/[0.08] dark:bg-white/[0.1] overflow-hidden flex">
-								{storageSnapshot.breakdown.categories.map(category => {
-									const pct =
-										storageSnapshot.breakdown.budgetBytes > 0
-											? Math.min(
-													100,
-													(category.bytes / storageSnapshot.breakdown.budgetBytes) * 100
-												)
-											: 0;
-									if (pct <= 0) return null;
-									return (
-										<div
-											key={category.id}
-											className={`h-full ${category.colorClass}`}
-											style={{ width: `${Math.max(pct, 0.8)}%` }}
-											title={`${category.label}: ${formatFileSize(category.bytes)}`}
-										/>
-									);
-								})}
-							</div>
-
-							<div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-								{storageSnapshot.breakdown.categories.map(category => (
-									<div key={category.id} className="flex items-center gap-1.5 text-[11px]">
-										<span
-											aria-hidden="true"
-											className={`w-2 h-2 rounded-full shrink-0 ${category.colorClass}`}
-										/>
-										<span className="text-gray-700 dark:text-gray-300 font-medium">
-											{category.label}
-										</span>
-										<span className="text-gray-500 dark:text-gray-400 tabular-nums">
-											{formatFileSize(category.bytes)} ({category.itemCount})
-										</span>
-									</div>
-								))}
-							</div>
-						</div>
-
-						{/* Per-key localStorage table */}
-						<div className="flex-1 overflow-y-auto">
-							<table className="w-full border-collapse text-left text-[12px]">
-								<thead className="sticky top-0 z-10 bg-[#f5f5f7] dark:bg-[#262628] border-b border-black/10 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-									<tr>
-										<th
-											scope="col"
-											aria-sort={
-												storageSortKey === 'key'
-													? storageSortDirection === 'asc'
-														? 'ascending'
-														: 'descending'
-													: 'none'
-											}
-											className="px-4 py-1.5 font-semibold"
-										>
-											<button
-												type="button"
-												onClick={() => handleStorageSort('key')}
-												className="inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-white"
-											>
-												Storage Key
-												<SortIndicator
-													active={storageSortKey === 'key'}
-													direction={storageSortDirection}
-												/>
-											</button>
-										</th>
-										<th
-											scope="col"
-											aria-sort={
-												storageSortKey === 'subsystem'
-													? storageSortDirection === 'asc'
-														? 'ascending'
-														: 'descending'
-													: 'none'
-											}
-											className="px-3 py-1.5 font-semibold"
-										>
-											<button
-												type="button"
-												onClick={() => handleStorageSort('subsystem')}
-												className="inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-white"
-											>
-												Subsystem
-												<SortIndicator
-													active={storageSortKey === 'subsystem'}
-													direction={storageSortDirection}
-												/>
-											</button>
-										</th>
-										<th
-											scope="col"
-											aria-sort={
-												storageSortKey === 'bytes'
-													? storageSortDirection === 'asc'
-														? 'ascending'
-														: 'descending'
-													: 'none'
-											}
-											className="px-3 py-1.5 font-semibold text-right"
-										>
-											<button
-												type="button"
-												onClick={() => handleStorageSort('bytes')}
-												className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-											>
-												Size
-												<SortIndicator
-													active={storageSortKey === 'bytes'}
-													direction={storageSortDirection}
-												/>
-											</button>
-										</th>
-										<th
-											scope="col"
-											aria-sort={
-												storageSortKey === 'percentOfBudget'
-													? storageSortDirection === 'asc'
-														? 'ascending'
-														: 'descending'
-													: 'none'
-											}
-											className="px-4 py-1.5 font-semibold text-right"
-										>
-											<button
-												type="button"
-												onClick={() => handleStorageSort('percentOfBudget')}
-												className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-											>
-												Quota %
-												<SortIndicator
-													active={storageSortKey === 'percentOfBudget'}
-													direction={storageSortDirection}
-												/>
-											</button>
-										</th>
-									</tr>
-								</thead>
-								<tbody>
-									{visibleStorageEntries.length === 0 ? (
-										<tr>
-											<td
-												colSpan={4}
-												className="px-4 py-10 text-center text-[12px] text-gray-500 dark:text-gray-400"
-											>
-												{searchQuery.trim()
-													? 'No matching storage keys found.'
-													: 'No persisted localStorage entries found.'}
-											</td>
-										</tr>
-									) : (
-										visibleStorageEntries.map(entry => (
-											<tr
-												key={entry.key}
-												className="border-b border-black/[0.04] dark:border-white/[0.04] even:bg-black/[0.02] dark:even:bg-white/[0.025] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-											>
-												<td className="px-4 py-1.5 font-mono text-[11px] truncate max-w-[220px]">
-													<span className="inline-flex items-center gap-2">
-														<Database
-															size={12}
-															aria-hidden="true"
-															className="text-gray-400 shrink-0"
-														/>
-														<span className="truncate" title={entry.key}>
-															{entry.key}
-														</span>
-													</span>
-												</td>
-												<td className="px-3 py-1.5 text-gray-600 dark:text-gray-300">
-													{entry.subsystem}
-												</td>
-												<td className="px-3 py-1.5 text-right tabular-nums">
-													{formatFileSize(entry.bytes)}
-												</td>
-												<td className="px-4 py-1.5 text-right tabular-nums text-gray-500 dark:text-gray-400">
-													{entry.percentOfBudget.toFixed(1)}%
-												</td>
-											</tr>
-										))
-									)}
-								</tbody>
-							</table>
-						</div>
-					</div>
+					<StorageTabPanel
+						storageSnapshot={storageSnapshot}
+						storageQuotaText={storageQuotaText}
+						entries={visibleStorageEntries}
+						sortKey={storageSortKey}
+						sortDirection={storageSortDirection}
+						searchQuery={searchQuery}
+						onSort={handleStorageSort}
+					/>
 				) : (
-					<div
-						role="tabpanel"
-						id={`activity-panel-${activeTab}`}
-						aria-labelledby={`activity-tab-${activeTab}`}
-						className="flex-1 overflow-y-auto"
-					>
-						<table className="w-full border-collapse text-left text-[12px]">
-							<thead className="sticky top-0 z-10 bg-[#f5f5f7] dark:bg-[#262628] border-b border-black/10 dark:border-white/10 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-								<tr>
-									<th
-										scope="col"
-										aria-sort={
-											sortKey === 'name'
-												? sortDirection === 'asc'
-													? 'ascending'
-													: 'descending'
-												: 'none'
-										}
-										className="px-4 py-1.5 font-semibold"
-									>
-										<button
-											type="button"
-											onClick={() => handleProcessSort('name')}
-											className="inline-flex items-center gap-1 hover:text-gray-900 dark:hover:text-white"
-										>
-											Process Name
-											<SortIndicator active={sortKey === 'name'} direction={sortDirection} />
-										</button>
-									</th>
-									<th
-										scope="col"
-										aria-sort={
-											sortKey === 'cpu'
-												? sortDirection === 'asc'
-													? 'ascending'
-													: 'descending'
-												: 'none'
-										}
-										className="px-3 py-1.5 font-semibold text-right"
-									>
-										<button
-											type="button"
-											onClick={() => handleProcessSort('cpu')}
-											className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-										>
-											% CPU
-											<SortIndicator active={sortKey === 'cpu'} direction={sortDirection} />
-										</button>
-									</th>
-									{activeTab === 'energy' && (
-										<th
-											scope="col"
-											aria-sort={
-												sortKey === 'energyImpact'
-													? sortDirection === 'asc'
-														? 'ascending'
-														: 'descending'
-													: 'none'
-											}
-											className="px-3 py-1.5 font-semibold text-right"
-										>
-											<button
-												type="button"
-												onClick={() => handleProcessSort('energyImpact')}
-												className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-											>
-												Energy
-												<SortIndicator
-													active={sortKey === 'energyImpact'}
-													direction={sortDirection}
-												/>
-											</button>
-										</th>
-									)}
-									<th
-										scope="col"
-										aria-sort={
-											sortKey === 'memoryMb'
-												? sortDirection === 'asc'
-													? 'ascending'
-													: 'descending'
-												: 'none'
-										}
-										className="px-3 py-1.5 font-semibold text-right"
-									>
-										<button
-											type="button"
-											onClick={() => handleProcessSort('memoryMb')}
-											className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-										>
-											Memory
-											<SortIndicator active={sortKey === 'memoryMb'} direction={sortDirection} />
-										</button>
-									</th>
-									<th
-										scope="col"
-										aria-sort={
-											sortKey === 'windowCount'
-												? sortDirection === 'asc'
-													? 'ascending'
-													: 'descending'
-												: 'none'
-										}
-										className="px-3 py-1.5 font-semibold text-right"
-									>
-										<button
-											type="button"
-											onClick={() => handleProcessSort('windowCount')}
-											className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-										>
-											Windows
-											<SortIndicator
-												active={sortKey === 'windowCount'}
-												direction={sortDirection}
-											/>
-										</button>
-									</th>
-									<th
-										scope="col"
-										aria-sort={
-											sortKey === 'pid'
-												? sortDirection === 'asc'
-													? 'ascending'
-													: 'descending'
-												: 'none'
-										}
-										className="px-3 py-1.5 font-semibold text-right"
-									>
-										<button
-											type="button"
-											onClick={() => handleProcessSort('pid')}
-											className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-										>
-											PID
-											<SortIndicator active={sortKey === 'pid'} direction={sortDirection} />
-										</button>
-									</th>
-									<th
-										scope="col"
-										aria-sort={
-											sortKey === 'status'
-												? sortDirection === 'asc'
-													? 'ascending'
-													: 'descending'
-												: 'none'
-										}
-										className="px-4 py-1.5 font-semibold text-right"
-									>
-										<button
-											type="button"
-											onClick={() => handleProcessSort('status')}
-											className="inline-flex items-center justify-end gap-1 ml-auto hover:text-gray-900 dark:hover:text-white"
-										>
-											Status
-											<SortIndicator active={sortKey === 'status'} direction={sortDirection} />
-										</button>
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-								{visibleProcesses.length === 0 ? (
-									<tr>
-										<td
-											colSpan={activeTab === 'energy' ? 7 : 6}
-											className="px-4 py-10 text-center text-[12px] text-gray-500 dark:text-gray-400"
-										>
-											No processes matching &ldquo;{searchQuery.trim()}&rdquo;.
-										</td>
-									</tr>
-								) : (
-									visibleProcesses.map(proc => {
-										const isSelected = proc.id === selectedProcessId;
-										const canFocus = Boolean(proc.primaryWindowId);
-										return (
-											<tr
-												key={proc.id}
-												data-selected={isSelected ? 'true' : 'false'}
-												tabIndex={0}
-												onClick={() => setSelectedProcessId(proc.id)}
-												onDoubleClick={() => {
-													if (canFocus) {
-														handleFocusProcessWindow(proc);
-													}
-												}}
-												onKeyDown={event => {
-													if (event.key === 'Enter' && canFocus) {
-														event.preventDefault();
-														handleFocusProcessWindow(proc);
-													} else if (event.key === ' ') {
-														event.preventDefault();
-														setSelectedProcessId(proc.id);
-													}
-												}}
-												className={`cursor-default outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#0a84ff] transition-colors ${
-													isSelected
-														? 'bg-[#0a84ff] text-white'
-														: 'even:bg-black/[0.025] dark:even:bg-white/[0.025] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]'
-												}`}
-											>
-												<td className="px-4 py-1.5 font-medium">
-													<span className="inline-flex items-center gap-2 min-w-0">
-														{proc.icon ? (
-															// eslint-disable-next-line @next/next/no-img-element
-															<img
-																src={proc.icon}
-																alt=""
-																aria-hidden="true"
-																className="w-4 h-4 rounded-[3px] object-contain shrink-0"
-															/>
-														) : (
-															<span className="w-4 h-4 flex items-center justify-center shrink-0">
-																<SystemGlyph processId={proc.id} selected={isSelected} />
-															</span>
-														)}
-														<span className="truncate">{proc.name}</span>
-													</span>
-												</td>
-												<td className="px-3 py-1.5 text-right tabular-nums">
-													{proc.cpu.toFixed(1)}
-												</td>
-												{activeTab === 'energy' && (
-													<td className="px-3 py-1.5 text-right tabular-nums">
-														{proc.energyImpact.toFixed(1)}
-													</td>
-												)}
-												<td className="px-3 py-1.5 text-right tabular-nums">
-													{formatMemoryMb(proc.memoryMb)}
-												</td>
-												<td className="px-3 py-1.5 text-right tabular-nums">
-													{proc.windowCount}
-												</td>
-												<td
-													className={`px-3 py-1.5 text-right tabular-nums ${
-														isSelected ? 'text-white/85' : 'text-gray-500 dark:text-gray-400'
-													}`}
-												>
-													{proc.pid}
-												</td>
-												<td className="px-4 py-1.5 text-right">
-													<span
-														className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${
-															isSelected
-																? 'bg-white/20 text-white'
-																: proc.status === 'Active'
-																	? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-																	: proc.status === 'Minimized'
-																		? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-																		: 'bg-black/[0.06] dark:bg-white/[0.08] text-gray-600 dark:text-gray-300'
-														}`}
-													>
-														{proc.status}
-													</span>
-												</td>
-											</tr>
-										);
-									})
-								)}
-							</tbody>
-						</table>
-					</div>
+					<ProcessTabPanel
+						activeTab={activeTab}
+						processes={visibleProcesses}
+						selectedProcessId={selectedProcessId}
+						sortKey={sortKey}
+						sortDirection={sortDirection}
+						searchQuery={searchQuery}
+						onSort={handleProcessSort}
+						onSelectProcess={setSelectedProcessId}
+						onFocusProcessWindow={handleFocusProcessWindow}
+					/>
 				)}
 
 				{/* Bottom Live Telemetry Bar (switches per active tab like macOS Activity Monitor) */}

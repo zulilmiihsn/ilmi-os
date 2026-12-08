@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { generateId } from '../../../../utils/id';
+import { generateId } from '@/utils/id';
 import {
 	appendPhoto,
 	compressImageFile,
@@ -10,7 +10,7 @@ import {
 	subscribePhotosChanged,
 	togglePhotoFavorite,
 	type StoredPhoto,
-} from '../../../../utils/photoStorage';
+} from '@/utils/photoStorage';
 import { buildPhotoAlbums, resolveDisplayedPhotos } from '../photoHelpers';
 import type { Album, AlbumId, PhotosTab, ViewMode } from '../types';
 

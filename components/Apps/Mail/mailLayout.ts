@@ -13,7 +13,9 @@ export function clampMailboxesWidth(
 	listWidth: number,
 	containerWidth: number
 ): number {
-	const safeRequested = Number.isFinite(requested) ? Math.round(requested) : DEFAULT_MAILBOXES_WIDTH;
+	const safeRequested = Number.isFinite(requested)
+		? Math.round(requested)
+		: DEFAULT_MAILBOXES_WIDTH;
 	const maxByContainer =
 		containerWidth > 0
 			? Math.max(MIN_MAILBOXES_WIDTH, Math.floor(containerWidth - listWidth - MIN_DETAIL_WIDTH))

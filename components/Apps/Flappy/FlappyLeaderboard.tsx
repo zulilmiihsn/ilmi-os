@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Crown, RefreshCw, Trophy, WifiOff, X } from 'lucide-react';
-import type { GameLeaderboardEntry } from '../../../utils/ilmiCloud/protocol';
+import type { GameLeaderboardEntry } from '@/utils/ilmiCloud/protocol';
 
 interface FlappyLeaderboardProps {
 	entries: readonly GameLeaderboardEntry[];
@@ -73,9 +73,7 @@ export const FlappyLeaderboard: React.FC<FlappyLeaderboardProps> = ({
 			{/* Header */}
 			<div
 				className={`flex items-center justify-between border-b px-4 py-3 ${
-					forceDark
-						? 'border-white/10 bg-[#1c1c1e]/90'
-						: 'border-black/8 dark:border-white/10'
+					forceDark ? 'border-white/10 bg-[#1c1c1e]/90' : 'border-black/8 dark:border-white/10'
 				}`}
 			>
 				<div className="flex items-center gap-2 min-w-0">
@@ -129,7 +127,10 @@ export const FlappyLeaderboard: React.FC<FlappyLeaderboardProps> = ({
 									: 'rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
 							}`}
 						>
-							<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+							<RefreshCw
+								className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+								aria-hidden="true"
+							/>
 						</button>
 					)}
 					{onClose && (
@@ -192,9 +193,7 @@ export const FlappyLeaderboard: React.FC<FlappyLeaderboardProps> = ({
 				{!configured ? (
 					<div
 						className={`rounded-xl border border-dashed p-4 text-center space-y-1.5 ${
-							forceDark
-								? 'border-white/15 bg-[#1c1c1e]/60'
-								: 'border-black/12 dark:border-white/15'
+							forceDark ? 'border-white/15 bg-[#1c1c1e]/60' : 'border-black/12 dark:border-white/15'
 						}`}
 					>
 						<p
@@ -226,9 +225,7 @@ export const FlappyLeaderboard: React.FC<FlappyLeaderboardProps> = ({
 				) : entries.length === 0 ? (
 					<div
 						className={`rounded-xl border border-dashed p-5 text-center space-y-1 ${
-							forceDark
-								? 'border-white/15 bg-[#1c1c1e]/60'
-								: 'border-black/12 dark:border-white/15'
+							forceDark ? 'border-white/15 bg-[#1c1c1e]/60' : 'border-black/12 dark:border-white/15'
 						}`}
 					>
 						<p

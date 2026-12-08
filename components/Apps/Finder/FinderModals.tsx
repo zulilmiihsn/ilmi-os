@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { formatFileSize } from '../../../utils/fileSystem';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
+import { formatFileSize } from '@/utils/fileSystem';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { DialogState } from './types';
 
 interface FinderModalsProps {

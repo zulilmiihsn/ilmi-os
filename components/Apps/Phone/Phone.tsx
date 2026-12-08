@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { useSettingsStore } from '../../../stores/settings';
-import { triggerHaptic } from '../../../utils/haptic';
+import { useState, useEffect, useId, useMemo, useRef } from 'react';
+import { useSettingsStore } from '@/stores/settings';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	addCallLog,
 	addFavorite,
@@ -33,7 +33,8 @@ const PHONE_TABS: readonly { id: Tab; label: string }[] = [
 	{ id: 'voicemail', label: 'Voicemail' },
 ];
 
-function renderPhoneTabIcon(id: Tab, isActive: boolean) {
+function PhoneTabIcon({ id, isActive }: { id: Tab; isActive: boolean }) {
+	const maskId = useId();
 	switch (id) {
 		case 'favorites':
 			return isActive ? (
@@ -57,7 +58,7 @@ function renderPhoneTabIcon(id: Tab, isActive: boolean) {
 			return isActive ? (
 				<svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="none">
 					<defs>
-						<mask id="phone-tab-recents-mask">
+						<mask id={`${maskId}-recents`}>
 							<rect width="24" height="24" fill="white" />
 							<path
 								d="M12 7v5.2l3.4 2"
@@ -68,7 +69,7 @@ function renderPhoneTabIcon(id: Tab, isActive: boolean) {
 							/>
 						</mask>
 					</defs>
-					<circle cx="12" cy="12" r="9.5" fill="currentColor" mask="url(#phone-tab-recents-mask)" />
+					<circle cx="12" cy="12" r="9.5" fill="currentColor" mask={`url(#${maskId}-recents)`} />
 				</svg>
 			) : (
 				<svg
@@ -89,13 +90,13 @@ function renderPhoneTabIcon(id: Tab, isActive: boolean) {
 			return isActive ? (
 				<svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="none">
 					<defs>
-						<mask id="phone-tab-contacts-mask">
+						<mask id={`${maskId}-contacts`}>
 							<rect width="24" height="24" fill="white" />
 							<circle cx="12" cy="9.2" r="3.1" fill="black" />
 							<path d="M6.4 18.6c.9-2.8 3-4.3 5.6-4.3s4.7 1.5 5.6 4.3" fill="black" />
 						</mask>
 					</defs>
-					<circle cx="12" cy="12" r="9.5" fill="currentColor" mask="url(#phone-tab-contacts-mask)" />
+					<circle cx="12" cy="12" r="9.5" fill="currentColor" mask={`url(#${maskId}-contacts)`} />
 				</svg>
 			) : (
 				<svg
@@ -143,8 +144,20 @@ function renderPhoneTabIcon(id: Tab, isActive: boolean) {
 					strokeLinecap="round"
 					strokeLinejoin="round"
 				>
-					<circle cx="6.5" cy="12" r="3.75" fill={isActive ? 'currentColor' : 'none'} fillOpacity={isActive ? '0.2' : '0'} />
-					<circle cx="17.5" cy="12" r="3.75" fill={isActive ? 'currentColor' : 'none'} fillOpacity={isActive ? '0.2' : '0'} />
+					<circle
+						cx="6.5"
+						cy="12"
+						r="3.75"
+						fill={isActive ? 'currentColor' : 'none'}
+						fillOpacity={isActive ? '0.2' : '0'}
+					/>
+					<circle
+						cx="17.5"
+						cy="12"
+						r="3.75"
+						fill={isActive ? 'currentColor' : 'none'}
+						fillOpacity={isActive ? '0.2' : '0'}
+					/>
 					<line x1="6.5" y1="15.75" x2="17.5" y2="15.75" />
 				</svg>
 			);
@@ -159,7 +172,7 @@ const SIDEBAR_TABS: readonly { id: SidebarTab; label: string }[] = [
 ];
 
 export default function Phone() {
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
 	const [tab, setTab] = useState<Tab>('keypad');
 	const [number, setNumber] = useState('');
 	const [recents, setRecents] = useState<CallLogEntry[]>([]);
@@ -280,7 +293,9 @@ export default function Phone() {
 	return (
 		<div
 			className={`phone-app @container relative w-full h-full overflow-hidden font-sans select-none transition-colors duration-300 ${
-				darkMode ? 'bg-black @xl:bg-[#1e1e20] text-white' : 'bg-[#f2f2f7] @xl:bg-[#f5f5f7] text-black'
+				darkMode
+					? 'bg-black @xl:bg-[#1e1e20] text-white'
+					: 'bg-[#f2f2f7] @xl:bg-[#f5f5f7] text-black'
 			}`}
 		>
 			<div className="relative w-full h-full flex flex-col overflow-hidden">
@@ -289,7 +304,8 @@ export default function Phone() {
 						role="alert"
 						className="shrink-0 mx-4 mt-2 px-3 py-2 text-xs rounded-lg bg-red-500/15 text-red-600 dark:text-red-400"
 					>
-						Could not save call history. Storage may be unavailable — changes will be lost on reload.
+						Could not save call history. Storage may be unavailable — changes will be lost on
+						reload.
 					</div>
 				)}
 
@@ -348,7 +364,10 @@ export default function Phone() {
 							</div>
 						</div>
 
-						<div key={sidebarTab} className="motion-fast-enter flex-1 min-h-0 flex flex-col overflow-hidden">
+						<div
+							key={sidebarTab}
+							className="motion-fast-enter flex-1 min-h-0 flex flex-col overflow-hidden"
+						>
 							{sidebarTab === 'favorites' && (
 								<FavoritesTab
 									favorites={favorites}
@@ -426,7 +445,7 @@ export default function Phone() {
 										isActive ? 'ios-glass-tab-active text-ios-blue' : 'text-ios-gray'
 									}`}
 								>
-									{renderPhoneTabIcon(id, isActive)}
+									<PhoneTabIcon id={id} isActive={isActive} />
 									<span className="text-[10px] font-medium leading-[12px] tracking-tight truncate max-w-full px-0.5">
 										{label}
 									</span>

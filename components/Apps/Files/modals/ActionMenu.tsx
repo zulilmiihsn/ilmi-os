@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 
 interface ActionMenuProps {
 	isOpen: boolean;
@@ -57,7 +57,9 @@ export default function ActionMenu({
 				}}
 				style={{
 					opacity: isOpen ? 1 : 0,
-					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -6px, 0) scale(0.95)',
+					transform: isOpen
+						? 'translate3d(0, 0, 0) scale(1)'
+						: 'translate3d(0, -6px, 0) scale(0.95)',
 					visibility: isOpen ? 'visible' : 'hidden',
 					pointerEvents: isOpen ? 'auto' : 'none',
 					transition:

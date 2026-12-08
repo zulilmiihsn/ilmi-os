@@ -1,12 +1,7 @@
 'use client';
 
 import { useCallback, useRef } from 'react';
-import {
-	WAVEFORM_BAR_COUNT,
-	clampPeak,
-	formatMemoDuration,
-	normalizePeaks,
-} from './memosStorage';
+import { WAVEFORM_BAR_COUNT, clampPeak, formatMemoDuration, normalizePeaks } from './memosStorage';
 
 export interface WaveformScrubberProps {
 	peaks: readonly number[];
@@ -136,99 +131,6 @@ export function WaveformScrubber({
 			</div>
 
 			<div className="mt-1.5 flex items-center justify-between text-ios-caption1 tabular-nums text-[#8e8e93]">
-				<span>{formatMemoDuration(clampedCurrent)}</span>
-				<span>-{formatMemoDuration(remainingSec)}</span>
-			</div>
-		</div>
-	);
-}
-
-export interface CompactScrubberProps {
-	durationSec: number;
-	currentSec: number;
-	onSeek: (sec: number) => void;
-	memoTitle: string;
-}
-
-export function CompactScrubber({
-	durationSec,
-	currentSec,
-	onSeek,
-	memoTitle,
-}: CompactScrubberProps) {
-	const safeDuration = Math.max(1, durationSec);
-	const clampedCurrent = Math.min(safeDuration, Math.max(0, currentSec));
-	const progressRatio = clampedCurrent / safeDuration;
-	const remainingSec = Math.max(0, safeDuration - clampedCurrent);
-	const trackRef = useRef<HTMLDivElement | null>(null);
-	const draggingRef = useRef(false);
-
-	const seekFromClientX = useCallback(
-		(clientX: number) => {
-			const rect = trackRef.current?.getBoundingClientRect();
-			if (!rect || rect.width <= 0) return;
-			const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-			onSeek(ratio * safeDuration);
-		},
-		[onSeek, safeDuration]
-	);
-
-	const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-		e.stopPropagation();
-		draggingRef.current = true;
-		e.currentTarget.setPointerCapture(e.pointerId);
-		seekFromClientX(e.clientX);
-	};
-
-	const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-		if (!draggingRef.current) return;
-		seekFromClientX(e.clientX);
-	};
-
-	const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-		draggingRef.current = false;
-		if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-			e.currentTarget.releasePointerCapture(e.pointerId);
-		}
-	};
-
-	return (
-		<div className="w-full">
-			<div
-				ref={trackRef}
-				onPointerDown={handlePointerDown}
-				onPointerMove={handlePointerMove}
-				onPointerUp={handlePointerUp}
-				onPointerCancel={handlePointerUp}
-				className="relative w-full py-2.5 cursor-pointer touch-none flex items-center"
-			>
-				<div className="relative w-full h-[3px] rounded-full bg-black/15 dark:bg-white/20">
-					<div
-						aria-hidden="true"
-						className="h-full rounded-full bg-black dark:bg-white"
-						style={{ width: `${progressRatio * 100}%` }}
-					/>
-					<span
-						aria-hidden="true"
-						className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-[7px] h-[7px] rounded-full bg-black dark:bg-white shadow-[0_0_2px_rgba(0,0,0,0.25)]"
-						style={{ left: `${progressRatio * 100}%` }}
-					/>
-				</div>
-
-				<input
-					type="range"
-					min={0}
-					max={safeDuration}
-					step={0.1}
-					value={Number(clampedCurrent.toFixed(2))}
-					onChange={e => onSeek(Number(e.target.value))}
-					aria-label={`Scrub ${memoTitle}`}
-					aria-valuetext={`${formatMemoDuration(clampedCurrent)} of ${formatMemoDuration(safeDuration)}`}
-					className="sr-only focus:not-sr-only focus:absolute focus:inset-x-0 focus:bottom-0 focus:z-10"
-				/>
-			</div>
-
-			<div className="mt-0.5 flex items-center justify-between text-[11px] tabular-nums text-[#8e8e93]">
 				<span>{formatMemoDuration(clampedCurrent)}</span>
 				<span>-{formatMemoDuration(remainingSec)}</span>
 			</div>

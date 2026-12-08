@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, memo } from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	type CalendarEvent,
 	formatDateStr,
@@ -124,9 +124,7 @@ const Week = memo(
 		isLast: boolean;
 	}) => {
 		return (
-			<div
-				className={`flex py-1 ${isLast ? '' : 'border-b border-gray-100 dark:border-white/5'}`}
-			>
+			<div className={`flex py-1 ${isLast ? '' : 'border-b border-gray-100 dark:border-white/5'}`}>
 				<div className="flex-1 grid grid-cols-7">
 					{weekDates.map((date, i) => {
 						if (!date) return <div key={`empty-${i}`} className="flex-1"></div>;

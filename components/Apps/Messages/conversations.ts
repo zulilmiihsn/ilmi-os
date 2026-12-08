@@ -1,9 +1,9 @@
-import { generateId } from '../../../utils/id';
+import { generateId } from '@/utils/id';
 import {
 	formatIlmiAddress,
 	parseIlmiAddress,
 	type CloudMessageRecord,
-} from '../../../utils/ilmiCloud/protocol';
+} from '@/utils/ilmiCloud/protocol';
 
 export interface ChatMessage {
 	id: string;

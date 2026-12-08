@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Clock, RotateCw, Zap } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import { CameraFiltersIcon } from './CameraFiltersIcon';
 import { FilterType } from './types';
 

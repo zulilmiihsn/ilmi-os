@@ -293,11 +293,7 @@ export function CompassDial({
 						cy={DIAL_CENTER}
 						r={10.5}
 						fill="rgba(255, 255, 255, 0.04)"
-						stroke={
-							isCrosshairCentered
-								? 'rgba(255, 255, 255, 0.28)'
-								: 'rgba(255, 255, 255, 0.22)'
-						}
+						stroke={isCrosshairCentered ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.22)'}
 						strokeWidth={0.75}
 					/>
 					<line
@@ -305,11 +301,7 @@ export function CompassDial({
 						y1={DIAL_CENTER}
 						x2={DIAL_CENTER + 10.5}
 						y2={DIAL_CENTER}
-						stroke={
-							isCrosshairCentered
-								? 'rgba(255, 255, 255, 0.88)'
-								: 'rgba(255, 255, 255, 0.72)'
-						}
+						stroke={isCrosshairCentered ? 'rgba(255, 255, 255, 0.88)' : 'rgba(255, 255, 255, 0.72)'}
 						strokeWidth={1.1}
 					/>
 					<line
@@ -317,11 +309,7 @@ export function CompassDial({
 						y1={DIAL_CENTER - 10.5}
 						x2={DIAL_CENTER}
 						y2={DIAL_CENTER + 10.5}
-						stroke={
-							isCrosshairCentered
-								? 'rgba(255, 255, 255, 0.88)'
-								: 'rgba(255, 255, 255, 0.72)'
-						}
+						stroke={isCrosshairCentered ? 'rgba(255, 255, 255, 0.88)' : 'rgba(255, 255, 255, 0.72)'}
 						strokeWidth={1.1}
 					/>
 				</g>

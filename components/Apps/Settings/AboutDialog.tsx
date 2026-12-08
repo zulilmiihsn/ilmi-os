@@ -62,7 +62,8 @@ export function AboutDialog({
 					</div>
 					<h2 className="text-lg font-bold">iLmi</h2>
 					<p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-						Signed in as <span className="font-medium text-black dark:text-white">{displayName}</span>
+						Signed in as{' '}
+						<span className="font-medium text-black dark:text-white">{displayName}</span>
 					</p>
 					<p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Version 0.0.1</p>
 					<p className="text-xs text-gray-500 dark:text-gray-400 mt-2">

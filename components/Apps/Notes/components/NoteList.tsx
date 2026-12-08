@@ -1,10 +1,10 @@
 'use client';
 
 import type { Note } from '../types';
-import type { SharedNoteRecord } from '../../../../utils/ilmiCloud/protocol';
+import type { SharedNoteRecord } from '@/utils/ilmiCloud/protocol';
 import NoteItem from './NoteItem';
 import { CircleX, ListChecks, Pin, Plus, SquarePen, Trash2, Users } from 'lucide-react';
-import { triggerHaptic } from '../../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 
 interface NoteListProps {
 	notes: Note[];

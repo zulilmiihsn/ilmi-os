@@ -35,6 +35,8 @@ export function useCameraStream({ mode }: UseCameraStreamProps) {
 		};
 	}, [stream]);
 
+	const needsAudio = mode === 'VIDEO' || mode === 'SLO-MO';
+
 	useEffect(() => {
 		let isMounted = true;
 
@@ -53,15 +55,15 @@ export function useCameraStream({ mode }: UseCameraStreamProps) {
 						height: { ideal: 1080 },
 						frameRate: { ideal: 30 },
 					},
-					audio: mode === 'VIDEO' || mode === 'SLO-MO',
+					audio: needsAudio,
 				},
 				{
 					video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-					audio: mode === 'VIDEO' || mode === 'SLO-MO',
+					audio: needsAudio,
 				},
 				{
 					video: { facingMode },
-					audio: mode === 'VIDEO' || mode === 'SLO-MO',
+					audio: needsAudio,
 				},
 			];
 
@@ -100,7 +102,7 @@ export function useCameraStream({ mode }: UseCameraStreamProps) {
 				streamRef.current = null;
 			}
 		};
-	}, [facingMode, mode, retryToken]);
+	}, [facingMode, needsAudio, retryToken]);
 
 	const flipCamera = useCallback(() => {
 		if (streamRef.current) {

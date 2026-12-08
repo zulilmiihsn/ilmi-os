@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 import { AlertCircle, Plus, X } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import ClockWorldTab from './ClockWorldTab';
 import ClockAlarmsTab from './ClockAlarmsTab';
 import ClockStopwatchTab from './ClockStopwatchTab';
@@ -31,9 +31,7 @@ function Clock() {
 				{/* macOS Desktop Top Segmented Toolbar */}
 				<div
 					className={`hidden @xl:flex h-[50px] shrink-0 items-center justify-between px-4 border-b select-none transition-colors ${
-						darkMode
-							? 'bg-[#252527]/95 border-white/10'
-							: 'bg-[#f5f5f7]/95 border-black/10'
+						darkMode ? 'bg-[#252527]/95 border-white/10' : 'bg-[#f5f5f7]/95 border-black/10'
 					}`}
 				>
 					<div className="w-20 flex items-center justify-start">
@@ -67,9 +65,7 @@ function Clock() {
 						role="tablist"
 						aria-label="Clock sections"
 						className={`inline-flex items-center p-0.5 rounded-lg border ${
-							darkMode
-								? 'bg-white/[0.06] border-white/10'
-								: 'bg-black/[0.05] border-black/8'
+							darkMode ? 'bg-white/[0.06] border-white/10' : 'bg-black/[0.05] border-black/8'
 						}`}
 					>
 						{DESKTOP_TABS.map(tab => {

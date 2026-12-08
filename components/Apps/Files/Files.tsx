@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { useSettingsStore } from '../../../stores/settings';
-import { nextTabBarCollapsed } from '../../../utils/scrollCollapse';
+import { useSettingsStore } from '@/stores/settings';
+import { nextTabBarCollapsed } from '@/utils/scrollCollapse';
 import {
 	CreateFolderDialog,
 	RenameDialog,
@@ -10,14 +10,14 @@ import {
 	ActionMenu,
 	ActionSheet,
 	FilePreviewModal,
-} from './Modals';
+} from './modals';
 import TabBar from './TabBar';
 import FilesHeader from './FilesHeader';
 import FilesContent from './FilesContent';
 import { SORT_LABELS, useFilesState } from './useFilesState';
 
 export default function Files() {
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
 	const state = useFilesState();
 	const [tabBarCollapsed, setTabBarCollapsed] = useState(false);
 	const lastScrollTopRef = useRef(0);

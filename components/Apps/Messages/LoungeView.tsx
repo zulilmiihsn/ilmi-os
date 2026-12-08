@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, ChevronLeft, Globe, Mail, MessageSquare, Users } from 'lucide-react';
-import { useCloudStore } from '../../../stores/cloud';
+import { useCloudStore } from '@/stores/cloud';
 import {
 	buildDirectoryUsers,
 	formatIlmiAddress,
 	type TapbackKind,
-} from '../../../utils/ilmiCloud/protocol';
-import { triggerHaptic } from '../../../utils/haptic';
+} from '@/utils/ilmiCloud/protocol';
+import { triggerHaptic } from '@/utils/haptic';
 import { avatarGradient, formatMessageTime, initials } from './conversations';
 import { TapbackBadges, TapbackPicker, TypingBubble } from './TapbackBar';
 
@@ -133,7 +133,8 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 					<div className="mt-2.5 pt-2 border-t border-black/5 dark:border-white/10 max-h-40 overflow-y-auto space-y-1.5">
 						{directoryUsers.length === 0 ? (
 							<p className="text-xs @xl:text-[11px] text-[#8e8e93] px-1">
-								No other @ilmi.os visitors yet. Open this site on another device or browser to chat live.
+								No other @ilmi.os visitors yet. Open this site on another device or browser to chat
+								live.
 							</p>
 						) : (
 							directoryUsers.map(user => {
@@ -151,8 +152,12 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 												}`}
 											/>
 											<div className="min-w-0">
-												<p className="text-sm @xl:text-xs font-medium truncate">{user.displayName}</p>
-												<p className="text-[11px] @xl:text-[10px] font-mono text-[#8e8e93] truncate">{addr}</p>
+												<p className="text-sm @xl:text-xs font-medium truncate">
+													{user.displayName}
+												</p>
+												<p className="text-[11px] @xl:text-[10px] font-mono text-[#8e8e93] truncate">
+													{addr}
+												</p>
 											</div>
 										</div>
 										<div className="flex items-center gap-1.5 @xl:gap-1 shrink-0">
@@ -162,7 +167,10 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 												aria-label={`Message ${addr}`}
 												className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 @xl:min-h-0 @xl:px-2 @xl:py-1 rounded-lg @xl:rounded-md bg-ios-blue/12 text-ios-blue text-[13px] @xl:text-[11px] font-medium hover:bg-ios-blue/20 active:scale-95"
 											>
-												<MessageSquare aria-hidden="true" className="w-3.5 h-3.5 @xl:w-[11px] @xl:h-[11px]" />
+												<MessageSquare
+													aria-hidden="true"
+													className="w-3.5 h-3.5 @xl:w-[11px] @xl:h-[11px]"
+												/>
 												<span>DM</span>
 											</button>
 											<button
@@ -171,7 +179,10 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 												aria-label={`Email ${addr}`}
 												className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 @xl:min-h-0 @xl:px-2 @xl:py-1 rounded-lg @xl:rounded-md bg-black/6 dark:bg-white/10 text-gray-700 dark:text-gray-200 text-[13px] @xl:text-[11px] font-medium hover:bg-black/10 dark:hover:bg-white/15 active:scale-95"
 											>
-												<Mail aria-hidden="true" className="w-3.5 h-3.5 @xl:w-[11px] @xl:h-[11px]" />
+												<Mail
+													aria-hidden="true"
+													className="w-3.5 h-3.5 @xl:w-[11px] @xl:h-[11px]"
+												/>
 												<span>Mail</span>
 											</button>
 										</div>
@@ -210,7 +221,10 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 						const showActions = selectedSender === m.id && !fromMe;
 
 						return (
-							<div key={m.id} className={`flex flex-col mt-3 ${fromMe ? 'items-end' : 'items-start'}`}>
+							<div
+								key={m.id}
+								className={`flex flex-col mt-3 ${fromMe ? 'items-end' : 'items-start'}`}
+							>
 								{!fromMe && (
 									<div className="flex items-center gap-1.5 mb-1 pl-1">
 										<span
@@ -309,7 +323,7 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 				)}
 
 				{/* Input bar */}
-				<div className="ios-floating-dock-inset pb-safe @xl:pb-3! shrink-0 px-3 pt-1.5 @xl:px-4 @xl:py-3 flex items-center gap-2">
+				<div className="ios-floating-dock-inset pb-safe @xl:pb-3 shrink-0 px-3 pt-1.5 @xl:px-4 @xl:py-3 flex items-center gap-2">
 					<div className="pointer-events-auto ios-glass-pill @xl:bg-none! @xl:shadow-none! @xl:backdrop-blur-none! flex-1 flex items-center rounded-full pl-4 pr-1.5 py-1 @xl:pl-3.5 @xl:pr-1 @xl:py-0.5 @xl:border @xl:border-black/15! dark:@xl:border-white/20! @xl:bg-transparent! min-w-0">
 						<input
 							type="text"
@@ -333,7 +347,11 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 								aria-label="Send lounge message"
 								className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform disabled:opacity-40"
 							>
-								<ArrowUp aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" strokeWidth={2.5} />
+								<ArrowUp
+									aria-hidden="true"
+									className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5"
+									strokeWidth={2.5}
+								/>
 							</button>
 						</span>
 					</div>

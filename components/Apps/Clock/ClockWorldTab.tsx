@@ -106,10 +106,7 @@ function ClockWorldTab({ cityTimes, theme, isEditingCities, onRemoveCity }: Cloc
 		);
 	}
 	return (
-		<div
-			key="world"
-			className="h-full pt-1 pb-4 @xl:h-auto @xl:max-w-[980px] @xl:mx-auto @xl:p-6"
-		>
+		<div key="world" className="h-full pt-1 pb-4 @xl:h-auto @xl:max-w-[980px] @xl:mx-auto @xl:p-6">
 			<div className="bg-black border-t border-white/12 @xl:bg-transparent @xl:border-0 @xl:grid @xl:grid-cols-2 @4xl:grid-cols-3 @xl:gap-4 @xl:content-start">
 				{cityTimes.map(city => (
 					<div

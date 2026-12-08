@@ -2,8 +2,9 @@
 
 import type React from 'react';
 import { ChevronLeft, CircleX, Funnel, Inbox, Search, SquarePen } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
-import { Email, SwipeableEmailItem } from './index';
+import { triggerHaptic } from '@/utils/haptic';
+import type { Email } from './types';
+import SwipeableEmailItem from './SwipeableEmailItem';
 import { DEFAULT_LIST_WIDTH } from './mailLayout';
 
 interface EmailListPaneProps {
@@ -143,7 +144,9 @@ export default function EmailListPane({
 			</div>
 
 			{/* Search Bar */}
-			<div className={`px-4 @2xl:px-3.5 pb-3 @2xl:pb-2.5 ${darkMode ? 'bg-black @2xl:bg-transparent' : 'bg-white @2xl:bg-transparent'}`}>
+			<div
+				className={`px-4 @2xl:px-3.5 pb-3 @2xl:pb-2.5 ${darkMode ? 'bg-black @2xl:bg-transparent' : 'bg-white @2xl:bg-transparent'}`}
+			>
 				<div
 					className={`flex items-center h-9 rounded-[10px] px-2.5 bg-[#767680]/12 dark:bg-[#767680]/24 @2xl:h-[30px] @2xl:rounded-lg @2xl:border ${
 						darkMode

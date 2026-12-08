@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { MailOpen } from 'lucide-react';
-import { useSettingsStore } from '../../../stores/settings';
-import { useCloudStore } from '../../../stores/cloud';
-import { buildDirectoryUsers, formatIlmiAddress } from '../../../utils/ilmiCloud/protocol';
-import { ComposeModal, EmailDetail } from './index';
+import { useSettingsStore } from '@/stores/settings';
+import { useCloudStore } from '@/stores/cloud';
+import { buildDirectoryUsers, formatIlmiAddress } from '@/utils/ilmiCloud/protocol';
+import ComposeModal from './ComposeModal';
+import EmailDetail from './EmailDetail';
 import MailboxesPane from './MailboxesPane';
 import EmailListPane from './EmailListPane';
 import { useMailState } from './useMailState';
@@ -24,7 +25,7 @@ import {
 type DragDivider = 'mailboxes' | 'list';
 
 export default function Mail() {
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
 	const cloudHandle = useCloudStore(s => s.handle);
 	const cloudStatus = useCloudStore(s => s.status);
 	const onlinePeers = useCloudStore(s => s.onlinePeers);
@@ -116,9 +117,13 @@ export default function Mail() {
 			}
 			const step = e.key === 'ArrowRight' ? 16 : -16;
 			if (divider === 'mailboxes') {
-				setMailboxesWidth(prev => clampMailboxesWidth(prev + step, listWidthRef.current, containerWidth));
+				setMailboxesWidth(prev =>
+					clampMailboxesWidth(prev + step, listWidthRef.current, containerWidth)
+				);
 			} else {
-				setListWidth(prev => clampListWidth(prev + step, mailboxesWidthRef.current, containerWidth));
+				setListWidth(prev =>
+					clampListWidth(prev + step, mailboxesWidthRef.current, containerWidth)
+				);
 			}
 		},
 		[]

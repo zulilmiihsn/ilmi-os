@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Check, ChevronRight, Globe, Search, SquarePen, Trash2, X } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	avatarGradient,
 	formatMessageTime,
@@ -113,7 +113,9 @@ export function ConversationListView({
 						aria-label="New message"
 						disabled={isEditing}
 						className={`col-start-2 row-start-1 justify-self-end p-1.5 -mr-1.5 text-ios-blue active:opacity-50 transition-opacity @xl:mr-0 @xl:p-1.5 @xl:rounded-md @xl:text-[#6e6e73] dark:@xl:text-[#a1a1a6] @xl:hover:bg-black/6 dark:@xl:hover:bg-white/10 @xl:hover:text-black dark:@xl:hover:text-white ${
-							isEditing ? 'opacity-0 pointer-events-none @xl:opacity-100 @xl:pointer-events-auto' : ''
+							isEditing
+								? 'opacity-0 pointer-events-none @xl:opacity-100 @xl:pointer-events-auto'
+								: ''
 						}`}
 					>
 						<SquarePen aria-hidden="true" className="w-5 h-5 @xl:w-4 @xl:h-4" />

@@ -1,11 +1,7 @@
 'use client';
 
 import { Heart, Laugh, ThumbsDown, ThumbsUp } from 'lucide-react';
-import {
-	TAPBACK_KINDS,
-	type MessageReaction,
-	type TapbackKind,
-} from '../../../utils/ilmiCloud/protocol';
+import { TAPBACK_KINDS, type MessageReaction, type TapbackKind } from '@/utils/ilmiCloud/protocol';
 
 const TAPBACK_LABELS: Record<TapbackKind, string> = {
 	heart: 'Love',
@@ -138,7 +134,10 @@ export function TypingBubble({ handles }: { handles: readonly string[] }) {
 	const label =
 		handles.length === 1
 			? `@${handles[0]} is typing`
-			: `${handles.slice(0, 2).map(h => `@${h}`).join(', ')} typing`;
+			: `${handles
+					.slice(0, 2)
+					.map(h => `@${h}`)
+					.join(', ')} typing`;
 	return (
 		<div className="flex items-center gap-2 mt-2.5" aria-live="polite">
 			<div className="inline-flex items-center gap-1 px-3 py-2 rounded-[18px] rounded-bl-md bg-[#e9e9eb] dark:bg-[#2c2c2e]">

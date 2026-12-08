@@ -17,14 +17,14 @@ import {
 	Trash2,
 	X,
 } from 'lucide-react';
-import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
-import { useDarkStatusBar } from '../../../../utils/hooks/useDarkStatusBar';
-import { triggerHaptic } from '../../../../utils/haptic';
-import { useSettingsStore } from '../../../../stores/settings';
-import { useCloudStore } from '../../../../stores/cloud';
-import { appendPhoto } from '../../../../utils/photoStorage';
-import { generateId } from '../../../../utils/id';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useDarkStatusBar } from '@/utils/hooks/useDarkStatusBar';
+import { triggerHaptic } from '@/utils/haptic';
+import { useSettingsStore } from '@/stores/settings';
+import { useCloudStore } from '@/stores/cloud';
+import { appendPhoto } from '@/utils/photoStorage';
+import { generateId } from '@/utils/id';
 import {
 	buildEditorCssFilter,
 	compressPhotoForWall,
@@ -388,7 +388,9 @@ export default function PhotoViewerModal({
 					onClick={e => e.stopPropagation()}
 					className="motion-fast-enter z-20 mx-auto mb-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1c1c1e]/90 border border-white/15 flex items-center gap-1.5"
 				>
-					{statusMsg.type === 'ok' && <Check aria-hidden="true" size={13} className="text-emerald-400" />}
+					{statusMsg.type === 'ok' && (
+						<Check aria-hidden="true" size={13} className="text-emerald-400" />
+					)}
 					<span className={statusMsg.type === 'error' ? 'text-red-300' : 'text-white'}>
 						{statusMsg.text}
 					</span>

@@ -1,4 +1,4 @@
-import { appStorage } from '../../../utils/storage';
+import { appStorage } from '@/utils/storage';
 
 export const FLAPPY_BEST_STORAGE_KEY = 'ilmi:flappy:best:v1';
 

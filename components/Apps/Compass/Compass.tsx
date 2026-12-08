@@ -10,7 +10,7 @@ import {
 	type PointerEvent,
 } from 'react';
 import { LocateFixed, Lock, X } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	DEFAULT_COMPASS_LOCATION,
 	clampTilt,
@@ -420,10 +420,7 @@ export default function Compass() {
 			const el = dialRef.current;
 			if (!el) return;
 
-			const stepDist = Math.hypot(
-				event.clientX - drag.startX,
-				event.clientY - drag.startY
-			);
+			const stepDist = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
 			drag.movedDist = Math.max(drag.movedDist, stepDist);
 
 			const rect = el.getBoundingClientRect();
@@ -741,9 +738,7 @@ export default function Compass() {
 										requestGeolocation();
 									}}
 									aria-label={
-										hasLiveGps
-											? 'Refresh GPS location'
-											: 'Update with current GPS location'
+										hasLiveGps ? 'Refresh GPS location' : 'Update with current GPS location'
 									}
 									title={hasLiveGps ? 'GPS Active' : 'Update with GPS'}
 									className={`ios-glass-circle-dark w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-full transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60 ${
@@ -755,9 +750,7 @@ export default function Compass() {
 									<LocateFixed aria-hidden="true" size={17} strokeWidth={2} />
 								</button>
 							</div>
-							<div className="text-[15px] font-medium text-white/85">
-								{location.locationLabel}
-							</div>
+							<div className="text-[15px] font-medium text-white/85">{location.locationLabel}</div>
 							<div className="text-[14px] text-white/55 tabular-nums">
 								{location.elevationM !== null
 									? `${location.elevationM} m Elevation`
@@ -768,23 +761,23 @@ export default function Compass() {
 				</div>
 			) : (
 				/* Authentic Apple Spirit Level Mode */
-				<div
-					role="slider"
-					tabIndex={0}
-					aria-label="Spirit level tilt angle"
-					aria-valuemin={-90}
-					aria-valuemax={90}
-					aria-valuenow={displayTilt}
-					aria-valuetext={`${displayTilt} degrees${levelActive ? ', level' : ''}`}
-					onPointerDown={handleLevelPointerDown}
-					onPointerMove={handleLevelPointerMove}
-					onPointerUp={handleLevelPointerUp}
-					onPointerCancel={handleLevelPointerUp}
-					onKeyDown={handleLevelKeyDown}
-					className="flex-1 min-h-0 relative z-10 flex flex-col justify-between touch-none cursor-ew-resize overflow-hidden focus-visible:outline-none"
-				>
-					{/* Centered Giant Tilt Readout */}
-					<div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-[max(env(safe-area-inset-top),48px)]">
+				<div className="flex-1 min-h-0 relative z-10 flex flex-col justify-between overflow-hidden">
+					{/* Dedicated Tilt Drag Surface & Centered Giant Tilt Readout */}
+					<div
+						role="slider"
+						tabIndex={0}
+						aria-label="Spirit level tilt angle"
+						aria-valuemin={-90}
+						aria-valuemax={90}
+						aria-valuenow={displayTilt}
+						aria-valuetext={`${displayTilt} degrees${levelActive ? ', level' : ''}`}
+						onPointerDown={handleLevelPointerDown}
+						onPointerMove={handleLevelPointerMove}
+						onPointerUp={handleLevelPointerUp}
+						onPointerCancel={handleLevelPointerUp}
+						onKeyDown={handleLevelKeyDown}
+						className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-[max(env(safe-area-inset-top),48px)] touch-none cursor-ew-resize focus-visible:outline-none"
+					>
 						<div
 							className="tabular-nums tracking-tight leading-none text-white drop-shadow-[0_1px_12px_rgba(0,0,0,0.28)]"
 							style={{ fontSize: '72px', fontWeight: 200 }}
@@ -795,10 +788,7 @@ export default function Compass() {
 					</div>
 
 					{/* Bottom Interactive Tilt Slider Control */}
-					<div
-						className="relative z-20 shrink-0 px-5 pb-1 flex flex-col items-center gap-3"
-						onPointerDown={event => event.stopPropagation()}
-					>
+					<div className="relative z-20 shrink-0 px-5 pb-1 flex flex-col items-center gap-3">
 						<div className="ios-glass-pill-dark w-full max-w-[320px] rounded-full px-4 py-2.5 flex items-center gap-3">
 							<span className="text-[11px] font-medium tabular-nums text-white/80 w-8 text-right">
 								-90°
@@ -816,9 +806,7 @@ export default function Compass() {
 								}}
 								className="flex-1 h-1.5 rounded-full appearance-none bg-white/30 accent-white cursor-pointer"
 							/>
-							<span className="text-[11px] font-medium tabular-nums text-white/80 w-8">
-								90°
-							</span>
+							<span className="text-[11px] font-medium tabular-nums text-white/80 w-8">90°</span>
 						</div>
 
 						<button
@@ -829,9 +817,7 @@ export default function Compass() {
 							}}
 							disabled={levelActive}
 							className={`ios-glass-pill-dark rounded-full px-4 py-1.5 text-[12px] font-semibold transition-all active:scale-[0.97] ${
-								levelActive
-									? 'text-white/85 cursor-default'
-									: 'text-white hover:brightness-110'
+								levelActive ? 'text-white/85 cursor-default' : 'text-white hover:brightness-110'
 							}`}
 						>
 							{levelActive ? 'Aligned 0°' : 'Reset to 0°'}

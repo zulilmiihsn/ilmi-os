@@ -140,7 +140,13 @@ export function stepParticles(particles: FlappyParticle[], dt: number): FlappyPa
 	return next;
 }
 
-function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, fill: string) {
+function drawCloud(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	scale: number,
+	fill: string
+) {
 	ctx.fillStyle = fill;
 	ctx.beginPath();
 	ctx.arc(x, y, 16 * scale, 0, Math.PI * 2);
@@ -220,9 +226,27 @@ export function renderFlappyFrame(
 
 	// Parallax clouds
 	const cloudShift = state.skyOffset;
-	drawCloud(ctx, ((60 - cloudShift) % (GAME_WIDTH + 90) + GAME_WIDTH + 90) % (GAME_WIDTH + 90) - 45, 86, 0.9, pal.cloud);
-	drawCloud(ctx, ((220 - cloudShift * 0.7) % (GAME_WIDTH + 90) + GAME_WIDTH + 90) % (GAME_WIDTH + 90) - 45, 134, 0.72, pal.cloud);
-	drawCloud(ctx, ((330 - cloudShift * 1.15) % (GAME_WIDTH + 90) + GAME_WIDTH + 90) % (GAME_WIDTH + 90) - 45, 62, 0.65, pal.cloud);
+	drawCloud(
+		ctx,
+		((((60 - cloudShift) % (GAME_WIDTH + 90)) + GAME_WIDTH + 90) % (GAME_WIDTH + 90)) - 45,
+		86,
+		0.9,
+		pal.cloud
+	);
+	drawCloud(
+		ctx,
+		((((220 - cloudShift * 0.7) % (GAME_WIDTH + 90)) + GAME_WIDTH + 90) % (GAME_WIDTH + 90)) - 45,
+		134,
+		0.72,
+		pal.cloud
+	);
+	drawCloud(
+		ctx,
+		((((330 - cloudShift * 1.15) % (GAME_WIDTH + 90)) + GAME_WIDTH + 90) % (GAME_WIDTH + 90)) - 45,
+		62,
+		0.65,
+		pal.cloud
+	);
 
 	// Parallax distant skyline
 	const cityShift = (state.skyOffset * 0.5) % GAME_WIDTH;

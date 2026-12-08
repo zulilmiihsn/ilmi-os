@@ -1,4 +1,4 @@
-export type { PhotoSource, StoredPhoto as LocalPhoto } from '../../../utils/photoStorage';
+export type { PhotoSource, StoredPhoto as LocalPhoto } from '@/utils/photoStorage';
 
 export type PhotosTab = 'library' | 'shared' | 'foryou' | 'albums' | 'search';
 export type ViewMode = 'years' | 'months' | 'days' | 'all';

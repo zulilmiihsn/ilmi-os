@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ExternalLink, Globe, Search } from 'lucide-react';
-import { useSettingsStore } from '../../../stores/settings';
-import { triggerHaptic } from '../../../utils/haptic';
+import { useSettingsStore } from '@/stores/settings';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	DEFAULT_FAVORITES,
 	currentUrl,
@@ -29,7 +29,7 @@ import { SafariToolbar } from './SafariToolbar';
 import { SafariSearchView } from './SafariSearchView';
 
 export default function Safari() {
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
 	const [tabs, setTabs] = useState<BrowserTab[]>(() => [newTab()]);
 	const [activeId, setActiveId] = useState<string | null>(null);
 	const [overview, setOverview] = useState(false);
@@ -256,7 +256,10 @@ export default function Safari() {
 									className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16] text-xs font-medium py-2 px-4 active:scale-[0.98] transition-all"
 								>
 									<Search aria-hidden="true" size={12} />
-									<span>Search &ldquo;{displayHost(url).split('.')[0] || displayHost(url)}&rdquo; in Safari</span>
+									<span>
+										Search &ldquo;{displayHost(url).split('.')[0] || displayHost(url)}&rdquo; in
+										Safari
+									</span>
 								</button>
 							</div>
 						</div>

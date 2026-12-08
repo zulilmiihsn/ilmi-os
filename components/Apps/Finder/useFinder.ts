@@ -16,9 +16,9 @@ import {
 	subscribeFileSystemChanged,
 	getBreadcrumbs,
 	FileItem,
-} from '../../../utils/fileSystem';
-import { useAppsStore } from '../../../stores/apps';
-import { isMacosApp } from '../../../types';
+} from '@/utils/fileSystem';
+import { useAppsStore } from '@/stores/apps';
+import { isMacosApp } from '@/types';
 import { consumePendingFinderFolder, subscribeFinderNavigation } from './finderNavigation';
 import { DialogState, SidebarSection } from './types';
 
@@ -127,19 +127,17 @@ export function useFinder() {
 
 	const applicationItems = useMemo<FileItem[]>(() => {
 		const iso = '2026-01-01T00:00:00.000Z';
-		return installedApps
-			.filter(isMacosApp)
-			.map(app => ({
-				id: `app:${app.id}`,
-				name: app.macosName ?? app.name,
-				type: 'file' as const,
-				parentId: APPLICATIONS_FOLDER_ID,
-				size: 48 * 1024 * 1024,
-				modified: iso,
-				created: iso,
-				icon: app.icon,
-				aliasAppId: app.id,
-			}));
+		return installedApps.filter(isMacosApp).map(app => ({
+			id: `app:${app.id}`,
+			name: app.macosName ?? app.name,
+			type: 'file' as const,
+			parentId: APPLICATIONS_FOLDER_ID,
+			size: 48 * 1024 * 1024,
+			modified: iso,
+			created: iso,
+			icon: app.icon,
+			aliasAppId: app.id,
+		}));
 	}, [installedApps]);
 
 	// Current items in folder
@@ -190,7 +188,12 @@ export function useFinder() {
 				title: 'Favorites',
 				items: [
 					{ id: 'home', name: 'Home', icon: 'home', folderId: null },
-					{ id: 'applications', name: 'Applications', icon: 'apps', folderId: APPLICATIONS_FOLDER_ID },
+					{
+						id: 'applications',
+						name: 'Applications',
+						icon: 'apps',
+						folderId: APPLICATIONS_FOLDER_ID,
+					},
 					{ id: 'desktop', name: 'Desktop', icon: 'desktop', folderId: findId('Desktop') },
 					{ id: 'documents', name: 'Documents', icon: 'file-text', folderId: findId('Documents') },
 					{ id: 'downloads', name: 'Downloads', icon: 'download', folderId: findId('Downloads') },
@@ -293,7 +296,12 @@ export function useFinder() {
 	const handleMakeAliasOnDesktop = useCallback(
 		(item: FileItem) => {
 			if (!item.aliasAppId) return;
-			const created = fsCreateAppAlias(item.aliasAppId, item.name, item.icon ?? '', 'folder-desktop');
+			const created = fsCreateAppAlias(
+				item.aliasAppId,
+				item.name,
+				item.icon ?? '',
+				'folder-desktop'
+			);
 			if (!created) return;
 			refreshItems();
 			setStatusToast(`Added "${created.name}" alias to Desktop`);

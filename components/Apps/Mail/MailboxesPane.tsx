@@ -2,8 +2,10 @@
 
 import type React from 'react';
 import { ChevronRight, SquarePen } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
-import { Email, Mailbox, ACCOUNT_FOLDERS, MailboxItem } from './index';
+import { triggerHaptic } from '@/utils/haptic';
+import type { Email, Mailbox } from './types';
+import { ACCOUNT_FOLDERS } from './utils';
+import MailboxItem from './MailboxItem';
 import { DEFAULT_MAILBOXES_WIDTH } from './mailLayout';
 
 interface MailboxesPaneProps {

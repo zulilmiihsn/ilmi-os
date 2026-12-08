@@ -5,7 +5,9 @@ let pendingFolderId: string | null | undefined = undefined;
 export function requestFinderNavigation(folderId: string | null): void {
 	pendingFolderId = folderId;
 	if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-		window.dispatchEvent(new CustomEvent<string | null>(FINDER_NAVIGATE_EVENT, { detail: folderId }));
+		window.dispatchEvent(
+			new CustomEvent<string | null>(FINDER_NAVIGATE_EVENT, { detail: folderId })
+		);
 	}
 }
 

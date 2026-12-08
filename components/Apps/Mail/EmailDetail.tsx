@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Email } from './types';
 import { parseMailDate } from './mailSelectors';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 
 interface EmailDetailProps {
 	email: Email;
@@ -142,11 +142,7 @@ function EmailDetail({
 						aria-label={email.isFlagged ? 'Unflag Email' : 'Flag Email'}
 						title={email.isFlagged ? 'Unflag' : 'Flag'}
 					>
-						<Flag
-							aria-hidden="true"
-							size={15}
-							fill={email.isFlagged ? 'currentColor' : 'none'}
-						/>
+						<Flag aria-hidden="true" size={15} fill={email.isFlagged ? 'currentColor' : 'none'} />
 					</button>
 					<button
 						type="button"

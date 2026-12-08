@@ -2,8 +2,8 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { CalendarDays, Check } from 'lucide-react';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import type { CalendarEvent } from './calendarUtils';
 
 const INBOX_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {

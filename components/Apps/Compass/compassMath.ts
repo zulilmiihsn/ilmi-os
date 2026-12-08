@@ -66,8 +66,7 @@ export function shortestAngleDelta(fromDeg: number, toDeg: number): number {
  */
 export function formatDms(coord: number, axis: 'lat' | 'lon'): string {
 	const safe = Number.isFinite(coord) ? coord : 0;
-	const hemisphere =
-		axis === 'lat' ? (safe < 0 ? 'S' : 'N') : safe < 0 ? 'W' : 'E';
+	const hemisphere = axis === 'lat' ? (safe < 0 ? 'S' : 'N') : safe < 0 ? 'W' : 'E';
 
 	const totalSeconds = Math.round(Math.abs(safe) * 3600);
 	const degrees = Math.floor(totalSeconds / 3600);

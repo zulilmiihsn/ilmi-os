@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import type { Note } from '../types';
-import { formatNoteTimestamp } from '../hooks/notesStorage';
+import { formatNoteTimestamp } from '../notesStorage';
 
 interface NoteItemProps {
 	note: Note;

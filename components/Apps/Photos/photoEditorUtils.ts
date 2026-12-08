@@ -1,4 +1,4 @@
-import { MAX_SHARED_PHOTO_DATA_CHARS } from '../../../utils/ilmiCloud/protocol';
+import { MAX_SHARED_PHOTO_DATA_CHARS } from '@/utils/ilmiCloud/protocol';
 
 export type PhotoEditPreset = 'original' | 'vivid' | 'noir' | 'warm' | 'cool';
 
@@ -74,7 +74,7 @@ export async function renderEditedPhotoDataUrl(
 	const scale = Math.min(1, maxDim / Math.max(rawW, rawH));
 	const drawW = Math.max(1, Math.round(rawW * scale));
 	const drawH = Math.max(1, Math.round(rawH * scale));
-	const quarterTurns = (((Math.round(state.rotation / 90) % 4) + 4) % 4);
+	const quarterTurns = ((Math.round(state.rotation / 90) % 4) + 4) % 4;
 	const swap = quarterTurns % 2 === 1;
 
 	const canvas = document.createElement('canvas');

@@ -1,4 +1,4 @@
-import { APPLICATIONS_FOLDER_ID, TRASH_FOLDER_ID, type FileItem } from '../../../utils/fileSystem';
+import { APPLICATIONS_FOLDER_ID, TRASH_FOLDER_ID, type FileItem } from '@/utils/fileSystem';
 
 export const TEXTEDIT_OPEN_EVENT = 'ilmi:textedit-open';
 export const OPEN_APP_EVENT = 'ilmi:open-app';
@@ -172,10 +172,7 @@ function isInsideSpecialFolder(
  * Determine whether a FileItem is an editable text document (excluding folders,
  * app aliases, binary extensions, and anything inside Trash or Applications).
  */
-export function isEditableTextFile(
-	item: FileItem,
-	allItems: readonly FileItem[] = []
-): boolean {
+export function isEditableTextFile(item: FileItem, allItems: readonly FileItem[] = []): boolean {
 	if (item.type !== 'file') return false;
 	if (item.aliasAppId) return false;
 	if (item.parentId === TRASH_FOLDER_ID || item.parentId === APPLICATIONS_FOLDER_ID) {
@@ -237,10 +234,7 @@ export function normalizeDocumentFilename(rawName: string): string | null {
 /**
  * Ensure a new filename does not collide with existing names in the target folder.
  */
-export function makeUniqueFilename(
-	baseFilename: string,
-	existingNames: Iterable<string>
-): string {
+export function makeUniqueFilename(baseFilename: string, existingNames: Iterable<string>): string {
 	const existing = new Set<string>();
 	for (const name of existingNames) {
 		existing.add(name.toLowerCase());

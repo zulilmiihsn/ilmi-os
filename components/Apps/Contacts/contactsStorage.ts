@@ -1,4 +1,4 @@
-import { generateId } from '../../../utils/id';
+import { generateId } from '@/utils/id';
 
 export const CONTACTS_STORAGE_KEY = 'ilmi:contacts:v1';
 export const CONTACTS_CHANGED_EVENT = 'ilmi:contacts-changed';
@@ -67,7 +67,13 @@ export const AVATAR_PALETTES: readonly AvatarPalette[] = [
 	{ id: 'slate', label: 'Slate', value: '#4a5568,#2d3748', from: '#4a5568', to: '#2d3748' },
 	{ id: 'ocean', label: 'Ocean', value: '#3a7bd5,#265394', from: '#3a7bd5', to: '#265394' },
 	{ id: 'teal', label: 'Teal', value: '#2f8f83,#1d5e56', from: '#2f8f83', to: '#1d5e56' },
-	{ id: 'terracotta', label: 'Terracotta', value: '#c26a4a,#8e442b', from: '#c26a4a', to: '#8e442b' },
+	{
+		id: 'terracotta',
+		label: 'Terracotta',
+		value: '#c26a4a,#8e442b',
+		from: '#c26a4a',
+		to: '#8e442b',
+	},
 	{ id: 'sage', label: 'Sage', value: '#588157,#3a5a40', from: '#588157', to: '#3a5a40' },
 	{ id: 'amber', label: 'Amber', value: '#b9843b,#825922', from: '#b9843b', to: '#825922' },
 	{ id: 'rose', label: 'Rose', value: '#b85d6f,#833c4b', from: '#b85d6f', to: '#833c4b' },
@@ -88,7 +94,9 @@ export function isValidAvatarColor(value: unknown): value is string {
 	if (parts.length === 2) {
 		const from = parts[0];
 		const to = parts[1];
-		return from !== undefined && to !== undefined && HEX_COLOR_RE.test(from) && HEX_COLOR_RE.test(to);
+		return (
+			from !== undefined && to !== undefined && HEX_COLOR_RE.test(from) && HEX_COLOR_RE.test(to)
+		);
 	}
 	return false;
 }
@@ -454,8 +462,7 @@ export function updateContact(
 			updates.firstName !== undefined ? updates.firstName.trim() : contact.firstName;
 		const nextLastName =
 			updates.lastName !== undefined ? updates.lastName.trim() : contact.lastName;
-		const nextCompany =
-			updates.company !== undefined ? updates.company.trim() : contact.company;
+		const nextCompany = updates.company !== undefined ? updates.company.trim() : contact.company;
 
 		const hasIdentity =
 			nextFirstName.length > 0 || nextLastName.length > 0 || nextCompany.length > 0;

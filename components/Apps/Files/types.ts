@@ -1,4 +1,4 @@
-import type { FileItem as SharedFileItem } from '../../../utils/fileSystem';
+import type { FileItem as SharedFileItem } from '@/utils/fileSystem';
 
 /** Files renders shared filesystem records plus a display-only item count. */
 export type FileItem = SharedFileItem & {

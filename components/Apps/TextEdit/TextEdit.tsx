@@ -20,7 +20,7 @@ import {
 	subscribeFileSystemChanged,
 	updateFileContent,
 	type FileItem,
-} from '../../../utils/fileSystem';
+} from '@/utils/fileSystem';
 import {
 	consumePendingTextEditFile,
 	getDocumentStats,
@@ -87,6 +87,7 @@ export default function TextEdit() {
 	const [fontSize, setFontSize] = useState<number>(DEFAULT_FONT_SIZE);
 	const [errorBanner, setErrorBanner] = useState<string | null>(null);
 	const [justSaved, setJustSaved] = useState(false);
+	const [tabCaptureDisabled, setTabCaptureDisabled] = useState(false);
 
 	// Inline new document creation bar state
 	const [isCreatingFile, setIsCreatingFile] = useState(false);
@@ -162,6 +163,20 @@ export default function TextEdit() {
 	}, [mounted]);
 
 	const isSidebarVisible = isWideContainer ? !sidebarToggled : sidebarToggled;
+
+	// Close narrow mobile sidebar drawer on Escape
+	useEffect(() => {
+		if (isWideContainer || !sidebarToggled || isCreatingFile) return;
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				event.stopPropagation();
+				setSidebarToggled(false);
+			}
+		};
+		document.addEventListener('keydown', handleKeyDown);
+		return () => document.removeEventListener('keydown', handleKeyDown);
+	}, [isWideContainer, sidebarToggled, isCreatingFile]);
 
 	// Focus inline filename input when opening the new-document bar
 	useEffect(() => {
@@ -273,9 +288,7 @@ export default function TextEdit() {
 
 			const created = createFile(uniqueName, targetFolderId, '');
 			if (!created) {
-				setCreateError(
-					`Could not create "${uniqueName}". Storage may be unavailable or full.`
-				);
+				setCreateError(`Could not create "${uniqueName}". Storage may be unavailable or full.`);
 				return;
 			}
 
@@ -305,13 +318,32 @@ export default function TextEdit() {
 
 	const handleTextareaKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+			if (event.key === 'Escape') {
+				if (!isWideContainer && sidebarToggled) {
+					event.preventDefault();
+					event.stopPropagation();
+					setSidebarToggled(false);
+					return;
+				}
+				if (!tabCaptureDisabled) {
+					event.preventDefault();
+					event.stopPropagation();
+					setTabCaptureDisabled(true);
+				}
+				return;
+			}
+
 			if (
 				event.key !== 'Tab' ||
+				tabCaptureDisabled ||
 				event.metaKey ||
 				event.ctrlKey ||
 				event.altKey ||
 				!activeFile
 			) {
+				if (tabCaptureDisabled && event.key !== 'Tab' && event.key !== 'Shift') {
+					setTabCaptureDisabled(false);
+				}
 				return;
 			}
 
@@ -338,7 +370,9 @@ export default function TextEdit() {
 				const nextValue =
 					currentDraft.slice(0, lineStart) + currentDraft.slice(lineStart + removeCount);
 				const nextStart =
-					linePrefix.length > 0 ? Math.max(lineStart, selectionStart - removeCount) : selectionStart;
+					linePrefix.length > 0
+						? Math.max(lineStart, selectionStart - removeCount)
+						: selectionStart;
 				const nextEnd = Math.max(nextStart, selectionEnd - removeCount);
 				handleContentChange(nextValue);
 
@@ -357,7 +391,14 @@ export default function TextEdit() {
 				textareaRef.current?.setSelectionRange(nextCursor, nextCursor);
 			});
 		},
-		[activeFile, currentDraft, handleContentChange]
+		[
+			activeFile,
+			currentDraft,
+			handleContentChange,
+			isWideContainer,
+			sidebarToggled,
+			tabCaptureDisabled,
+		]
 	);
 
 	const decreaseFontSize = useCallback(() => {
@@ -437,10 +478,7 @@ export default function TextEdit() {
 							className="inline-flex items-center gap-1 text-[11px] text-[#6e6e73] dark:text-[#98989d] shrink-0"
 							title="Unsaved changes"
 						>
-							<span
-								className="w-1.5 h-1.5 rounded-full bg-[#ff9f0a]"
-								aria-hidden="true"
-							/>
+							<span className="w-1.5 h-1.5 rounded-full bg-[#ff9f0a]" aria-hidden="true" />
 							<span className="hidden @lg:inline">Edited</span>
 						</span>
 					)}
@@ -532,6 +570,7 @@ export default function TextEdit() {
 					onKeyDown={event => {
 						if (event.key === 'Escape') {
 							event.preventDefault();
+							event.stopPropagation();
 							handleCancelNewFile();
 						}
 					}}
@@ -645,8 +684,7 @@ export default function TextEdit() {
 							files.map(file => {
 								const isSelected = file.id === activeFile?.id;
 								const fileDraft = draftsByFileId[file.id];
-								const fileDirty =
-									fileDraft !== undefined && fileDraft !== (file.content ?? '');
+								const fileDirty = fileDraft !== undefined && fileDraft !== (file.content ?? '');
 								const folderName = folderLabels.get(file.id) ?? 'Home';
 
 								return (
@@ -668,17 +706,13 @@ export default function TextEdit() {
 									>
 										<FileText
 											className={`w-4 h-4 mt-0.5 shrink-0 ${
-												isSelected
-													? 'text-white/90'
-													: 'text-[#6e6e73] dark:text-[#8e8e93]'
+												isSelected ? 'text-white/90' : 'text-[#6e6e73] dark:text-[#8e8e93]'
 											}`}
 											aria-hidden="true"
 										/>
 										<div className="min-w-0 flex-1">
 											<div className="flex items-center gap-1.5">
-												<span className="text-xs font-medium truncate">
-													{file.name}
-												</span>
+												<span className="text-xs font-medium truncate">{file.name}</span>
 												{fileDirty && (
 													<span
 														className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -690,9 +724,7 @@ export default function TextEdit() {
 											</div>
 											<div
 												className={`text-[10px] truncate mt-0.5 ${
-													isSelected
-														? 'text-white/75'
-														: 'text-[#6e6e73] dark:text-[#8e8e93]'
+													isSelected ? 'text-white/75' : 'text-[#6e6e73] dark:text-[#8e8e93]'
 												}`}
 											>
 												{folderName}
@@ -716,6 +748,7 @@ export default function TextEdit() {
 									value={currentDraft}
 									onChange={event => handleContentChange(event.target.value)}
 									onKeyDown={handleTextareaKeyDown}
+									onBlur={() => setTabCaptureDisabled(false)}
 									spellCheck={fontFamily === 'sans'}
 									placeholder="Start writing..."
 									style={{
@@ -754,39 +787,43 @@ export default function TextEdit() {
 			</div>
 
 			{/* Bottom Status Bar */}
-			<footer className="h-[26px] shrink-0 border-t border-black/10 dark:border-white/10 bg-[#f6f6f6] dark:bg-[#262628] px-3 flex items-center justify-between gap-3 text-[11px] text-[#6e6e73] dark:text-[#98989d] select-none">
-				<div className="flex items-center gap-3 tabular-nums">
-					<span>Words: {stats.words}</span>
-					<span>Characters: {stats.characters}</span>
-					<span>Lines: {stats.lines}</span>
-				</div>
+			<footer className="shrink-0 border-t border-black/10 dark:border-white/10 bg-[#f6f6f6] dark:bg-[#262628] px-3 pb-safe @xl:pb-0 text-[11px] text-[#6e6e73] dark:text-[#98989d] select-none">
+				<div className="h-[26px] flex items-center justify-between gap-3">
+					<div className="flex items-center gap-3 tabular-nums">
+						<span>Words: {stats.words}</span>
+						<span>Characters: {stats.characters}</span>
+						<span>Lines: {stats.lines}</span>
+					</div>
 
-				<div className="flex items-center gap-1.5 shrink-0">
-					{activeFile ? (
-						isDirty ? (
-							<>
-								<span
-									className="w-1.5 h-1.5 rounded-full bg-[#ff9f0a]"
-									aria-hidden="true"
-								/>
-								<span>Unsaved changes</span>
-							</>
+					<div className="flex items-center gap-1.5 shrink-0">
+						{tabCaptureDisabled && (
+							<span className="text-[10px] text-[#007aff] dark:text-[#0a84ff] mr-1">
+								Tab moves focus
+							</span>
+						)}
+						{activeFile ? (
+							isDirty ? (
+								<>
+									<span className="w-1.5 h-1.5 rounded-full bg-[#ff9f0a]" aria-hidden="true" />
+									<span>Unsaved changes</span>
+								</>
+							) : (
+								<>
+									<Check
+										className={`w-3 h-3 ${
+											justSaved
+												? 'text-emerald-600 dark:text-emerald-400'
+												: 'text-[#8e8e93] dark:text-[#636366]'
+										}`}
+										aria-hidden="true"
+									/>
+									<span>Saved</span>
+								</>
+							)
 						) : (
-							<>
-								<Check
-									className={`w-3 h-3 ${
-										justSaved
-											? 'text-emerald-600 dark:text-emerald-400'
-											: 'text-[#8e8e93] dark:text-[#636366]'
-									}`}
-									aria-hidden="true"
-								/>
-								<span>Saved</span>
-							</>
-						)
-					) : (
-						<span>Ready</span>
-					)}
+							<span>Ready</span>
+						)}
+					</div>
 				</div>
 			</footer>
 		</div>

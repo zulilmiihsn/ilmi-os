@@ -33,9 +33,7 @@ export function FavoritesTab({ favorites, darkMode, onCall, onRemoveFavorite }: 
 				) : (
 					<div
 						className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${
-							darkMode
-								? 'bg-[#1c1c1e] @xl:bg-[#262629] border-white/10'
-								: 'bg-white border-black/5'
+							darkMode ? 'bg-[#1c1c1e] @xl:bg-[#262629] border-white/10' : 'bg-white border-black/5'
 						}`}
 					>
 						{favorites.map((fav, i) => (
@@ -147,9 +145,7 @@ export function RecentsTab({ recents, darkMode, onCall, onClearRecents }: Recent
 				) : (
 					<div
 						className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${
-							darkMode
-								? 'bg-[#1c1c1e] @xl:bg-[#262629] border-white/10'
-								: 'bg-white border-black/5'
+							darkMode ? 'bg-[#1c1c1e] @xl:bg-[#262629] border-white/10' : 'bg-white border-black/5'
 						}`}
 					>
 						{displayed.map((entry, i) => (
@@ -240,9 +236,7 @@ export function ContactsTab({
 				) : (
 					<div
 						className={`mx-4 rounded-xl overflow-hidden shadow-xs border ${
-							darkMode
-								? 'bg-[#1c1c1e] @xl:bg-[#262629] border-white/10'
-								: 'bg-white border-black/5'
+							darkMode ? 'bg-[#1c1c1e] @xl:bg-[#262629] border-white/10' : 'bg-white border-black/5'
 						}`}
 					>
 						{contacts.map((c, i) => (

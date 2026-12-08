@@ -13,15 +13,15 @@ import {
 	StripTheme,
 	ZOOM_LEVELS,
 	ZoomLevel,
-} from './Camera/types';
-import { useCameraStream } from './Camera/useCameraStream';
-import { CameraTopControls } from './Camera/CameraTopControls';
-import { CameraBottomControls } from './Camera/CameraBottomControls';
-import { CameraModeSelector } from './Camera/CameraModeSelector';
-import { PhotoBoothControls } from './Camera/PhotoBoothControls';
-import { formatDigicamDate, getCssFilter, getVideoStyle } from './Camera/cameraFilters';
-import { useCameraCapture } from './Camera/useCameraCapture';
-import { triggerHaptic } from '../../utils/haptic';
+} from './types';
+import { useCameraStream } from './useCameraStream';
+import { CameraTopControls } from './CameraTopControls';
+import { CameraBottomControls } from './CameraBottomControls';
+import { CameraModeSelector } from './CameraModeSelector';
+import { PhotoBoothControls } from './PhotoBoothControls';
+import { formatDigicamDate, getCssFilter, getVideoStyle } from './cameraFilters';
+import { useCameraCapture } from './useCameraCapture';
+import { triggerHaptic } from '@/utils/haptic';
 
 function formatRecordingDuration(totalSeconds: number): string {
 	const mins = Math.floor(totalSeconds / 60);
@@ -83,19 +83,19 @@ export default function Camera() {
 		isRecording,
 		handleShutterClick,
 	} = useCameraCapture({
-			mode,
-			videoRef,
-			stream,
-			setError,
-			flashEnabled,
-			hdrEnabled,
-			timerSeconds,
-			rotation,
-			currentFilter,
-			overlay,
-			stripTheme,
-			zoom,
-		});
+		mode,
+		videoRef,
+		stream,
+		setError,
+		flashEnabled,
+		hdrEnabled,
+		timerSeconds,
+		rotation,
+		currentFilter,
+		overlay,
+		stripTheme,
+		zoom,
+	});
 
 	useEffect(() => {
 		if (!isRecording) {
@@ -269,9 +269,7 @@ export default function Camera() {
 										<span className="border-t-2 border-l-2 border-white/80 pl-1.5 pt-1">
 											RAW · 4K 60
 										</span>
-										<span className="border-t-2 border-r-2 border-white/80 pr-1.5 pt-1">
-											AF-C
-										</span>
+										<span className="border-t-2 border-r-2 border-white/80 pr-1.5 pt-1">AF-C</span>
 									</div>
 									<div className="self-center w-5 h-5 relative opacity-80">
 										<span className="absolute inset-x-0 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#ffd60a]" />

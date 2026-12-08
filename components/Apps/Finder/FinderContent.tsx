@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { FileItem, formatDate, formatFileSize } from '../../../utils/fileSystem';
+import { FileItem, formatDate, formatFileSize } from '@/utils/fileSystem';
 import { isEditableTextFile, requestOpenFileInTextEdit } from '../TextEdit/textEditBridge';
 import { DialogState } from './types';
 

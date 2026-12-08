@@ -11,12 +11,13 @@ import {
 	Sticker,
 	X,
 } from 'lucide-react';
-import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
-import { useDarkStatusBar } from '../../../../utils/hooks/useDarkStatusBar';
-import { triggerHaptic } from '../../../../utils/haptic';
-import { appendPhoto } from '../../../../utils/photoStorage';
-import { generateId } from '../../../../utils/id';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useDarkStatusBar } from '@/utils/hooks/useDarkStatusBar';
+import { triggerHaptic } from '@/utils/haptic';
+import { appendPhoto } from '@/utils/photoStorage';
+import { generateId } from '@/utils/id';
+import { shareOrDownloadDataUrl } from '@/utils/shareFile';
 import {
 	LOCK_CLOCK_COLORS,
 	LOCK_HEIGHT,
@@ -27,7 +28,6 @@ import {
 	renderIosStickerDataUrl,
 	renderLockScreenCard,
 	renderStoryMockupCard,
-	shareOrDownloadDataUrl,
 	type LockClockFont,
 	type LockNotifApp,
 	type StickerEffect,
@@ -283,7 +283,11 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 				exportFilename,
 				photoTitle || 'Created on iLmi OS'
 			);
-			setToast(outcome === 'shared' ? 'Opened Share Sheet.' : 'Saved PNG to device.');
+			if (outcome === 'shared') {
+				setToast('Opened Share Sheet.');
+			} else if (outcome === 'downloaded') {
+				setToast('Saved PNG to device.');
+			}
 		} finally {
 			setActionBusy(false);
 		}
@@ -486,7 +490,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 				<div className="w-full @[640px]:w-[296px] shrink-0 border-t @[640px]:border-t-0 @[640px]:border-l border-white/10 bg-[#141416] flex flex-col max-h-[50%] @[640px]:max-h-none">
 					<div
 						key={tab}
-						className="motion-fast-enter flex-1 overflow-y-auto macos-scrollbar p-3 space-y-2.5 text-xs"
+						className="motion-fast-enter flex-1 overflow-y-auto p-3 space-y-2.5 text-xs"
 					>
 						{tab === 'lockscreen' && (
 							<>
@@ -776,7 +780,10 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 								disabled={!previewUrl || actionBusy}
 								className="flex-1 @[640px]:flex-none @[640px]:w-full inline-flex items-center justify-center gap-1.5 rounded-[11px] @[640px]:rounded-[12px] bg-ios-blue hover:brightness-110 px-3.5 py-2 @[640px]:py-2.5 text-[12.5px] @[640px]:text-[13px] font-semibold text-white whitespace-nowrap active:scale-[0.98] transition-all disabled:opacity-45"
 							>
-								<Share aria-hidden="true" className="w-3.5 h-3.5 @[640px]:w-4 @[640px]:h-4 shrink-0" />
+								<Share
+									aria-hidden="true"
+									className="w-3.5 h-3.5 @[640px]:w-4 @[640px]:h-4 shrink-0"
+								/>
 								<span className="@[640px]:hidden">Share PNG</span>
 								<span className="hidden @[640px]:inline">Share / Export PNG</span>
 							</button>

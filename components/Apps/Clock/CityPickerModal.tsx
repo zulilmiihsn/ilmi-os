@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { zoneOffsetHours } from './clockUtils';
 
 interface CityPickerModalProps {
@@ -72,7 +72,9 @@ export default function CityPickerModal({
 				aria-modal={isOpen ? true : undefined}
 				aria-label={isOpen ? 'Add city' : undefined}
 				style={{
-					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 18px, 0) scale(0.97)',
+					transform: isOpen
+						? 'translate3d(0, 0, 0) scale(1)'
+						: 'translate3d(0, 18px, 0) scale(0.97)',
 					transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
 				}}
 				className={`w-full @xl:w-80 max-h-[82%] @xl:max-h-[70%] flex flex-col overflow-hidden rounded-t-[26px] @xl:rounded-2xl bg-[#1c1c1e]/95 backdrop-blur-2xl text-white border-t @xl:border border-white/15 shadow-2xl pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-0 ${

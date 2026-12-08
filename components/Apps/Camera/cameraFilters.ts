@@ -145,7 +145,8 @@ export function applyCameraOverlay(
 	overlay: CameraOverlayType,
 	filter: FilterType
 ): void {
-	const shouldStampDate = overlay === 'date' || (overlay === 'none' && (filter === 'ccd' || filter === 'disposable'));
+	const shouldStampDate =
+		overlay === 'date' || (overlay === 'none' && (filter === 'ccd' || filter === 'disposable'));
 
 	if (shouldStampDate) {
 		const fontSize = Math.max(16, Math.round(Math.min(width, height) * 0.044));
@@ -156,7 +157,11 @@ export function applyCameraOverlay(
 		ctx.shadowColor = 'rgba(255, 115, 0, 0.78)';
 		ctx.shadowBlur = 10;
 		ctx.fillStyle = '#ff9f1c';
-		ctx.fillText(formatDigicamDate(), width - Math.round(width * 0.045), height - Math.round(height * 0.04));
+		ctx.fillText(
+			formatDigicamDate(),
+			width - Math.round(width * 0.045),
+			height - Math.round(height * 0.04)
+		);
 		ctx.restore();
 		return;
 	}

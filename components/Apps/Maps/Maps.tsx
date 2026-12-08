@@ -2,32 +2,32 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Compass, Map as MapIcon, Minus, Navigation, Plus } from 'lucide-react';
-import { useSettingsStore } from '../../stores/settings';
-import { useCloudStore } from '../../stores/cloud';
-import type { VisitorMapPin } from '../../utils/ilmiCloud/protocol';
-import { triggerHaptic } from '../../utils/haptic';
-import { useFocusTrap } from '../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../utils/hooks/useRestoreFocus';
-import { useDarkStatusBar } from '../../utils/hooks/useDarkStatusBar';
+import { useSettingsStore } from '@/stores/settings';
+import { useCloudStore } from '@/stores/cloud';
+import type { VisitorMapPin } from '@/utils/ilmiCloud/protocol';
+import { triggerHaptic } from '@/utils/haptic';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useDarkStatusBar } from '@/utils/hooks/useDarkStatusBar';
 import {
 	DEFAULT_CENTER,
 	clampZoom,
 	parseNominatimResults,
 	type MapPlace,
 	type MapStyle,
-} from './Maps/mapMath';
+} from './mapMath';
 import {
 	loadMapsPlacesResult,
 	recordRecentPlace,
 	saveMapsPlaces,
 	toggleSavedPlace,
 	type SavedPlace,
-} from './Maps/mapsStorage';
-import { MapViewport } from './Maps/MapViewport';
-import { MapsSheet } from './Maps/MapsSheet';
+} from './mapsStorage';
+import { MapViewport } from './MapViewport';
+import { MapsSheet } from './MapsSheet';
 
 export default function Maps() {
-	const { darkMode } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
 	const [center, setCenter] = useState({ lat: DEFAULT_CENTER.lat, lon: DEFAULT_CENTER.lon });
 	const [zoom, setZoom] = useState(DEFAULT_CENTER.zoom);
 	const [viewMode, setViewMode] = useState<'2D' | '3D'>('2D');
@@ -305,37 +305,40 @@ export default function Maps() {
 		setResetSignal(n => n + 1);
 	}, []);
 
-	const handleSearchSubmit = useCallback(async (rawTerm: string) => {
-		const term = rawTerm.trim();
-		if (!term) return;
-		const seq = ++searchSeq.current;
-		setSearching(true);
-		setSearchError(null);
-		try {
-			const res = await fetch(
-				`https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(term)}`,
-				{ headers: { Accept: 'application/json' } }
-			);
-			if (!res.ok) throw new Error('Geocoder unavailable');
-			const json: unknown = await res.json();
-			if (seq !== searchSeq.current) return;
-			const parsed = parseNominatimResults(json);
-			setSearchResults(parsed);
-			if (parsed.length === 0) {
-				setSearchError(`No locations found for "${term}".`);
-			} else if (parsed[0]) {
-				setCenter({ lat: parsed[0].lat, lon: parsed[0].lon });
-				setZoom(13);
-				const nextRecents = recordRecentPlace(recentPlacesRef.current, parsed[0]);
-				persistPlaces(savedPlacesRef.current, nextRecents);
+	const handleSearchSubmit = useCallback(
+		async (rawTerm: string) => {
+			const term = rawTerm.trim();
+			if (!term) return;
+			const seq = ++searchSeq.current;
+			setSearching(true);
+			setSearchError(null);
+			try {
+				const res = await fetch(
+					`https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(term)}`,
+					{ headers: { Accept: 'application/json' } }
+				);
+				if (!res.ok) throw new Error('Geocoder unavailable');
+				const json: unknown = await res.json();
+				if (seq !== searchSeq.current) return;
+				const parsed = parseNominatimResults(json);
+				setSearchResults(parsed);
+				if (parsed.length === 0) {
+					setSearchError(`No locations found for "${term}".`);
+				} else if (parsed[0]) {
+					setCenter({ lat: parsed[0].lat, lon: parsed[0].lon });
+					setZoom(13);
+					const nextRecents = recordRecentPlace(recentPlacesRef.current, parsed[0]);
+					persistPlaces(savedPlacesRef.current, nextRecents);
+				}
+			} catch {
+				if (seq !== searchSeq.current) return;
+				setSearchError('Could not reach OpenStreetMap search. Try curated guides below.');
+			} finally {
+				if (seq === searchSeq.current) setSearching(false);
 			}
-		} catch {
-			if (seq !== searchSeq.current) return;
-			setSearchError('Could not reach OpenStreetMap search. Try curated guides below.');
-		} finally {
-			if (seq === searchSeq.current) setSearching(false);
-		}
-	}, [persistPlaces]);
+		},
+		[persistPlaces]
+	);
 
 	const handleSearchChange = useCallback((value: string) => {
 		setSearchQuery(value);
@@ -352,10 +355,7 @@ export default function Maps() {
 	const isPannedAway =
 		Math.abs(center.lat - origin.lat) > 0.005 || Math.abs(center.lon - origin.lon) > 0.005;
 	const showCompass =
-		viewMode === '3D' ||
-		selectedPlace !== null ||
-		selectedVisitorHandle !== null ||
-		isPannedAway;
+		viewMode === '3D' || selectedPlace !== null || selectedVisitorHandle !== null || isPannedAway;
 
 	return (
 		<div
@@ -429,9 +429,7 @@ export default function Maps() {
 					aria-label={`Switch to ${viewMode === '3D' ? '2D' : '3D'} view`}
 					aria-pressed={viewMode === '3D'}
 					className={`${glassCircle} ${
-						viewMode === '3D'
-							? 'bg-ios-blue! text-white!'
-							: 'text-ios-blue'
+						viewMode === '3D' ? 'bg-ios-blue! text-white!' : 'text-ios-blue'
 					}`}
 				>
 					<span className="font-bold text-[12px] tracking-tight">

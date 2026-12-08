@@ -7,7 +7,7 @@ import {
 	getBreadcrumbs,
 	formatFileSize,
 	type FileItem,
-} from '../../../utils/fileSystem';
+} from '@/utils/fileSystem';
 import { parseTerminalInput } from './terminalInput';
 
 export const TERMINAL_COMMANDS = [
@@ -142,8 +142,7 @@ function formatLongLsRow(item: FileItem, user: string): string {
 
 export function runTerminalCommand(cmd: string, ctx: TerminalCommandContext): void {
 	const { currentFolderId, addOutput, setCurrentFolderId, clearOutputs } = ctx;
-	const user =
-		ctx.shellUser && ctx.shellUser.trim().length > 0 ? ctx.shellUser.trim() : 'user';
+	const user = ctx.shellUser && ctx.shellUser.trim().length > 0 ? ctx.shellUser.trim() : 'user';
 	const parsed = parseTerminalInput(cmd);
 	if (!parsed) return;
 	const { command, args } = parsed;
@@ -247,7 +246,9 @@ export function runTerminalCommand(cmd: string, ctx: TerminalCommandContext): vo
 			}
 			for (const item of visibleItems) {
 				entries.push(
-					item.type === 'folder' ? `${item.name}/` : `${item.name} (${formatFileSize(item.size || 0)})`
+					item.type === 'folder'
+						? `${item.name}/`
+						: `${item.name} (${formatFileSize(item.size || 0)})`
 				);
 			}
 

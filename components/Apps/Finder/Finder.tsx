@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import { useFinder } from './Finder/useFinder';
-import { FinderToolbar } from './Finder/FinderToolbar';
-import { FinderSidebar } from './Finder/FinderSidebar';
-import { FinderContent } from './Finder/FinderContent';
-import { FinderModals } from './Finder/FinderModals';
+import { useFinder } from './useFinder';
+import { FinderToolbar } from './FinderToolbar';
+import { FinderSidebar } from './FinderSidebar';
+import { FinderContent } from './FinderContent';
+import { FinderModals } from './FinderModals';
 
 export default function Finder() {
 	const {

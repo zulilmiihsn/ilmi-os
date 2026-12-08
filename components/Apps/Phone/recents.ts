@@ -1,4 +1,4 @@
-import { generateId } from '../../../utils/id';
+import { generateId } from '@/utils/id';
 
 export interface CallLogEntry {
 	id: string;

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	createFolder,
 	createFile,
@@ -9,7 +9,7 @@ import {
 	getItemsInFolder,
 	loadFileSystem,
 	subscribeFileSystemChanged,
-} from '../../../utils/fileSystem';
+} from '@/utils/fileSystem';
 import type { FileItem, FolderPath } from './types';
 import { migrateLegacyFilesStorage } from './utils';
 

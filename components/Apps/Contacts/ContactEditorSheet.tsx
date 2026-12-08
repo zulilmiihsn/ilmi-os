@@ -1,6 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState, type Dispatch, type FormEvent, type RefObject, type SetStateAction } from 'react';
+import {
+	useEffect,
+	useRef,
+	useState,
+	type Dispatch,
+	type FormEvent,
+	type RefObject,
+	type SetStateAction,
+} from 'react';
 import { AlertCircle, Check } from 'lucide-react';
 import {
 	AVATAR_PALETTES,
@@ -97,9 +105,7 @@ export function ContactEditorSheet({
 	};
 
 	const inputClass = `w-full px-3.5 py-2.5 text-[17px] @xl:text-[15px] bg-transparent outline-none ${
-		darkMode
-			? 'text-white placeholder-[#636366]'
-			: 'text-[#1c1c1e] placeholder-[#8e8e93]'
+		darkMode ? 'text-white placeholder-[#636366]' : 'text-[#1c1c1e] placeholder-[#8e8e93]'
 	}`;
 
 	return (
@@ -135,7 +141,10 @@ export function ContactEditorSheet({
 					>
 						Cancel
 					</button>
-					<h3 id="contact-dialog-title" className="text-[17px] @xl:text-[15px] font-semibold tracking-tight">
+					<h3
+						id="contact-dialog-title"
+						className="text-[17px] @xl:text-[15px] font-semibold tracking-tight"
+					>
 						{isEditing ? 'Edit Contact' : 'New Contact'}
 					</h3>
 					<button
@@ -219,9 +228,7 @@ export function ContactEditorSheet({
 											backgroundImage: `linear-gradient(145deg, ${palette.from}, ${palette.to})`,
 										}}
 									>
-										{selected && (
-											<Check aria-hidden="true" className="w-3.5 h-3.5 text-white" />
-										)}
+										{selected && <Check aria-hidden="true" className="w-3.5 h-3.5 text-white" />}
 									</button>
 								);
 							})}
@@ -231,9 +238,7 @@ export function ContactEditorSheet({
 					{/* Identity Group */}
 					<div
 						className={`rounded-[12px] overflow-hidden divide-y ${
-							darkMode
-								? 'bg-[#2c2c2e] divide-[#38383a]'
-								: 'bg-[#ffffff] divide-[#c6c6c8]/60'
+							darkMode ? 'bg-[#2c2c2e] divide-[#38383a]' : 'bg-[#ffffff] divide-[#c6c6c8]/60'
 						}`}
 					>
 						<input
@@ -274,9 +279,7 @@ export function ContactEditorSheet({
 					{/* Contact Channels Group */}
 					<div
 						className={`rounded-[12px] overflow-hidden divide-y ${
-							darkMode
-								? 'bg-[#2c2c2e] divide-[#38383a]'
-								: 'bg-[#ffffff] divide-[#c6c6c8]/60'
+							darkMode ? 'bg-[#2c2c2e] divide-[#38383a]' : 'bg-[#ffffff] divide-[#c6c6c8]/60'
 						}`}
 					>
 						<input

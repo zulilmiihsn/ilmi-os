@@ -1,10 +1,10 @@
-import { getAppDisplayName, type AppMetadata, type WindowState } from '../../../types';
+import { getAppDisplayName, type AppMetadata, type WindowState } from '@/types';
 import {
 	computeStorageBreakdown,
 	STORAGE_BUDGET_BYTES,
 	type StorageBreakdown,
 } from '../Settings/storageMetrics';
-import { PHOTO_STORAGE_KEY } from '../../../utils/photoStorage';
+import { PHOTO_STORAGE_KEY } from '@/utils/photoStorage';
 
 export type ActivityTab = 'cpu' | 'memory' | 'storage' | 'energy';
 
@@ -174,9 +174,9 @@ function getAppProfile(appId: string): ResourceProfile {
 	if (known) return known;
 	const h = hashString(appId);
 	return {
-		baseCpu: round1(0.8 + ((h % 35) / 10)),
+		baseCpu: round1(0.8 + (h % 35) / 10),
 		baseMemoryMb: 64 + (h % 140),
-		baseEnergy: round1(1.5 + ((h % 60) / 10)),
+		baseEnergy: round1(1.5 + (h % 60) / 10),
 	};
 }
 

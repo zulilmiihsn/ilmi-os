@@ -164,12 +164,7 @@ export function AddListModal({
 										}`}
 									>
 										{isSelected && (
-											<Check
-												aria-hidden="true"
-												size={14}
-												strokeWidth={3}
-												className="text-white"
-											/>
+											<Check aria-hidden="true" size={14} strokeWidth={3} className="text-white" />
 										)}
 									</button>
 								);

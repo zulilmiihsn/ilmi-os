@@ -18,9 +18,9 @@ import {
 	PauseFillIcon,
 	PlayFillIcon,
 } from '../../Mobile/ControlCenter/ControlCenterIcons';
-import { useFocusTrap } from '../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../utils/hooks/useRestoreFocus';
-import { useDarkStatusBar } from '../../../utils/hooks/useDarkStatusBar';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useDarkStatusBar } from '@/utils/hooks/useDarkStatusBar';
 import { formatPlayerTime, type DemoTrack, type RepeatMode } from './library';
 
 interface NowPlayingModalProps {
@@ -163,9 +163,7 @@ export default function NowPlayingModal({
 				</span>
 				<div className="mt-6 flex items-center justify-between gap-3 shrink-0">
 					<div className="min-w-0 flex-1">
-						<p className="text-[20px] font-semibold tracking-tight truncate">
-							{current.title}
-						</p>
+						<p className="text-[20px] font-semibold tracking-tight truncate">{current.title}</p>
 						<p className="text-[16px] text-white/75 truncate">
 							{current.album ? `${current.artist} — ${current.album}` : current.artist}
 						</p>

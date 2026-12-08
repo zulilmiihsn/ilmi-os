@@ -104,7 +104,7 @@ function drawReceiptBarcode(
 	const bars = 38;
 	const step = width / bars;
 	for (let i = 0; i < bars; i += 1) {
-		const weight = ((i * 7 + 3) % 4 === 0 ? 0.72 : (i * 5 + 1) % 3 === 0 ? 0.45 : 0.28);
+		const weight = (i * 7 + 3) % 4 === 0 ? 0.72 : (i * 5 + 1) % 3 === 0 ? 0.45 : 0.28;
 		ctx.fillRect(x + i * step, y, Math.max(1.5, step * weight), height);
 	}
 }
@@ -223,7 +223,13 @@ export function stitchPhotoStrip(
 		ctx.stroke();
 		ctx.setLineDash([]);
 
-		drawReceiptBarcode(ctx, layout.padding + 60, dashY + 14, layout.canvasWidth - (layout.padding + 60) * 2, 34);
+		drawReceiptBarcode(
+			ctx,
+			layout.padding + 60,
+			dashY + 14,
+			layout.canvasWidth - (layout.padding + 60) * 2,
+			34
+		);
 		ctx.fillStyle = '#3f3f46';
 		ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
 		ctx.textAlign = 'center';

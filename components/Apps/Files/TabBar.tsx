@@ -1,6 +1,6 @@
 'use client';
 
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 
 type FilesTabId = 'recents' | 'shared' | 'browse';
 

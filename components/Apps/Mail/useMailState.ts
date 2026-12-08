@@ -1,14 +1,15 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { generateId } from '../../../utils/id';
-import { triggerHaptic } from '../../../utils/haptic';
+import { generateId } from '@/utils/id';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	CLOUD_MAILS_EVENT,
 	MAIL_COMPOSE_EVENT,
 	consumePendingMailComposeTo,
 	useCloudStore,
-} from '../../../stores/cloud';
-import { formatIlmiAddress, parseIlmiAddress } from '../../../utils/ilmiCloud/protocol';
-import { Email, MOCK_MAILBOXES_STATIC, loadEmailsResult, saveEmails } from './index';
+} from '@/stores/cloud';
+import { formatIlmiAddress, parseIlmiAddress } from '@/utils/ilmiCloud/protocol';
+import type { Email } from './types';
+import { MOCK_MAILBOXES_STATIC, loadEmailsResult, saveEmails } from './utils';
 import { filterDisplayEmails, getMailboxCounts } from './mailSelectors';
 
 export type ViewState = 'mailboxes' | 'list' | 'detail';
@@ -31,29 +32,37 @@ export function useMailState() {
 	const [isUnreadFilterActive, setIsUnreadFilterActive] = useState(false);
 	const [isEditing, setIsEditing] = useState(false);
 
-	// Mailboxes hidden in edit mode. Best-effort UI pref (separate from the
-	// validated email payload, so a corrupt value only resets visibility).
-	const [hiddenMailboxes, setHiddenMailboxes] = useState<string[]>(() => {
-		try {
-			const raw = window.localStorage.getItem('ilmi_mail_hidden_v1');
-			const parsed: unknown = raw ? JSON.parse(raw) : [];
-			return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
-		} catch {
-			return [];
-		}
-	});
+	// Mailboxes hidden in edit mode. Best-effort UI pref hydrated on mount to avoid SSR mismatch.
+	const [hiddenMailboxes, setHiddenMailboxes] = useState<string[]>([]);
+	const hiddenMailboxesRef = useRef<string[]>([]);
+	hiddenMailboxesRef.current = hiddenMailboxes;
 
 	useEffect(() => {
 		try {
-			window.localStorage.setItem('ilmi_mail_hidden_v1', JSON.stringify(hiddenMailboxes));
+			const raw = window.localStorage.getItem('ilmi_mail_hidden_v1');
+			const parsed: unknown = raw ? JSON.parse(raw) : [];
+			if (Array.isArray(parsed)) {
+				const loaded = parsed.filter((x): x is string => typeof x === 'string');
+				hiddenMailboxesRef.current = loaded;
+				setHiddenMailboxes(loaded);
+			}
 		} catch {
-			console.warn('[Mail] failed to persist hidden mailboxes');
+			// Best-effort UI pref: leave stored payload untouched and fall back to showing all mailboxes.
 		}
-	}, [hiddenMailboxes]);
+	}, []);
 
 	const toggleHiddenMailbox = (key: string) => {
 		triggerHaptic('light');
-		setHiddenMailboxes(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]));
+		const next = hiddenMailboxesRef.current.includes(key)
+			? hiddenMailboxesRef.current.filter(k => k !== key)
+			: [...hiddenMailboxesRef.current, key];
+		hiddenMailboxesRef.current = next;
+		setHiddenMailboxes(next);
+		try {
+			window.localStorage.setItem('ilmi_mail_hidden_v1', JSON.stringify(next));
+		} catch {
+			console.warn('[Mail] failed to persist hidden mailboxes');
+		}
 	};
 
 	const [selectedForAction, setSelectedForAction] = useState<Set<string>>(new Set());
@@ -205,7 +214,7 @@ export function useMailState() {
 			if (!cloud.configured) {
 				return {
 					ok: false,
-					error: 'Configure NEXT_PUBLIC_SUPABASE_URL & ANON_KEY to send live @ilmi.os mail.',
+					error: 'Live @ilmi.os mail is unavailable because cloud sync is not configured.',
 				};
 			}
 			const delivered = await cloud.sendMail(cloudPeer, subject, body);
@@ -278,15 +287,16 @@ export function useMailState() {
 			target.mailbox === 'trash'
 				? emails.filter(e => e.id !== id)
 				: emails.map(e => (e.id === id ? { ...e, mailbox: 'trash' } : e));
-		commitEmails(updatedEmails);
-
-		if (currentView === 'detail') handleBack();
+		if (commitEmails(updatedEmails) && currentView === 'detail') {
+			handleBack();
+		}
 	};
 
 	const handleArchiveEmail = (id: string) => {
 		const updatedEmails = emails.map(e => (e.id === id ? { ...e, mailbox: 'archive' } : e));
-		commitEmails(updatedEmails);
-		if (currentView === 'detail') handleBack();
+		if (commitEmails(updatedEmails) && currentView === 'detail') {
+			handleBack();
+		}
 	};
 
 	const handleBatchDelete = () => {

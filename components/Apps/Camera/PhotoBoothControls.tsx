@@ -9,7 +9,7 @@ import {
 	RefreshCw,
 	Video as VideoIcon,
 } from 'lucide-react';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 import { CameraFiltersIcon } from './CameraFiltersIcon';
 import { getCssFilter } from './cameraFilters';
 import {

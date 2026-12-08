@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 
 interface DeleteAlertProps {
 	count: number;

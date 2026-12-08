@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { formatDate, formatFileSize } from '../../../../utils/fileSystem';
-import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
-import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
+import { formatDate, formatFileSize } from '@/utils/fileSystem';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import type { FileItem } from '../types';
 
 interface FilePreviewModalProps {
@@ -62,9 +62,7 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 			>
 				<div
 					className={`px-4 py-3 backdrop-blur-xl border-b ${
-						darkMode
-							? 'bg-[#2c2c2e]/80 border-white/10'
-							: 'bg-white/80 border-black/8'
+						darkMode ? 'bg-[#2c2c2e]/80 border-white/10' : 'bg-white/80 border-black/8'
 					}`}
 				>
 					<div className="min-w-0">

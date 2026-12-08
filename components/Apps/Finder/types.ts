@@ -1,4 +1,4 @@
-import { FileItem } from '../../../utils/fileSystem';
+import { FileItem } from '@/utils/fileSystem';
 
 export interface SidebarSection {
 	title: string;

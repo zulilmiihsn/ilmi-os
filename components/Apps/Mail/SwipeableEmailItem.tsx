@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, memo } from 'react';
 import { Trash2, Archive, Check, ChevronRight, Flag, Star } from 'lucide-react';
 import { Email } from './types';
-import { triggerHaptic } from '../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
 
 interface SwipeableEmailItemProps {
 	email: Email;
@@ -177,7 +177,9 @@ function SwipeableEmailItem({
 				<div className="flex items-start px-4 @2xl:px-3 py-3 @2xl:py-2.5 cursor-pointer">
 					{/* Left Unread Indicator Dot */}
 					<div className="w-4 @2xl:w-3.5 pt-1.5 shrink-0 flex items-center justify-start">
-						{!email.read && <div className="w-2.5 h-2.5 @2xl:w-2 @2xl:h-2 rounded-full bg-ios-blue shadow-sm"></div>}
+						{!email.read && (
+							<div className="w-2.5 h-2.5 @2xl:w-2 @2xl:h-2 rounded-full bg-ios-blue shadow-sm"></div>
+						)}
 					</div>
 
 					{/* Edit Checkbox */}
@@ -204,7 +206,8 @@ function SwipeableEmailItem({
 								className={`text-[16px] @2xl:text-[13.5px] truncate tracking-tight ${
 									!email.read
 										? 'font-bold ' + (darkMode ? 'text-white' : 'text-black')
-										: 'font-semibold @2xl:font-medium ' + (darkMode ? 'text-gray-200' : 'text-gray-900')
+										: 'font-semibold @2xl:font-medium ' +
+											(darkMode ? 'text-gray-200' : 'text-gray-900')
 								}`}
 							>
 								{email.from}

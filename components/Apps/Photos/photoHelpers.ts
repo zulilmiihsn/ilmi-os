@@ -1,4 +1,4 @@
-import type { StoredPhoto } from '../../../utils/photoStorage';
+import type { StoredPhoto } from '@/utils/photoStorage';
 import type { Album, AlbumId, PhotosTab } from './types';
 
 export function buildPhotoAlbums(photos: StoredPhoto[]): Album[] {

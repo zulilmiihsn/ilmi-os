@@ -1,4 +1,4 @@
-import { generateId } from '../../../utils/id';
+import { generateId } from '@/utils/id';
 
 export const REMINDERS_STORAGE_KEY = 'ilmi:reminders:v1';
 export const REMINDERS_CHANGED_EVENT = 'ilmi:reminders-changed';
@@ -22,9 +22,7 @@ export type ReminderPriority = (typeof REMINDER_PRIORITIES)[number];
 
 export type SmartListId = 'today' | 'scheduled' | 'all' | 'flagged' | 'completed';
 
-export type SelectedView =
-	| { type: 'smart'; id: SmartListId }
-	| { type: 'list'; id: string };
+export type SelectedView = { type: 'smart'; id: SmartListId } | { type: 'list'; id: string };
 
 export interface ReminderList {
 	id: string;
@@ -94,7 +92,10 @@ export interface FilterRemindersOptions {
 	today?: string;
 }
 
-export const REMINDER_COLOR_HEX: Record<ReminderColor, { light: string; dark: string; label: string }> = {
+export const REMINDER_COLOR_HEX: Record<
+	ReminderColor,
+	{ light: string; dark: string; label: string }
+> = {
 	blue: { light: '#007aff', dark: '#0a84ff', label: 'Blue' },
 	red: { light: '#ff3b30', dark: '#ff453a', label: 'Red' },
 	orange: { light: '#ff9500', dark: '#ff9f0a', label: 'Orange' },
@@ -140,11 +141,7 @@ export function parseDateString(value: string): Date | null {
 	const month = Number(match[2]);
 	const day = Number(match[3]);
 	const date = new Date(year, month - 1, day);
-	if (
-		date.getFullYear() !== year ||
-		date.getMonth() !== month - 1 ||
-		date.getDate() !== day
-	) {
+	if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
 		return null;
 	}
 	return date;
@@ -201,10 +198,7 @@ export function getReminderDueTimestamp(
 	return Number.isNaN(date.getTime()) ? null : date.getTime();
 }
 
-export function isReminderDueNow(
-	reminder: ReminderItem,
-	now: Date = new Date()
-): boolean {
+export function isReminderDueNow(reminder: ReminderItem, now: Date = new Date()): boolean {
 	if (reminder.completed || reminder.notifiedAt !== null) return false;
 	const dueTs = getReminderDueTimestamp(reminder.dueDate, reminder.dueTime);
 	if (dueTs === null) return false;
@@ -235,10 +229,7 @@ export function isReminderDueTodayOrOverdue(
 	return dueDate <= today;
 }
 
-export function formatDueDateLabel(
-	dueDate: string,
-	today: string = getTodayDateString()
-): string {
+export function formatDueDateLabel(dueDate: string, today: string = getTodayDateString()): string {
 	if (dueDate === today) return 'Today';
 	if (dueDate === addDaysToDateString(today, 1)) return 'Tomorrow';
 	if (dueDate === addDaysToDateString(today, -1)) return 'Yesterday';
@@ -358,9 +349,7 @@ function isReminderColor(value: unknown): value is ReminderColor {
 }
 
 function isReminderPriority(value: unknown): value is ReminderPriority {
-	return (
-		typeof value === 'string' && (REMINDER_PRIORITIES as readonly string[]).includes(value)
-	);
+	return typeof value === 'string' && (REMINDER_PRIORITIES as readonly string[]).includes(value);
 }
 
 function decodeReminderList(record: unknown): ReminderList | null {
@@ -488,10 +477,7 @@ export function loadRemindersResult(today: string = getTodayDateString()): Remin
  * Refuses to write when `writeLocked` is true (corrupted-storage lock).
  * Returns an observable boolean indicating whether persistence succeeded.
  */
-export function saveReminders(
-	data: RemindersData,
-	options?: { writeLocked?: boolean }
-): boolean {
+export function saveReminders(data: RemindersData, options?: { writeLocked?: boolean }): boolean {
 	if (options?.writeLocked) return false;
 	const storage = getStorage();
 	if (!storage) return false;
@@ -543,10 +529,7 @@ export function getSmartListCounts(
 	};
 }
 
-export function getListIncompleteCount(
-	reminders: readonly ReminderItem[],
-	listId: string
-): number {
+export function getListIncompleteCount(reminders: readonly ReminderItem[], listId: string): number {
 	let count = 0;
 	for (const reminder of reminders) {
 		if (!reminder.completed && reminder.listId === listId) {
@@ -647,8 +630,7 @@ export function filterReminders(
 		const matched = reminders.filter(reminder => {
 			if (!options.showCompleted && reminder.completed) return false;
 			return (
-				reminder.title.toLowerCase().includes(query) ||
-				reminder.notes.toLowerCase().includes(query)
+				reminder.title.toLowerCase().includes(query) || reminder.notes.toLowerCase().includes(query)
 			);
 		});
 		return sortReminders(matched, false);
@@ -666,9 +648,7 @@ export function filterReminders(
 			case 'today':
 				return sortReminders(
 					reminders.filter(
-						r =>
-							isReminderDueTodayOrOverdue(r.dueDate, today) &&
-							(!r.completed || showCompleted)
+						r => isReminderDueTodayOrOverdue(r.dueDate, today) && (!r.completed || showCompleted)
 					),
 					false
 				);
@@ -705,13 +685,10 @@ export function addReminder(
 	if (title.length === 0) return null;
 
 	const fallbackListId = data.lists[0]?.id ?? null;
-	const targetListId = data.lists.some(l => l.id === input.listId)
-		? input.listId
-		: fallbackListId;
+	const targetListId = data.lists.some(l => l.id === input.listId) ? input.listId : fallbackListId;
 	if (!targetListId) return null;
 
-	const dueTime =
-		input.dueTime && isValidTimeString(input.dueTime) ? input.dueTime : null;
+	const dueTime = input.dueTime && isValidTimeString(input.dueTime) ? input.dueTime : null;
 	const dueDate =
 		input.dueDate && isValidDateString(input.dueDate)
 			? input.dueDate
@@ -794,15 +771,14 @@ export function updateReminder(
 							: reminder.dueTime;
 			const nextDueDate =
 				updates.dueDate === undefined
-					? reminder.dueDate ?? (nextDueTimeInput !== null ? getTodayDateString() : null)
+					? (reminder.dueDate ?? (nextDueTimeInput !== null ? getTodayDateString() : null))
 					: updates.dueDate === null || updates.dueDate === ''
 						? null
 						: isValidDateString(updates.dueDate)
 							? updates.dueDate
 							: reminder.dueDate;
 			const nextDueTime = nextDueDate !== null ? nextDueTimeInput : null;
-			const scheduleChanged =
-				nextDueDate !== reminder.dueDate || nextDueTime !== reminder.dueTime;
+			const scheduleChanged = nextDueDate !== reminder.dueDate || nextDueTime !== reminder.dueTime;
 			const nextListId =
 				updates.listId !== undefined && data.lists.some(l => l.id === updates.listId)
 					? updates.listId

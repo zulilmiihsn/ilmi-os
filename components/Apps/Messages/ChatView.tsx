@@ -8,7 +8,7 @@ import {
 	type DirectoryUser,
 	type MessageReaction,
 	type TapbackKind,
-} from '../../../utils/ilmiCloud/protocol';
+} from '@/utils/ilmiCloud/protocol';
 import { avatarGradient, formatDayLabel, initials, type Conversation } from './conversations';
 import { TapbackBadges, TapbackPicker, TypingBubble } from './TapbackBar';
 
@@ -143,7 +143,11 @@ export function ChatView({
 											key={peer.handle}
 											type="button"
 											onClick={() => setDraftTo(address)}
-											title={peer.online ? `${peer.displayName} (Online)` : `${peer.displayName} (Recent)`}
+											title={
+												peer.online
+													? `${peer.displayName} (Online)`
+													: `${peer.displayName} (Recent)`
+											}
 											className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-ios-blue/12 text-ios-blue hover:bg-ios-blue/20 active:scale-[0.98] transition-all"
 										>
 											<span
@@ -201,7 +205,8 @@ export function ChatView({
 							const myReaction =
 								reactions.find(r => r.fromHandle.toLowerCase() === myHandle.toLowerCase())
 									?.reaction ?? null;
-							const showPicker = isCloudMsg && activeReactionMsgId === m.id && Boolean(onToggleReaction);
+							const showPicker =
+								isCloudMsg && activeReactionMsgId === m.id && Boolean(onToggleReaction);
 
 							return (
 								<div key={m.id}>
@@ -304,7 +309,7 @@ export function ChatView({
 				)}
 
 				{/* Input bar */}
-				<div className="ios-floating-dock-inset pb-safe @xl:pb-3! shrink-0 px-3 pt-1.5 @xl:px-4 @xl:py-3 flex items-center gap-2">
+				<div className="ios-floating-dock-inset pb-safe @xl:pb-3 shrink-0 px-3 pt-1.5 @xl:px-4 @xl:py-3 flex items-center gap-2">
 					<button
 						type="button"
 						onClick={() =>
@@ -340,7 +345,11 @@ export function ChatView({
 									aria-label="Send message"
 									className="w-8 h-8 @xl:w-6 @xl:h-6 rounded-full bg-ios-blue text-white flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50"
 								>
-									<ArrowUp aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" strokeWidth={2.5} />
+									<ArrowUp
+										aria-hidden="true"
+										className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5"
+										strokeWidth={2.5}
+									/>
 								</button>
 							) : (
 								<button

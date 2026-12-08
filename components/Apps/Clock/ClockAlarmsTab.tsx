@@ -158,7 +158,9 @@ function ClockAlarmsTab({
 								<div className="flex-1 min-w-0">
 									<div
 										className={`text-5xl @xl:text-4xl font-light tabular-nums mb-1 ${
-											alarm.enabled ? theme.text : 'text-[#8e8e93] @xl:text-gray-400 dark:@xl:text-gray-500'
+											alarm.enabled
+												? theme.text
+												: 'text-[#8e8e93] @xl:text-gray-400 dark:@xl:text-gray-500'
 										}`}
 									>
 										{alarm.time}

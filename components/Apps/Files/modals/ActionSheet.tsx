@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 
 interface ActionSheetProps {
 	isOpen: boolean;
@@ -62,16 +62,10 @@ export default function ActionSheet({
 			>
 				<div
 					className={`rounded-2xl overflow-hidden shadow-2xl backdrop-blur-xl border ${
-						darkMode
-							? 'bg-[#1c1c1e]/95 border-white/10'
-							: 'bg-white/95 border-black/8'
+						darkMode ? 'bg-[#1c1c1e]/95 border-white/10' : 'bg-white/95 border-black/8'
 					}`}
 				>
-					<div
-						className={`px-4 py-3 border-b ${
-							darkMode ? 'border-white/10' : 'border-black/8'
-						}`}
-					>
+					<div className={`px-4 py-3 border-b ${darkMode ? 'border-white/10' : 'border-black/8'}`}>
 						<h3
 							className={`text-center text-xs font-semibold truncate ${
 								darkMode ? 'text-gray-400' : 'text-gray-500'
@@ -103,9 +97,7 @@ export default function ActionSheet({
 
 				<div
 					className={`rounded-2xl overflow-hidden shadow-2xl backdrop-blur-xl border ${
-						darkMode
-							? 'bg-[#1c1c1e]/95 border-white/10'
-							: 'bg-white/95 border-black/8'
+						darkMode ? 'bg-[#1c1c1e]/95 border-white/10' : 'bg-white/95 border-black/8'
 					}`}
 				>
 					<button

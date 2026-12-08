@@ -17,12 +17,16 @@ let volumeLevel = 0.8;
 let playSeq = 0;
 const bufferCache = new Map<string, Promise<AudioBuffer>>();
 
+type WindowWithWebkitAudio = Window & {
+	webkitAudioContext?: typeof AudioContext;
+};
+
 function ensureCtx(): AudioContext | null {
 	if (typeof window === 'undefined') return null;
 	if (!ctx) {
+		const win: WindowWithWebkitAudio = window;
 		const AC =
-			window.AudioContext ??
-			(window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+			window.AudioContext ?? ('webkitAudioContext' in win ? win.webkitAudioContext : undefined);
 		if (!AC) return null;
 		ctx = new AC();
 		gainNode = ctx.createGain();

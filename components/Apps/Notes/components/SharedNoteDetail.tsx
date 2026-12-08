@@ -12,15 +12,18 @@ import {
 	Trash2,
 	Users,
 } from 'lucide-react';
-import { useCloudStore } from '../../../../stores/cloud';
-import { useSettingsStore } from '../../../../stores/settings';
-import type { SharedNoteRecord } from '../../../../utils/ilmiCloud/protocol';
-import { triggerHaptic } from '../../../../utils/haptic';
-import FormatToolbar, {
+import { useCloudStore } from '@/stores/cloud';
+import { useSettingsStore } from '@/stores/settings';
+import type { SharedNoteRecord } from '@/utils/ilmiCloud/protocol';
+import { triggerHaptic } from '@/utils/haptic';
+import FormatToolbar from './FormatToolbar';
+import {
+	applyMarkdownFormat,
+	insertMarkdownChecklist,
 	type BlockStyle,
 	type FormatAction,
 	type InlineStyle,
-} from './FormatToolbar';
+} from '../markdownFormat';
 
 const EMPTY_EDITORS: readonly string[] = [];
 
@@ -62,15 +65,40 @@ export default function SharedNoteDetail({
 	const bodyRef = useRef<HTMLTextAreaElement | null>(null);
 	const dirtyRef = useRef(false);
 	const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const saveSeqRef = useRef(0);
+	const activeNoteIdRef = useRef(note.id);
+	const pendingDraftRef = useRef<{ noteId: string; title: string; content: string } | null>(null);
+	const mountedRef = useRef(true);
+	const updateSharedNoteRef = useRef(updateSharedNote);
+	updateSharedNoteRef.current = updateSharedNote;
 	const lastSyncedAtRef = useRef(note.updatedAt);
 
-	// Reset local draft when switching to a different shared note
 	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	const flushPendingSave = useCallback(() => {
 		if (saveTimerRef.current) {
 			clearTimeout(saveTimerRef.current);
 			saveTimerRef.current = null;
 		}
+		const pending = pendingDraftRef.current;
+		pendingDraftRef.current = null;
+		if (!dirtyRef.current || !pending) return;
+		saveSeqRef.current += 1;
+		void updateSharedNoteRef.current(pending.noteId, pending.title, pending.content);
+	}, []);
+
+	// Reset local draft when switching to a different shared note,
+	// flushing any pending dirty debounced edits on note switch or unmount.
+	useEffect(() => {
+		activeNoteIdRef.current = note.id;
+		saveSeqRef.current += 1;
 		dirtyRef.current = false;
+		pendingDraftRef.current = null;
 		lastSyncedAtRef.current = note.updatedAt;
 		setTitle(note.title);
 		setContent(note.content);
@@ -79,7 +107,11 @@ export default function SharedNoteDetail({
 		setRemoteChanged(false);
 		setActiveStyle('body');
 		setActiveInline(null);
-		// Only reset when switching note ID
+
+		return () => {
+			flushPendingSave();
+		};
+		// Only reset/flush when switching note ID or unmounting
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [note.id]);
 
@@ -96,23 +128,32 @@ export default function SharedNoteDetail({
 		}
 	}, [note.updatedAt, note.title, note.content]);
 
-	useEffect(() => {
-		return () => {
-			if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-		};
-	}, []);
-
 	const scheduleSave = useCallback(
 		(nextTitle: string, nextContent: string) => {
+			const targetNoteId = note.id;
 			dirtyRef.current = true;
+			pendingDraftRef.current = {
+				noteId: targetNoteId,
+				title: nextTitle,
+				content: nextContent,
+			};
+			const seq = ++saveSeqRef.current;
 			setSyncState('saving');
 			setSaveError(null);
-			broadcastSharedNoteEditing(note.id);
+			broadcastSharedNoteEditing(targetNoteId);
 			if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
 			saveTimerRef.current = setTimeout(() => {
 				saveTimerRef.current = null;
+				pendingDraftRef.current = null;
 				void (async () => {
-					const res = await updateSharedNote(note.id, nextTitle, nextContent);
+					const res = await updateSharedNote(targetNoteId, nextTitle, nextContent);
+					if (
+						!mountedRef.current ||
+						activeNoteIdRef.current !== targetNoteId ||
+						saveSeqRef.current !== seq
+					) {
+						return;
+					}
 					if (!res.ok) {
 						setSyncState('error');
 						setSaveError(res.error ?? 'Could not sync shared note.');
@@ -145,6 +186,8 @@ export default function SharedNoteDetail({
 			clearTimeout(saveTimerRef.current);
 			saveTimerRef.current = null;
 		}
+		saveSeqRef.current += 1;
+		pendingDraftRef.current = null;
 		dirtyRef.current = false;
 		lastSyncedAtRef.current = note.updatedAt;
 		setTitle(note.title);
@@ -174,69 +217,18 @@ export default function SharedNoteDetail({
 		const el = bodyRef.current;
 		const start = el?.selectionStart ?? content.length;
 		const end = el?.selectionEnd ?? content.length;
-		let next = content;
-		let anchor = start;
-		let focus = end;
-
-		const wrap = (before: string, after: string) => {
-			if (start === end) {
-				next = content.slice(0, start) + before + after + content.slice(end);
-				anchor = focus = start + before.length;
-			} else {
-				const sel = content.slice(start, end);
-				next = content.slice(0, start) + before + sel + after + content.slice(end);
-				anchor = start + before.length;
-				focus = anchor + sel.length;
-			}
-		};
-		const prefixLine = (prefix: string) => {
-			const lineStart = content.lastIndexOf('\n', start - 1) + 1;
-			const rawEnd = content.indexOf('\n', start);
-			const lineEnd = rawEnd === -1 ? content.length : rawEnd;
-			const stripped = content.slice(lineStart, lineEnd).replace(/^#{1,3}\s+/, '');
-			const newLine = prefix ? `${prefix}${stripped}` : stripped;
-			next = content.slice(0, lineStart) + newLine + content.slice(lineEnd);
-			anchor = focus = lineStart + newLine.length;
-		};
-
-		switch (action) {
-			case 'bold':
-				wrap('**', '**');
-				setActiveInline(prev => (prev === 'bold' ? null : 'bold'));
-				break;
-			case 'italic':
-				wrap('*', '*');
-				setActiveInline(prev => (prev === 'italic' ? null : 'italic'));
-				break;
-			case 'underline':
-				wrap('__', '__');
-				setActiveInline(prev => (prev === 'underline' ? null : 'underline'));
-				break;
-			case 'strike':
-				wrap('~~', '~~');
-				setActiveInline(prev => (prev === 'strike' ? null : 'strike'));
-				break;
-			case 'title':
-				prefixLine('# ');
-				setActiveStyle('title');
-				break;
-			case 'heading':
-				prefixLine('## ');
-				setActiveStyle('heading');
-				break;
-			case 'subheading':
-				prefixLine('### ');
-				setActiveStyle('subheading');
-				break;
-			case 'body':
-				prefixLine('');
-				setActiveStyle('body');
-				break;
+		const result = applyMarkdownFormat(content, start, end, action);
+		if (result.inlineStyle) {
+			const style = result.inlineStyle;
+			setActiveInline(prev => (prev === style ? null : style));
 		}
-		handleContentChange(next);
+		if (result.blockStyle) {
+			setActiveStyle(result.blockStyle);
+		}
+		handleContentChange(result.content);
 		requestAnimationFrame(() => {
 			el?.focus();
-			el?.setSelectionRange(anchor, focus);
+			el?.setSelectionRange(result.selectionStart, result.selectionEnd);
 		});
 	};
 
@@ -244,14 +236,11 @@ export default function SharedNoteDetail({
 		const el = bodyRef.current;
 		const start = el?.selectionStart ?? content.length;
 		const end = el?.selectionEnd ?? content.length;
-		const needsNewline = start > 0 && content[start - 1] !== '\n';
-		const prefix = needsNewline ? '\n- [ ] ' : '- [ ] ';
-		const next = content.slice(0, start) + prefix + content.slice(end);
-		const cursor = start + prefix.length;
-		handleContentChange(next);
+		const result = insertMarkdownChecklist(content, start, end);
+		handleContentChange(result.content);
 		requestAnimationFrame(() => {
 			el?.focus();
-			el?.setSelectionRange(cursor, cursor);
+			el?.setSelectionRange(result.selectionStart, result.selectionEnd);
 		});
 	};
 
@@ -266,6 +255,13 @@ export default function SharedNoteDetail({
 				setSaveError(res.error ?? 'Could not delete shared note.');
 				return;
 			}
+			if (saveTimerRef.current) {
+				clearTimeout(saveTimerRef.current);
+				saveTimerRef.current = null;
+			}
+			saveSeqRef.current += 1;
+			pendingDraftRef.current = null;
+			dirtyRef.current = false;
 			onDeleted();
 		} finally {
 			setDeleting(false);
@@ -318,7 +314,10 @@ export default function SharedNoteDetail({
 						</span>
 						<span className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
 							{activeEditors.length > 0
-								? `${activeEditors.slice(0, 2).map(h => `@${h}`).join(', ')} editing…`
+								? `${activeEditors
+										.slice(0, 2)
+										.map(h => `@${h}`)
+										.join(', ')} editing…`
 								: syncState === 'error'
 									? 'Sync failed'
 									: `Edited by @${note.updatedByHandle}`}
@@ -350,7 +349,10 @@ export default function SharedNoteDetail({
 						className="relative inline-flex items-center justify-center gap-1 w-9 h-9 @xl:w-auto @xl:px-2 @xl:h-7 rounded-full @xl:rounded-md text-xs text-gray-600 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-all after:absolute after:-inset-1 @xl:after:inset-0 after:content-['']"
 					>
 						{copiedLocal ? (
-							<Check aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5 text-ios-green" />
+							<Check
+								aria-hidden="true"
+								className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5 text-ios-green"
+							/>
 						) : (
 							<Copy aria-hidden="true" className="w-[18px] h-[18px] @xl:w-3.5 @xl:h-3.5" />
 						)}
@@ -371,7 +373,10 @@ export default function SharedNoteDetail({
 						aria-label="Format text"
 						aria-expanded={showFormatToolbar}
 					>
-						<span aria-hidden="true" className="text-[14px] font-medium leading-none tracking-tight">
+						<span
+							aria-hidden="true"
+							className="text-[14px] font-medium leading-none tracking-tight"
+						>
 							Aa
 						</span>
 					</button>

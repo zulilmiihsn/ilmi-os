@@ -1,23 +1,20 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { useSettingsStore } from '../../stores/settings';
-import { getBreadcrumbs, loadFileSystem } from '../../utils/fileSystem';
-import { generateId } from '../../utils/id';
-import {
-	runTerminalCommand,
-	TERMINAL_COMMANDS,
-	type OutputLine,
-} from './Terminal/terminalCommands';
+import { useSettingsStore } from '@/stores/settings';
+import { getBreadcrumbs, loadFileSystem } from '@/utils/fileSystem';
+import { generateId } from '@/utils/id';
+import { runTerminalCommand, TERMINAL_COMMANDS, type OutputLine } from './terminalCommands';
 import {
 	appendTerminalHistory,
 	loadTerminalHistoryResult,
 	saveTerminalHistory,
 	toShellUsername,
-} from './Terminal/terminalHistory';
+} from './terminalHistory';
 
 export default function Terminal() {
-	const { darkMode, userName } = useSettingsStore();
+	const darkMode = useSettingsStore(s => s.darkMode);
+	const userName = useSettingsStore(s => s.userName);
 	const shellUser = useMemo(() => toShellUsername(userName), [userName]);
 
 	const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -203,7 +200,7 @@ export default function Terminal() {
 				inputRef.current?.focus();
 			}}
 		>
-			<div className="output flex-1 overflow-y-auto space-y-1 pr-2 macos-scrollbar">
+			<div className="output flex-1 overflow-y-auto space-y-1 pr-2">
 				{historyError && (
 					<div
 						role="alert"

@@ -12,13 +12,11 @@ import {
 	Volume2,
 	VolumeX,
 } from 'lucide-react';
-import { useCloudStore } from '../../../stores/cloud';
-import { useSettingsStore } from '../../../stores/settings';
-import { useFocusTrap, useRestoreFocus } from '../../../utils/hooks';
-import {
-	renderFlappyScoreStoryCard,
-	shareOrDownloadDataUrl,
-} from '../Photos/socialStudioUtils';
+import { useCloudStore } from '@/stores/cloud';
+import { useSettingsStore } from '@/stores/settings';
+import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
+import { shareOrDownloadDataUrl } from '@/utils/shareFile';
+import { renderFlappyScoreStoryCard } from './flappyShareCard';
 import {
 	BIRD_X,
 	GAME_HEIGHT,
@@ -40,12 +38,7 @@ import {
 	stepParticles,
 	type FlappyParticle,
 } from './flappyRenderer';
-import {
-	playFlapSound,
-	playHitSound,
-	playNewBestSound,
-	playScoreSound,
-} from './flappySound';
+import { playFlapSound, playHitSound, playNewBestSound, playScoreSound } from './flappySound';
 import { FlappyLeaderboard } from './FlappyLeaderboard';
 
 const RESTART_COOLDOWN_MS = 450;
@@ -174,7 +167,9 @@ export const Flappy: React.FC = () => {
 			void submitFlappyScore(finalScore, Math.round(elapsedMs)).then(res => {
 				if (res.ok) {
 					setSyncNote(
-						res.isNewBest ? 'New Global Personal Best synced!' : 'Score recorded on Live Leaderboard.'
+						res.isNewBest
+							? 'New Global Personal Best synced!'
+							: 'Score recorded on Live Leaderboard.'
 					);
 				} else {
 					setSyncNote(res.error ?? 'Saved locally (offline).');
@@ -202,10 +197,7 @@ export const Flappy: React.FC = () => {
 		}
 		const next = applyFlap(current);
 		gameRef.current = next;
-		particlesRef.current = [
-			...particlesRef.current,
-			...spawnFlapParticles(BIRD_X, next.birdY),
-		];
+		particlesRef.current = [...particlesRef.current, ...spawnFlapParticles(BIRD_X, next.birdY)];
 		if (current.phase === 'ready') {
 			setPhase('playing');
 			setScore(0);
@@ -271,7 +263,11 @@ export const Flappy: React.FC = () => {
 			`flappy-ilmi-score-${score}.png`,
 			`Scored ${score} in Flappy iLmi!`
 		);
-		setSyncNote(outcome === 'shared' ? 'Opened Share Sheet.' : 'Saved 9:16 Story Card PNG.');
+		if (outcome === 'shared') {
+			setSyncNote('Opened Share Sheet.');
+		} else if (outcome === 'downloaded') {
+			setSyncNote('Saved 9:16 Story Card PNG.');
+		}
 	}, [leaderboard, handle, score, localBest, myUserName]);
 
 	// Main 60fps canvas animation loop
@@ -370,255 +366,260 @@ export const Flappy: React.FC = () => {
 			tabIndex={0}
 			onKeyDown={handleKeyDown}
 			aria-label="Flappy iLmi game"
-			className="flappy-app @container relative flex h-full w-full flex-col @xl:flex-row overflow-hidden bg-[#141416] text-white outline-none select-none font-sans"
+			className="flappy-app @container relative h-full w-full overflow-hidden bg-[#141416] text-white outline-none select-none font-sans"
 		>
-			{/* Playable Arcade Stage */}
-			<div className="relative flex-1 flex flex-col items-center justify-center bg-[#0d0d10] overflow-hidden min-h-0">
-				{/* Top Floating HUD */}
-				<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-3">
-					<div className="pointer-events-auto ios-glass-pill-dark flex items-center gap-1.5 rounded-full h-10 @xl:h-auto px-3.5 @xl:px-3 @xl:py-1 text-[13px] @xl:text-[12px] font-semibold text-white">
-						<Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-						<span className="tabular-nums">Best {displayBest}</span>
-					</div>
-
-					<div className="pointer-events-auto flex items-center gap-2 @xl:gap-1.5">
-						<button
-							type="button"
-							onClick={() => setMobileBoardOpen(true)}
-							aria-label="Open Live Leaderboard"
-							className="@xl:hidden ios-glass-pill-dark inline-flex items-center gap-1.5 h-10 rounded-full px-3.5 text-[12px] font-semibold text-white transition active:scale-[0.95]"
-						>
+			<div className="relative flex h-full w-full flex-col @xl:flex-row overflow-hidden">
+				{/* Playable Arcade Stage */}
+				<div className="relative flex-1 flex flex-col items-center justify-center bg-[#0d0d10] overflow-hidden min-h-0">
+					{/* Top Floating HUD */}
+					<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-3">
+						<div className="pointer-events-auto ios-glass-pill-dark flex items-center gap-1.5 rounded-full h-10 @xl:h-auto px-3.5 @xl:px-3 @xl:py-1 text-[13px] @xl:text-[12px] font-semibold text-white">
 							<Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-							<span>Ranks</span>
-						</button>
+							<span className="tabular-nums">Best {displayBest}</span>
+						</div>
 
-						{(phase === 'playing' || phase === 'paused') && (
+						<div className="pointer-events-auto flex items-center gap-2 @xl:gap-1.5">
 							<button
 								type="button"
-								onClick={togglePause}
-								aria-label={phase === 'paused' ? 'Resume game' : 'Pause game'}
+								onClick={() => setMobileBoardOpen(true)}
+								aria-label="Open Live Leaderboard"
+								className="@xl:hidden ios-glass-pill-dark inline-flex items-center gap-1.5 h-10 rounded-full px-3.5 text-[12px] font-semibold text-white transition active:scale-[0.95]"
+							>
+								<Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+								<span>Ranks</span>
+							</button>
+
+							{(phase === 'playing' || phase === 'paused') && (
+								<button
+									type="button"
+									onClick={togglePause}
+									aria-label={phase === 'paused' ? 'Resume game' : 'Pause game'}
+									className="ios-glass-circle-dark w-10 h-10 @xl:w-8 @xl:h-8 flex items-center justify-center rounded-full text-white transition active:scale-[0.95]"
+								>
+									{phase === 'paused' ? (
+										<Play className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
+									) : (
+										<Pause className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
+									)}
+								</button>
+							)}
+
+							<button
+								type="button"
+								onClick={() => setMuted(prev => !prev)}
+								aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
 								className="ios-glass-circle-dark w-10 h-10 @xl:w-8 @xl:h-8 flex items-center justify-center rounded-full text-white transition active:scale-[0.95]"
 							>
-								{phase === 'paused' ? (
-									<Play className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
+								{muted ? (
+									<VolumeX
+										className="w-4 h-4 @xl:w-3.5 @xl:h-3.5 text-zinc-300"
+										aria-hidden="true"
+									/>
 								) : (
-									<Pause className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
+									<Volume2 className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
 								)}
 							</button>
-						)}
+						</div>
+					</div>
 
-						<button
-							type="button"
-							onClick={() => setMuted(prev => !prev)}
-							aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
-							className="ios-glass-circle-dark w-10 h-10 @xl:w-8 @xl:h-8 flex items-center justify-center rounded-full text-white transition active:scale-[0.95]"
+					{/* Live Score Counter */}
+					{phase !== 'ready' && (
+						<div
+							aria-live="polite"
+							className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 text-[48px] font-black tabular-nums tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]"
 						>
-							{muted ? (
-								<VolumeX className="w-4 h-4 @xl:w-3.5 @xl:h-3.5 text-zinc-300" aria-hidden="true" />
-							) : (
-								<Volume2 className="w-4 h-4 @xl:w-3.5 @xl:h-3.5" aria-hidden="true" />
+							{score}
+						</div>
+					)}
+
+					{/* Aspect-ratio Locked Interactive Canvas */}
+					<div className="relative h-full w-full flex items-center justify-center p-0 @xl:p-3 pb-safe @xl:pb-3">
+						<div
+							className="relative h-full max-h-full @xl:max-h-[560px] aspect-[2/3] w-auto max-w-full @xl:rounded-2xl overflow-hidden @xl:ring-1 @xl:ring-white/15 shadow-2xl touch-none cursor-pointer"
+							onPointerDown={e => {
+								e.preventDefault();
+								rootRef.current?.focus();
+								triggerFlap();
+							}}
+						>
+							<canvas
+								ref={canvasRef}
+								width={GAME_WIDTH}
+								height={GAME_HEIGHT}
+								className="block h-full w-full"
+							/>
+
+							{/* Ready Start Overlay */}
+							{phase === 'ready' && (
+								<div className="motion-fast-enter pointer-events-none absolute inset-0 flex flex-col items-center justify-between py-16 px-6 text-center">
+									<div className="space-y-1.5">
+										<span className="inline-block rounded-full bg-black/35 backdrop-blur-sm px-3 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-amber-200">
+											iLmi Arcade
+										</span>
+										<h1 className="text-[32px] font-black tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.45)]">
+											Flappy iLmi
+										</h1>
+									</div>
+
+									<div className="ios-glass-pill-dark rounded-2xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg">
+										Tap <span className="hidden @xl:inline">or press Space </span>to fly
+									</div>
+								</div>
 							)}
-						</button>
-					</div>
-				</div>
 
-				{/* Live Score Counter */}
-				{phase !== 'ready' && (
-					<div
-						aria-live="polite"
-						className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 text-[48px] font-black tabular-nums tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]"
-					>
-						{score}
-					</div>
-				)}
-
-				{/* Aspect-ratio Locked Interactive Canvas */}
-				<div className="relative h-full w-full flex items-center justify-center p-0 @xl:p-3 pb-safe @xl:pb-3">
-					<div
-						className="relative h-full max-h-full @xl:max-h-[560px] aspect-[2/3] w-auto max-w-full @xl:rounded-2xl overflow-hidden @xl:ring-1 @xl:ring-white/15 shadow-2xl touch-none cursor-pointer"
-						onPointerDown={e => {
-							e.preventDefault();
-							rootRef.current?.focus();
-							triggerFlap();
-						}}
-					>
-						<canvas
-							ref={canvasRef}
-							width={GAME_WIDTH}
-							height={GAME_HEIGHT}
-							className="block h-full w-full"
-						/>
-
-						{/* Ready Start Overlay */}
-						{phase === 'ready' && (
-							<div className="motion-fast-enter pointer-events-none absolute inset-0 flex flex-col items-center justify-between py-16 px-6 text-center">
-								<div className="space-y-1.5">
-									<span className="inline-block rounded-full bg-black/35 backdrop-blur-sm px-3 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-amber-200">
-										iLmi Arcade
-									</span>
-									<h1 className="text-[32px] font-black tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.45)]">
-										Flappy iLmi
-									</h1>
-								</div>
-
-								<div className="ios-glass-pill-dark rounded-2xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg">
-									Tap <span className="hidden @xl:inline">or press Space </span>to fly
-								</div>
-							</div>
-						)}
-
-						{/* Paused Overlay */}
-						{phase === 'paused' && (
-							<div
-								onPointerDown={e => e.stopPropagation()}
-								className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-sm p-5"
-							>
-								<div className="motion-smooth-sheet w-full max-w-[240px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3 shadow-2xl">
-									<h2 className="text-[18px] font-bold">Paused</h2>
-									<button
-										type="button"
-										onClick={togglePause}
-										className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ios-blue hover:brightness-110 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
-									>
-										<Play className="w-4 h-4" aria-hidden="true" />
-										Resume
-									</button>
-									<button
-										type="button"
-										onClick={restartGame}
-										className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-[13px] font-medium text-zinc-200 transition active:scale-[0.98]"
-									>
-										<RotateCcw className="w-4 h-4" aria-hidden="true" />
-										Restart
-									</button>
-								</div>
-							</div>
-						)}
-
-						{/* Game Over Overlay */}
-						{phase === 'gameover' && (
-							<div
-								onPointerDown={e => e.stopPropagation()}
-								className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-[3px] p-4"
-							>
-								<div className="motion-smooth-sheet w-full max-w-[270px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3.5 shadow-2xl">
-									<div className="space-y-1">
-										<p className="text-[11px] font-semibold uppercase tracking-widest text-rose-400">
-											Game Over
-										</p>
-										{isNewRecord && score > 0 && (
-											<span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-												<Trophy className="w-3 h-3" aria-hidden="true" />
-												New Personal Best
-											</span>
-										)}
-									</div>
-
-									<div className="grid grid-cols-2 gap-2.5">
-										<div className="rounded-xl bg-white/6 border border-white/8 py-2.5 px-2">
-											<p className="text-[10px] uppercase tracking-wider text-zinc-400">Score</p>
-											<p className="text-[26px] font-black tabular-nums leading-tight">{score}</p>
-										</div>
-										<div className="rounded-xl bg-white/6 border border-white/8 py-2.5 px-2">
-											<p className="text-[10px] uppercase tracking-wider text-zinc-400">Best</p>
-											<p className="text-[26px] font-black tabular-nums leading-tight text-amber-300">
-												{displayBest}
-											</p>
-										</div>
-									</div>
-
-									{medal !== 'none' && (
-										<div
-											className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold ${MEDAL_LABELS[medal].style}`}
+							{/* Paused Overlay */}
+							{phase === 'paused' && (
+								<div
+									onPointerDown={e => e.stopPropagation()}
+									className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-sm p-5"
+								>
+									<div className="motion-smooth-sheet w-full max-w-[240px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3 shadow-2xl">
+										<h2 className="text-[18px] font-bold">Paused</h2>
+										<button
+											type="button"
+											onClick={togglePause}
+											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ios-blue hover:brightness-110 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
 										>
-											<Award className="w-3.5 h-3.5" aria-hidden="true" />
-											{MEDAL_LABELS[medal].label}
-										</div>
-									)}
-
-									{syncNote && (
-										<p className="text-[11px] text-zinc-400 leading-snug">{syncNote}</p>
-									)}
-
-									<div className="space-y-2 pt-0.5">
+											<Play className="w-4 h-4" aria-hidden="true" />
+											Resume
+										</button>
 										<button
 											type="button"
 											onClick={restartGame}
-											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ios-blue hover:brightness-110 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
+											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-[13px] font-medium text-zinc-200 transition active:scale-[0.98]"
 										>
 											<RotateCcw className="w-4 h-4" aria-hidden="true" />
-											Play Again
+											Restart
 										</button>
-
-										<button
-											type="button"
-											onClick={() => void handleExportStoryCard()}
-											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-[12px] font-medium text-zinc-100 transition active:scale-[0.98]"
-										>
-											<Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
-											Export 9:16 Story Card
-										</button>
-
-										{configured && score > 0 && (
-											<button
-												type="button"
-												onClick={() => void handleShareScore()}
-												disabled={sharedToLounge}
-												className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-55 px-4 py-2 text-[12px] font-medium text-zinc-100 transition active:scale-[0.98]"
-											>
-												<Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-												{sharedToLounge ? 'Shared to iLmi Lounge' : 'Share Score to Lounge'}
-											</button>
-										)}
 									</div>
 								</div>
-							</div>
-						)}
+							)}
+
+							{/* Game Over Overlay */}
+							{phase === 'gameover' && (
+								<div
+									onPointerDown={e => e.stopPropagation()}
+									className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-[3px] p-4"
+								>
+									<div className="motion-smooth-sheet w-full max-w-[270px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3.5 shadow-2xl">
+										<div className="space-y-1">
+											<p className="text-[11px] font-semibold uppercase tracking-widest text-rose-400">
+												Game Over
+											</p>
+											{isNewRecord && score > 0 && (
+												<span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+													<Trophy className="w-3 h-3" aria-hidden="true" />
+													New Personal Best
+												</span>
+											)}
+										</div>
+
+										<div className="grid grid-cols-2 gap-2.5">
+											<div className="rounded-xl bg-white/6 border border-white/8 py-2.5 px-2">
+												<p className="text-[10px] uppercase tracking-wider text-zinc-400">Score</p>
+												<p className="text-[26px] font-black tabular-nums leading-tight">{score}</p>
+											</div>
+											<div className="rounded-xl bg-white/6 border border-white/8 py-2.5 px-2">
+												<p className="text-[10px] uppercase tracking-wider text-zinc-400">Best</p>
+												<p className="text-[26px] font-black tabular-nums leading-tight text-amber-300">
+													{displayBest}
+												</p>
+											</div>
+										</div>
+
+										{medal !== 'none' && (
+											<div
+												className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold ${MEDAL_LABELS[medal].style}`}
+											>
+												<Award className="w-3.5 h-3.5" aria-hidden="true" />
+												{MEDAL_LABELS[medal].label}
+											</div>
+										)}
+
+										{syncNote && (
+											<p className="text-[11px] text-zinc-400 leading-snug">{syncNote}</p>
+										)}
+
+										<div className="space-y-2 pt-0.5">
+											<button
+												type="button"
+												onClick={restartGame}
+												className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-ios-blue hover:brightness-110 px-4 py-2.5 text-[13px] font-semibold text-white transition active:scale-[0.98]"
+											>
+												<RotateCcw className="w-4 h-4" aria-hidden="true" />
+												Play Again
+											</button>
+
+											<button
+												type="button"
+												onClick={() => void handleExportStoryCard()}
+												className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-[12px] font-medium text-zinc-100 transition active:scale-[0.98]"
+											>
+												<Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+												Export 9:16 Story Card
+											</button>
+
+											{configured && score > 0 && (
+												<button
+													type="button"
+													onClick={() => void handleShareScore()}
+													disabled={sharedToLounge}
+													className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-55 px-4 py-2 text-[12px] font-medium text-zinc-100 transition active:scale-[0.98]"
+												>
+													<Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+													{sharedToLounge ? 'Shared to iLmi Lounge' : 'Share Score to Lounge'}
+												</button>
+											)}
+										</div>
+									</div>
+								</div>
+							)}
+						</div>
 					</div>
 				</div>
-			</div>
 
-			{/* Desktop Live Leaderboard Sidebar */}
-			<div className="hidden @xl:block w-[290px] shrink-0 border-l border-black/10 dark:border-white/10 h-full">
-				<FlappyLeaderboard
-					entries={leaderboard}
-					myHandle={handle}
-					localBest={localBest}
-					onlineHandles={onlineHandles}
-					avatarsByHandle={avatarsByHandle}
-					configured={configured}
-					connected={status === 'connected'}
-					loading={refreshing}
-					onRefresh={() => void handleRefreshBoard()}
-				/>
-			</div>
-
-			{/* Mobile / Narrow Live Leaderboard Sheet */}
-			{mobileBoardOpen && (
-				<div
-					ref={mobileBoardRef}
-					role="dialog"
-					aria-modal="true"
-					aria-label="Live Leaderboard"
-					className="motion-smooth-sheet @xl:hidden absolute inset-0 z-40 flex flex-col bg-[#141416] text-white"
-				>
-					<div className="flex-1 min-h-0">
-						<FlappyLeaderboard
-							entries={leaderboard}
-							myHandle={handle}
-							localBest={localBest}
-							onlineHandles={onlineHandles}
-							avatarsByHandle={avatarsByHandle}
-							configured={configured}
-							connected={status === 'connected'}
-							loading={refreshing}
-							onRefresh={() => void handleRefreshBoard()}
-							forceDark
-							onClose={() => setMobileBoardOpen(false)}
-						/>
-					</div>
+				{/* Desktop Live Leaderboard Sidebar */}
+				<div className="hidden @xl:block w-[290px] shrink-0 border-l border-black/10 dark:border-white/10 h-full">
+					<FlappyLeaderboard
+						entries={leaderboard}
+						myHandle={handle}
+						localBest={localBest}
+						onlineHandles={onlineHandles}
+						avatarsByHandle={avatarsByHandle}
+						configured={configured}
+						connected={status === 'connected'}
+						loading={refreshing}
+						onRefresh={() => void handleRefreshBoard()}
+					/>
 				</div>
-			)}
+
+				{/* Mobile / Narrow Live Leaderboard Sheet */}
+				{mobileBoardOpen && (
+					<div
+						ref={mobileBoardRef}
+						role="dialog"
+						aria-modal="true"
+						aria-label="Live Leaderboard"
+						className="motion-smooth-sheet @xl:hidden absolute inset-0 z-40 flex flex-col bg-[#141416] text-white"
+					>
+						<div className="flex-1 min-h-0">
+							<FlappyLeaderboard
+								entries={leaderboard}
+								myHandle={handle}
+								localBest={localBest}
+								onlineHandles={onlineHandles}
+								avatarsByHandle={avatarsByHandle}
+								configured={configured}
+								connected={status === 'connected'}
+								loading={refreshing}
+								onRefresh={() => void handleRefreshBoard()}
+								forceDark
+								onClose={() => setMobileBoardOpen(false)}
+							/>
+						</div>
+					</div>
+				)}
+			</div>
 		</div>
 	);
 };

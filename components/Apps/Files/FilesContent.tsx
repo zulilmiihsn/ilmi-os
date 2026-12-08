@@ -1,7 +1,7 @@
 'use client';
 
-import { TIMING } from '../../../constants';
-import { formatFileSize } from '../../../utils/fileSystem';
+import { TIMING } from '@/constants';
+import { formatFileSize } from '@/utils/fileSystem';
 import type { FileItem } from './types';
 
 interface FilesContentProps {

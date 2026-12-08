@@ -1,11 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
-import { triggerHaptic } from '../../../../utils/haptic';
+import { triggerHaptic } from '@/utils/haptic';
+import type { BlockStyle, FormatAction, InlineStyle } from '../markdownFormat';
 
-export type BlockStyle = 'title' | 'heading' | 'subheading' | 'body';
-export type InlineStyle = 'bold' | 'italic' | 'underline' | 'strike';
-export type FormatAction = BlockStyle | InlineStyle;
+export type { BlockStyle, FormatAction, InlineStyle };
 
 interface FormatToolbarProps {
 	activeStyle: BlockStyle;

@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useCloudStore } from '../../../stores/cloud';
-import type { SharedNoteRecord } from '../../../utils/ilmiCloud/protocol';
+import { useCloudStore } from '@/stores/cloud';
+import type { SharedNoteRecord } from '@/utils/ilmiCloud/protocol';
 import { useNotes } from './hooks/useNotes';
 import NoteList from './components/NoteList';
 import NoteDetail from './components/NoteDetail';

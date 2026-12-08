@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Search, X } from 'lucide-react';
-import { FileItem } from '../../../utils/fileSystem';
+import { FileItem } from '@/utils/fileSystem';
 import { DialogState } from './types';
 
 interface FinderToolbarProps {

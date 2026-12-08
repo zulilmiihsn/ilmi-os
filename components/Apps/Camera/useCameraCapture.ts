@@ -2,7 +2,7 @@
 
 import { useRef, useState, useCallback, useEffect } from 'react';
 import type React from 'react';
-import { generateId } from '../../../utils/id';
+import { generateId } from '@/utils/id';
 import {
 	appendPhoto,
 	computeScaledDimensions,
@@ -10,9 +10,9 @@ import {
 	MAX_PHOTO_DIMENSION,
 	PHOTO_JPEG_QUALITY,
 	subscribePhotosChanged,
-} from '../../../utils/photoStorage';
-import { TIMING } from '../../../constants';
-import { useNotificationsStore } from '../../../stores/notifications';
+} from '@/utils/photoStorage';
+import { TIMING } from '@/constants';
+import { useNotificationsStore } from '@/stores/notifications';
 import type { CameraMode, CameraOverlayType, FilterType, StripTheme, ZoomLevel } from './types';
 import { applyCameraOverlay, applyCanvasFilter } from './cameraFilters';
 import { STRIP_SHOT_COUNT, stitchPhotoStrip } from './photoStrip';
@@ -66,6 +66,10 @@ export function useCameraCapture({
 	const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 	const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const stripTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const stripSleepResolveRef = useRef<(() => void) | null>(null);
+	const stripRunIdRef = useRef(0);
+	const stripActiveRef = useRef(false);
 	const unmountedRef = useRef(false);
 
 	const [countdown, setCountdown] = useState<number | null>(null);
@@ -79,6 +83,18 @@ export function useCameraCapture({
 		unmountedRef.current = false;
 		return () => {
 			unmountedRef.current = true;
+			stripRunIdRef.current += 1;
+			stripCancelledRef.current = true;
+			stripActiveRef.current = false;
+			if (stripTimerRef.current !== null) {
+				clearTimeout(stripTimerRef.current);
+				stripTimerRef.current = null;
+			}
+			if (stripSleepResolveRef.current) {
+				const resolve = stripSleepResolveRef.current;
+				stripSleepResolveRef.current = null;
+				resolve();
+			}
 			if (flashTimerRef.current !== null) {
 				clearTimeout(flashTimerRef.current);
 				flashTimerRef.current = null;
@@ -106,7 +122,18 @@ export function useCameraCapture({
 	}, []);
 
 	const cancelCountdown = useCallback(() => {
+		stripRunIdRef.current += 1;
 		stripCancelledRef.current = true;
+		stripActiveRef.current = false;
+		if (stripTimerRef.current !== null) {
+			clearTimeout(stripTimerRef.current);
+			stripTimerRef.current = null;
+		}
+		if (stripSleepResolveRef.current) {
+			const resolve = stripSleepResolveRef.current;
+			stripSleepResolveRef.current = null;
+			resolve();
+		}
 		setStripShotIndex(null);
 		if (countdownRef.current) {
 			clearInterval(countdownRef.current);
@@ -175,25 +202,41 @@ export function useCameraCapture({
 	}, []);
 
 	const captureStripSequence = useCallback(async () => {
-		if (stripShotIndex !== null || countdownRef.current) return;
+		if (stripActiveRef.current || stripShotIndex !== null || countdownRef.current) return;
+		const runId = ++stripRunIdRef.current;
+		stripActiveRef.current = true;
 		stripCancelledRef.current = false;
 		const frames: HTMLCanvasElement[] = [];
 
+		const isCancelled = () =>
+			stripCancelledRef.current || unmountedRef.current || stripRunIdRef.current !== runId;
+
 		const sleep = (ms: number) =>
 			new Promise<void>(resolve => {
-				window.setTimeout(resolve, ms);
+				if (stripTimerRef.current !== null) {
+					clearTimeout(stripTimerRef.current);
+					stripTimerRef.current = null;
+				}
+				stripSleepResolveRef.current = resolve;
+				stripTimerRef.current = setTimeout(() => {
+					stripTimerRef.current = null;
+					if (stripSleepResolveRef.current === resolve) {
+						stripSleepResolveRef.current = null;
+					}
+					resolve();
+				}, ms);
 			});
 
 		try {
 			for (let shot = 1; shot <= STRIP_SHOT_COUNT; shot += 1) {
-				if (stripCancelledRef.current || unmountedRef.current) return;
+				if (isCancelled()) return;
 				setStripShotIndex(shot);
 				for (let sec = 3; sec >= 1; sec -= 1) {
-					if (stripCancelledRef.current || unmountedRef.current) return;
+					if (isCancelled()) return;
 					setCountdown(sec);
 					await sleep(750);
 				}
-				if (stripCancelledRef.current || unmountedRef.current) return;
+				if (isCancelled()) return;
 				setCountdown(null);
 				triggerFlash();
 				const frame = captureFrameCanvas();
@@ -201,7 +244,7 @@ export function useCameraCapture({
 				await sleep(250);
 			}
 
-			if (stripCancelledRef.current || unmountedRef.current || frames.length === 0) return;
+			if (isCancelled() || frames.length === 0) return;
 			const stripData = stitchPhotoStrip(frames, { theme: stripTheme });
 			if (stripData && savePhotoToStorage(stripData, setError)) {
 				setLastPhoto(stripData);
@@ -216,9 +259,12 @@ export function useCameraCapture({
 				});
 			}
 		} finally {
-			if (!unmountedRef.current) {
-				setCountdown(null);
-				setStripShotIndex(null);
+			if (stripRunIdRef.current === runId) {
+				stripActiveRef.current = false;
+				if (!unmountedRef.current) {
+					setCountdown(null);
+					setStripShotIndex(null);
+				}
 			}
 		}
 	}, [stripShotIndex, stripTheme, triggerFlash, captureFrameCanvas, setError]);

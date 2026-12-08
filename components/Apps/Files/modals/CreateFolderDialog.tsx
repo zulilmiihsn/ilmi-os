@@ -1,26 +1,26 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useRestoreFocus } from '../../../../utils/hooks/useRestoreFocus';
-import { useFocusTrap } from '../../../../utils/hooks/useFocusTrap';
+import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 
-interface RenameDialogProps {
+interface CreateFolderDialogProps {
 	isOpen: boolean;
 	onClose: () => void;
-	onRename: () => void;
-	value: string;
-	onValueChange: (val: string) => void;
+	onCreate: () => void;
+	folderName: string;
+	onFolderNameChange: (name: string) => void;
 	darkMode: boolean;
 }
 
-export default function RenameDialog({
+export default function CreateFolderDialog({
 	isOpen,
 	onClose,
-	onRename,
-	value,
-	onValueChange,
+	onCreate,
+	folderName,
+	onFolderNameChange,
 	darkMode,
-}: RenameDialogProps) {
+}: CreateFolderDialogProps) {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	useRestoreFocus(isOpen, rootRef);
@@ -34,6 +34,7 @@ export default function RenameDialog({
 	const theme = {
 		modalBg: darkMode ? 'bg-ios-dark-gray6/80' : 'bg-ios-gray6/80',
 		text: darkMode ? 'text-white' : 'text-black',
+		textSecondary: darkMode ? 'text-ios-gray' : 'text-ios-gray',
 		modalInputBg: darkMode ? 'bg-ios-dark-gray5' : 'bg-white',
 	};
 
@@ -57,28 +58,32 @@ export default function RenameDialog({
 			<div
 				role={isOpen ? 'dialog' : undefined}
 				aria-modal={isOpen ? true : undefined}
-				aria-label={isOpen ? 'Rename item' : undefined}
+				aria-label={isOpen ? 'New Folder' : undefined}
 				style={{
-					transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 8px, 0) scale(0.95)',
+					transform: isOpen
+						? 'translate3d(0, 0, 0) scale(1)'
+						: 'translate3d(0, 8px, 0) scale(0.95)',
 					transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
 				}}
 				className={`${theme.modalBg} backdrop-blur-md rounded-2xl w-72 p-0 shadow-2xl transition-colors`}
 			>
 				<div className="p-4 text-center">
-					<h3 className={`text-lg font-semibold mb-1 ${theme.text}`}>Rename</h3>
+					<h3 className={`text-lg font-semibold mb-1 ${theme.text}`}>New Folder</h3>
+					<p className={`text-sm mb-4 ${theme.textSecondary}`}>Enter a name for this folder.</p>
 					<input
 						ref={inputRef}
 						type="text"
 						tabIndex={isOpen ? 0 : -1}
-						value={value}
-						onChange={e => onValueChange(e.target.value)}
+						value={folderName}
+						onChange={e => onFolderNameChange(e.target.value)}
 						onKeyDown={e => {
-							if (e.key === 'Enter' && value.trim()) {
-								onRename();
+							if (e.key === 'Enter' && folderName.trim()) {
+								onCreate();
 							}
 						}}
-						aria-label="New name"
-						className={`w-full px-3 py-2 rounded-lg border-none outline-none text-center mt-2 ${theme.modalInputBg}`}
+						placeholder="Name"
+						aria-label="Folder name"
+						className={`w-full px-3 py-2 rounded-lg border-none outline-none text-center ${theme.modalInputBg}`}
 					/>
 				</div>
 				<div
@@ -96,11 +101,11 @@ export default function RenameDialog({
 					<button
 						type="button"
 						tabIndex={isOpen ? 0 : -1}
-						onClick={onRename}
-						disabled={!value.trim()}
+						onClick={onCreate}
+						disabled={!folderName.trim()}
 						className="flex-1 py-3 text-ios-blue font-semibold active:bg-black/5 dark:active:bg-white/10 disabled:text-ios-gray transition-colors"
 					>
-						Rename
+						Create
 					</button>
 				</div>
 			</div>

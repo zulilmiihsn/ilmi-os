@@ -19,7 +19,7 @@ import {
 	Users,
 	X,
 } from 'lucide-react';
-import { formatIlmiAddress, type VisitorMapPin } from '../../../utils/ilmiCloud/protocol';
+import { formatIlmiAddress, type VisitorMapPin } from '@/utils/ilmiCloud/protocol';
 import {
 	CURATED_PLACES,
 	FAVORITE_PLACES,
@@ -53,7 +53,12 @@ interface MapsSheetProps {
 	onSelectPlace: (place: MapPlace) => void;
 	onSelectVisitorPin: (pin: VisitorMapPin) => void;
 	onClearVisitorPin: () => void;
-	onCheckInAt: (cityLabel: string, note: string, lat: number, lon: number) => void;
+	onCheckInAt: (
+		cityLabel: string,
+		note: string,
+		lat: number,
+		lon: number
+	) => Promise<boolean | void> | boolean | void;
 	onRemoveMyPin: () => void;
 	onWorldView: () => void;
 	onMessageVisitor: (address: string) => void;
@@ -138,9 +143,7 @@ export function MapsSheet({
 		<div className="absolute bottom-0 left-0 right-0 @2xl:top-4 @2xl:left-4 @2xl:bottom-4 @2xl:right-auto @2xl:w-[320px] z-20 pointer-events-none flex flex-col justify-end @2xl:justify-start">
 			<div
 				className={`pointer-events-auto backdrop-blur-2xl border-t @2xl:border overflow-y-auto transition-all duration-300 w-full rounded-t-[28px] @2xl:rounded-[22px] pt-2 @2xl:pt-3 px-4 pb-[max(env(safe-area-inset-bottom),2rem)] @2xl:pb-4 ${
-					collapsed
-						? 'max-h-[120px] @2xl:max-h-full'
-						: 'max-h-[64vh] @2xl:max-h-full'
+					collapsed ? 'max-h-[120px] @2xl:max-h-full' : 'max-h-[64vh] @2xl:max-h-full'
 				} ${
 					darkMode
 						? 'bg-[#1c1c1e]/84 border-white/18 text-white shadow-[inset_0_1.5px_0_rgba(255,255,255,0.22),0_-12px_38px_rgba(0,0,0,0.5)]'
@@ -174,11 +177,7 @@ export function MapsSheet({
 								: 'bg-white/90 border-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_8px_rgba(0,0,0,0.06)]'
 						}`}
 					>
-						<Search
-							aria-hidden="true"
-							size={16}
-							className="text-[#8e8e93] mr-2 shrink-0"
-						/>
+						<Search aria-hidden="true" size={16} className="text-[#8e8e93] mr-2 shrink-0" />
 						<input
 							id="maps-search-input"
 							name="maps-search-input"
@@ -288,7 +287,9 @@ export function MapsSheet({
 									<>
 										<button
 											type="button"
-											onClick={() => onMessageVisitor(formatIlmiAddress(selectedVisitor.ownerHandle))}
+											onClick={() =>
+												onMessageVisitor(formatIlmiAddress(selectedVisitor.ownerHandle))
+											}
 											className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-ios-blue text-white flex items-center justify-center gap-1.5 active:scale-95 transition-all"
 										>
 											<MessageCircle aria-hidden="true" size={13} />
@@ -381,9 +382,20 @@ export function MapsSheet({
 									<form
 										onSubmit={e => {
 											e.preventDefault();
-											onCheckInAt(selectedPlace.name, checkInNote, selectedPlace.lat, selectedPlace.lon);
-											setCheckInNote('');
-											setShowCheckInForm(false);
+											if (checkingIn) return;
+											const { name, lat, lon } = selectedPlace;
+											const note = checkInNote;
+											void (async () => {
+												try {
+													const ok = await onCheckInAt(name, note, lat, lon);
+													if (ok !== false) {
+														setCheckInNote('');
+														setShowCheckInForm(false);
+													}
+												} catch {
+													// Preserve check-in draft on failure.
+												}
+											})();
 										}}
 										className="space-y-1.5"
 									>
@@ -445,15 +457,17 @@ export function MapsSheet({
 												{place.subtitle}
 											</span>
 										</span>
-										<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
+										<ChevronRight
+											aria-hidden="true"
+											size={15}
+											className="text-[#c7c7cc] dark:text-[#545458] shrink-0"
+										/>
 									</button>
 								))}
 							</div>
 						</div>
 					)}
-					{searchError && (
-						<p className="text-xs text-[#8e8e93] mb-3 px-1">{searchError}</p>
-					)}
+					{searchError && <p className="text-xs text-[#8e8e93] mb-3 px-1">{searchError}</p>}
 
 					{/* Favorites (Authentic Apple Maps icon-above-label tiles inside elevated card) */}
 					{(filteredFavorites.length > 0 || filteredSaved.length > 0) && (
@@ -512,12 +526,18 @@ export function MapsSheet({
 													<Bookmark aria-hidden="true" size={14} fill="currentColor" />
 												</span>
 												<span className="min-w-0 flex-1">
-													<span className="block text-[14px] font-semibold truncate">{place.name}</span>
+													<span className="block text-[14px] font-semibold truncate">
+														{place.name}
+													</span>
 													<span className="block text-[12px] text-[#8e8e93] truncate">
 														{place.subtitle}
 													</span>
 												</span>
-												<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
+												<ChevronRight
+													aria-hidden="true"
+													size={15}
+													className="text-[#c7c7cc] dark:text-[#545458] shrink-0"
+												/>
 											</button>
 										))}
 									</div>
@@ -559,7 +579,11 @@ export function MapsSheet({
 												{place.subtitle}
 											</span>
 										</span>
-										<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
+										<ChevronRight
+											aria-hidden="true"
+											size={15}
+											className="text-[#c7c7cc] dark:text-[#545458] shrink-0"
+										/>
 									</button>
 								))}
 							</div>
@@ -635,7 +659,11 @@ export function MapsSheet({
 												{place.subtitle}
 											</span>
 										</span>
-										<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
+										<ChevronRight
+											aria-hidden="true"
+											size={15}
+											className="text-[#c7c7cc] dark:text-[#545458] shrink-0"
+										/>
 									</button>
 								))}
 							</div>

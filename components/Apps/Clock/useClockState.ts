@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type SetStateAction } from 'react';
-import { generateId } from '../../../utils/id';
-import { TIMING } from '../../../constants';
-import { useTheme } from '../../../utils/hooks';
-import { useNotificationsStore } from '../../../stores/notifications';
+import { generateId } from '@/utils/id';
+import { TIMING } from '@/constants';
+import { useSettingsStore } from '@/stores/settings';
+import { useNotificationsStore } from '@/stores/notifications';
 import {
 	Alarm,
 	CITY_CHOICES,
@@ -26,7 +26,7 @@ import {
 } from './clockStorage';
 
 export function useClockState() {
-	const { isDarkMode: darkMode } = useTheme();
+	const darkMode = useSettingsStore(s => s.darkMode);
 
 	const [currentTime, setCurrentTime] = useState(new Date());
 	const [activeTab, setActiveTab] = useState<'world' | 'alarms' | 'stopwatch' | 'timers'>('world');
@@ -61,9 +61,7 @@ export function useClockState() {
 
 	const reportSaveResult = useCallback((ok: boolean, label: string) => {
 		if (!ok) {
-			setPersistError(
-				`Could not save ${label}. Browser storage may be full or unavailable.`
-			);
+			setPersistError(`Could not save ${label}. Browser storage may be full or unavailable.`);
 		} else {
 			setPersistError(null);
 		}

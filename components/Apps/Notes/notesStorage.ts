@@ -1,4 +1,4 @@
-import type { Note } from '../types';
+import type { Note } from './types';
 
 export const NOTES_STORAGE_KEY = 'ilmi:notes:v1';
 export const LEGACY_NOTES_STORAGE_KEY = 'notes';
@@ -18,8 +18,7 @@ export function formatNoteTimestamp(date: Date | string, now: Date = new Date())
 	const d = date instanceof Date ? date : new Date(date);
 	if (Number.isNaN(d.getTime())) return '';
 	const isSameYear = d.getFullYear() === now.getFullYear();
-	const isToday =
-		isSameYear && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+	const isToday = isSameYear && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
 	if (isToday) {
 		const hours = String(d.getHours()).padStart(2, '0');
 		const minutes = String(d.getMinutes()).padStart(2, '0');

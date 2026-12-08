@@ -1,5 +1,3 @@
-import type { FlappyMedal } from '../Flappy/flappyEngine';
-
 export const LOCK_WIDTH = 1080;
 export const LOCK_HEIGHT = 2340;
 export const STORY_WIDTH = 1080;
@@ -40,15 +38,6 @@ export interface StickerOptions {
 	label: string;
 }
 
-export interface FlappyStoryCardOptions {
-	score: number;
-	bestScore: number;
-	medal: FlappyMedal;
-	rank: number | null;
-	playerName: string;
-	handle: string;
-}
-
 export const LOCK_CLOCK_COLORS: { id: string; label: string; value: string }[] = [
 	{ id: 'white', label: 'Pure White', value: '#ffffff' },
 	{ id: 'cream', label: 'Warm Cream', value: '#fef3c7' },
@@ -65,7 +54,10 @@ export function sanitizeStudioText(raw: string, maxLen: number): string {
 		.slice(0, maxLen);
 }
 
-export function formatDefaultLockTime(date: Date = new Date()): { timeText: string; dateText: string } {
+export function formatDefaultLockTime(date: Date = new Date()): {
+	timeText: string;
+	dateText: string;
+} {
 	const hh = String(date.getHours()).padStart(2, '0');
 	const mm = String(date.getMinutes()).padStart(2, '0');
 	const dateText = date.toLocaleDateString('en-US', {
@@ -176,7 +168,13 @@ function drawDynamicIslandAndStatus(
 	ctx.fillStyle = '#38bdf8';
 	ctx.globalAlpha = 0.45;
 	ctx.beginPath();
-	ctx.arc(islandX + islandW - 39 * scale, islandY + islandH / 2 - 3 * scale, 3.5 * scale, 0, Math.PI * 2);
+	ctx.arc(
+		islandX + islandW - 39 * scale,
+		islandY + islandH / 2 - 3 * scale,
+		3.5 * scale,
+		0,
+		Math.PI * 2
+	);
 	ctx.fill();
 	ctx.globalAlpha = 1;
 
@@ -212,7 +210,8 @@ function drawDynamicIslandAndStatus(
 }
 
 function getLockFontSpec(font: LockClockFont): string {
-	if (font === 'bold') return '900 228px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
+	if (font === 'bold')
+		return '900 228px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
 	if (font === 'editorial') return '700 218px Georgia, "Times New Roman", serif';
 	if (font === 'mono') return '700 198px ui-monospace, SFMono-Regular, Menlo, monospace';
 	return '600 222px -apple-system, BlinkMacSystemFont, "SF Pro Rounded", sans-serif';
@@ -240,7 +239,7 @@ async function tryLoadOptionalImage(src: string): Promise<HTMLImageElement | nul
 	}
 }
 
-/** Feature #2: Render 1080x2340 (9:19.5) authentic modern iPhone Lock Screen Poster Card. */
+/** Render 1080x2340 (9:19.5) authentic modern iPhone Lock Screen Poster Card. */
 export async function renderLockScreenCard(
 	sourceUrl: string,
 	options: LockScreenOptions
@@ -427,7 +426,7 @@ export async function renderLockScreenCard(
 	return canvas.toDataURL('image/png');
 }
 
-/** Features #1b & #5: Render 1080x1920 9:16 iPhone Titanium Mockup, IG Story Blur, Polaroid, or Receipt. */
+/** Render 1080x1920 9:16 iPhone Titanium Mockup, IG Story Blur, Polaroid, or Receipt. */
 export async function renderStoryMockupCard(
 	sourceUrl: string,
 	options: StoryFrameOptions
@@ -734,8 +733,22 @@ function buildStickerShapePath(
 	if (shape === 'heart') {
 		const s = radius * 0.96;
 		ctx.moveTo(cx, cy + s * 0.88);
-		ctx.bezierCurveTo(cx - s * 1.35, cy + s * 0.12, cx - s * 1.12, cy - s * 1.05, cx, cy - s * 0.34);
-		ctx.bezierCurveTo(cx + s * 1.12, cy - s * 1.05, cx + s * 1.35, cy + s * 0.12, cx, cy + s * 0.88);
+		ctx.bezierCurveTo(
+			cx - s * 1.35,
+			cy + s * 0.12,
+			cx - s * 1.12,
+			cy - s * 1.05,
+			cx,
+			cy - s * 0.34
+		);
+		ctx.bezierCurveTo(
+			cx + s * 1.12,
+			cy - s * 1.05,
+			cx + s * 1.35,
+			cy + s * 0.12,
+			cx,
+			cy + s * 0.88
+		);
 		ctx.closePath();
 		return;
 	}
@@ -754,7 +767,7 @@ function buildStickerShapePath(
 	ctx.closePath();
 }
 
-/** Feature #3: Render 900x900 transparent PNG iOS Die-Cut Sticker with Puffy/Foil/Outline effect. */
+/** Render 900x900 transparent PNG iOS Die-Cut Sticker with Puffy/Foil/Outline effect. */
 export async function renderIosStickerDataUrl(
 	sourceUrl: string,
 	options: StickerOptions
@@ -855,160 +868,4 @@ export async function renderIosStickerDataUrl(
 	}
 
 	return canvas.toDataURL('image/png');
-}
-
-/** Feature #5 Bonus: 1080x1920 9:16 iPhone Mockup Score Story Card for Flappy iLmi. */
-export function renderFlappyScoreStoryCard(options: FlappyStoryCardOptions): string {
-	const canvas = document.createElement('canvas');
-	canvas.width = STORY_WIDTH;
-	canvas.height = STORY_HEIGHT;
-	const ctx = canvas.getContext('2d');
-	if (!ctx) throw new Error('Canvas 2D context unavailable.');
-
-	// Deep twilight sky gradient
-	const bg = ctx.createLinearGradient(0, 0, STORY_WIDTH, STORY_HEIGHT);
-	bg.addColorStop(0, '#0c192e');
-	bg.addColorStop(0.5, '#0369a1');
-	bg.addColorStop(1, '#0f172a');
-	ctx.fillStyle = bg;
-	ctx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
-
-	// Titanium iPhone mockup card (authentic 9:19.5 proportions)
-	const phoneW = 684;
-	const phoneH = 1482;
-	const phoneX = (STORY_WIDTH - phoneW) / 2;
-	const phoneY = 172;
-
-	ctx.save();
-	ctx.shadowColor = 'rgba(0,0,0,0.55)';
-	ctx.shadowBlur = 70;
-	ctx.shadowOffsetY = 28;
-	ctx.fillStyle = '#1c1c20';
-	ctx.beginPath();
-	ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 100);
-	ctx.fill();
-	ctx.restore();
-
-	ctx.strokeStyle = 'rgba(255,255,255,0.26)';
-	ctx.lineWidth = 4;
-	ctx.beginPath();
-	ctx.roundRect(phoneX + 2, phoneY + 2, phoneW - 4, phoneH - 4, 100);
-	ctx.stroke();
-
-	// Screen
-	const sx = phoneX + 22;
-	const sy = phoneY + 22;
-	const sw = phoneW - 44;
-	const sh = phoneH - 44;
-
-	ctx.save();
-	ctx.beginPath();
-	ctx.roundRect(sx, sy, sw, sh, 80);
-	ctx.clip();
-
-	const scrGrad = ctx.createLinearGradient(0, sy, 0, sy + sh);
-	scrGrad.addColorStop(0, '#0284c7');
-	scrGrad.addColorStop(0.68, '#38bdf8');
-	scrGrad.addColorStop(1, '#0f172a');
-	ctx.fillStyle = scrGrad;
-	ctx.fillRect(sx, sy, sw, sh);
-
-	drawDynamicIslandAndStatus(ctx, sx, sy, sw, 0.61);
-
-	ctx.textAlign = 'center';
-	ctx.fillStyle = 'rgba(255,255,255,0.85)';
-	ctx.font = '700 30px -apple-system, BlinkMacSystemFont, sans-serif';
-	ctx.fillText('ILMI ARCADE · FLAPPY ILMI', STORY_WIDTH / 2, sy + 210);
-
-	// Giant score readout
-	ctx.fillStyle = '#ffffff';
-	ctx.shadowColor = 'rgba(0,0,0,0.35)';
-	ctx.shadowBlur = 24;
-	ctx.font = '900 240px -apple-system, BlinkMacSystemFont, sans-serif';
-	ctx.fillText(String(options.score), STORY_WIDTH / 2, sy + 520);
-	ctx.shadowColor = 'transparent';
-
-	ctx.fillStyle = 'rgba(255,255,255,0.9)';
-	ctx.font = '600 34px -apple-system, BlinkMacSystemFont, sans-serif';
-	ctx.fillText(`PERSONAL BEST · ${Math.max(options.score, options.bestScore)}`, STORY_WIDTH / 2, sy + 600);
-
-	if (options.medal !== 'none') {
-		const medalName = `${options.medal.toUpperCase()} MEDAL`;
-		ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-		ctx.beginPath();
-		ctx.roundRect(STORY_WIDTH / 2 - 175, sy + 650, 350, 74, 37);
-		ctx.fill();
-		ctx.fillStyle = '#fde047';
-		ctx.font = '700 30px -apple-system, BlinkMacSystemFont, sans-serif';
-		ctx.fillText(medalName, STORY_WIDTH / 2, sy + 698);
-	}
-
-	// Player card
-	ctx.fillStyle = 'rgba(15, 23, 42, 0.56)';
-	ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-	ctx.lineWidth = 2;
-	ctx.beginPath();
-	ctx.roundRect(sx + 44, sy + 880, sw - 88, 230, 36);
-	ctx.fill();
-	ctx.stroke();
-
-	const cleanPlayer = sanitizeStudioText(options.playerName, 32) || 'Player';
-	const cleanHandle = sanitizeStudioText(options.handle, 24) || 'guest';
-	ctx.fillStyle = '#ffffff';
-	ctx.font = '700 40px -apple-system, BlinkMacSystemFont, sans-serif';
-	ctx.fillText(cleanPlayer, STORY_WIDTH / 2, sy + 965);
-	ctx.fillStyle = '#7dd3fc';
-	ctx.font = '500 28px ui-monospace, SFMono-Regular, monospace';
-	ctx.fillText(`@${cleanHandle}@ilmi.os`, STORY_WIDTH / 2, sy + 1015);
-	ctx.fillStyle = '#fde047';
-	ctx.font = '700 30px -apple-system, BlinkMacSystemFont, sans-serif';
-	ctx.fillText(
-		options.rank ? `GLOBAL LEADERBOARD #${options.rank}` : 'CAN YOU BEAT THIS SCORE?',
-		STORY_WIDTH / 2,
-		sy + 1072
-	);
-
-	// Bottom CTA inside phone
-	ctx.fillStyle = 'rgba(255,255,255,0.85)';
-	ctx.font = '600 28px -apple-system, BlinkMacSystemFont, sans-serif';
-	ctx.fillText('Play inside iLmi OS Simulator', STORY_WIDTH / 2, sy + sh - 86);
-	ctx.restore();
-
-	ctx.fillStyle = 'rgba(255,255,255,0.88)';
-	ctx.font = '600 30px -apple-system, BlinkMacSystemFont, sans-serif';
-	ctx.textAlign = 'center';
-	ctx.fillText('iLmi OS · Interactive macOS & iOS Web Simulator', STORY_WIDTH / 2, 1775);
-
-	return canvas.toDataURL('image/png');
-}
-
-/** Share via native mobile Share Sheet when supported, otherwise trigger instant PNG download. */
-export async function shareOrDownloadDataUrl(
-	dataUrl: string,
-	filename: string,
-	title: string
-): Promise<'shared' | 'downloaded'> {
-	const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '-');
-	if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-		try {
-			const res = await fetch(dataUrl);
-			const blob = await res.blob();
-			const file = new File([blob], safeName, { type: blob.type || 'image/png' });
-			if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-				await navigator.share({ files: [file], title });
-				return 'shared';
-			}
-		} catch (err) {
-			// User cancelled native share sheet -> do not force fallback download
-			if (err instanceof Error && err.name === 'AbortError') {
-				return 'shared';
-			}
-		}
-	}
-
-	const link = document.createElement('a');
-	link.href = dataUrl;
-	link.download = safeName;
-	link.click();
-	return 'downloaded';
 }
