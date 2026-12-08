@@ -16,6 +16,7 @@ import {
 } from '@/utils/fileSystem';
 import { requestFinderNavigation } from '@/components/Apps/Finder/finderNavigation';
 import { LiveCalendarIcon, LiveClockIcon } from '@/components/Mobile/LiveAppIcon';
+import { preloadAppComponent } from '@/utils/appComponents';
 import LaunchpadOverlay, { getMacosDisplayName } from './LaunchpadOverlay';
 import { LaunchpadIconSvg, TrashIconSvg } from './DockIcons';
 import DockContextMenu, { type DockContextMenuState } from './DockContextMenu';
@@ -408,6 +409,8 @@ function Dock() {
 							: ''
 				}`}
 				style={{ width: `${BASE_SIZE}px`, height: `${BASE_SIZE}px` }}
+				onPointerEnter={() => preloadAppComponent(app.component)}
+				onFocus={() => preloadAppComponent(app.component)}
 				onClick={e => {
 					setContextMenu(null);
 					launchOrFocusApp(app, e.currentTarget, true);

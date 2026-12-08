@@ -7,6 +7,7 @@ import { useAppsStore } from '@/stores/apps';
 import { isMacosApp } from '@/types';
 import type { AppMetadata } from '@/types';
 import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
+import { preloadAppComponent } from '@/utils/appComponents';
 import { LiveCalendarIcon, LiveClockIcon } from '../Mobile/LiveAppIcon';
 
 export function getMacosDisplayName(app: AppMetadata): string {
@@ -215,6 +216,8 @@ function LaunchpadOverlay({ isOpen, onClose, onLaunchApp }: LaunchpadOverlayProp
 										type="button"
 										data-launchpad-app={app.id}
 										aria-label={`Launch ${displayName}`}
+										onPointerEnter={() => preloadAppComponent(app.component)}
+										onFocus={() => preloadAppComponent(app.component)}
 										onClick={e => {
 											e.stopPropagation();
 											onLaunchApp(app, e.currentTarget);

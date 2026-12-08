@@ -8,7 +8,11 @@ import LockScreen, { consumeBootAutoLock } from '../../Desktop/LockScreen';
 import { useAppsStore } from '@/stores/apps';
 import { isIosApp } from '@/types';
 import { useSettingsStore } from '@/stores/settings';
-import { getAppComponent } from '@/utils/appComponents';
+import {
+	getAppComponent,
+	IOS_IDLE_PRELOAD_ORDER,
+	scheduleIdleAppPreload,
+} from '@/utils/appComponents';
 import { triggerHaptic } from '@/utils/haptic';
 import HomeScreenDock from './HomeScreenDock';
 import HomeScreenPagination from './HomeScreenPagination';
@@ -36,6 +40,8 @@ function HomeScreen() {
 
 	// O(1) lookup map for render functions only (doesn't affect state sync)
 	const appsMap = useMemo(() => new Map(apps.map(app => [app.id, app])), [apps]);
+
+	useEffect(() => scheduleIdleAppPreload(IOS_IDLE_PRELOAD_ORDER), []);
 
 	// iOS-style edit (jiggle) mode: entered on drag start, left via Done,
 	// home indicator, app launch, or Escape.

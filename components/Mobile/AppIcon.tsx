@@ -4,6 +4,7 @@ import { useState, useRef, memo } from 'react';
 import { AppWindow } from 'lucide-react';
 import Image from 'next/image';
 import type { AppMetadata } from '@/types';
+import { preloadAppComponent } from '@/utils/appComponents';
 import { LiveCalendarIcon, LiveClockIcon } from './LiveAppIcon';
 
 interface AppIconProps {
@@ -51,10 +52,12 @@ function AppIcon({
 				onClick={() => {
 					triggerAppLaunch();
 				}}
+				onPointerEnter={() => preloadAppComponent(app.component)}
 				onMouseDown={() => !isDragging && setIsPressed(true)}
 				onMouseUp={() => setIsPressed(false)}
 				onMouseLeave={() => setIsPressed(false)}
 				onTouchStart={e => {
+					preloadAppComponent(app.component);
 					const t = e.touches && e.touches[0];
 					if (t) {
 						touchStartRef.current = { time: Date.now(), x: t.clientX, y: t.clientY, moved: false };

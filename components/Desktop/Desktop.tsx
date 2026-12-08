@@ -24,6 +24,7 @@ import {
 	snapDesktopIconToGrid,
 } from '@/utils/desktopIconPositions';
 import { isMacosApp } from '@/types';
+import { DESKTOP_IDLE_PRELOAD_ORDER, scheduleIdleAppPreload } from '@/utils/appComponents';
 import { layoutExposeTiles } from '@/utils/exposeLayout';
 import {
 	findTopVisibleWindow,
@@ -71,6 +72,8 @@ function Desktop() {
 	const [switcher, setSwitcher] = useState<SwitcherState>(CLOSED_SWITCHER);
 	const switcherRef = useRef<SwitcherState>(CLOSED_SWITCHER);
 	const prevFocusRef = useRef<Element | null>(null);
+
+	useEffect(() => scheduleIdleAppPreload(DESKTOP_IDLE_PRELOAD_ORDER), []);
 
 	const updateSwitcher = useCallback((next: SwitcherState) => {
 		switcherRef.current = next;

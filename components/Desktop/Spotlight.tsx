@@ -18,6 +18,7 @@ import {
 } from '@/utils/spotlightHistory';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
+import { preloadAppComponent } from '@/utils/appComponents';
 
 interface SpotlightProps {
 	isOpen: boolean;
@@ -30,6 +31,7 @@ interface SpotlightResult {
 	subtitle: string;
 	kind: 'calculator' | 'app' | 'folder' | 'file';
 	icon?: string;
+	componentName?: string;
 	calc?: SpotlightMathResult;
 	isTopHit?: boolean;
 	onSelect: () => void;
@@ -180,6 +182,7 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 					subtitle: displayName !== app.name ? `Application — ${app.name}` : 'Application',
 					kind: 'app',
 					icon: app.icon,
+					componentName: app.component,
 					isTopHit: index === 0 && count > 0,
 					onSelect: () => openDesktopApp(app.id),
 				};
@@ -203,6 +206,12 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 		setCopied(false);
 		clearCopyTimer();
 	}, [query, clearCopyTimer]);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const activeComponent = results[activeIndex]?.componentName;
+		if (activeComponent) preloadAppComponent(activeComponent);
+	}, [isOpen, results, activeIndex]);
 
 	useEffect(() => {
 		if (!isOpen) {
