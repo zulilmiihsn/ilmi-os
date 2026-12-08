@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { DEMO_TRACKS, type DemoTrack } from '../components/Apps/Music/library';
+import {
+	DEFAULT_LIBRARY_TRACKS,
+	loadSavedTracksResult,
+	type DemoTrack,
+} from '../components/Apps/Music/library';
 import { playTrack, stopPlayback } from '../components/Apps/Music/audioEngine';
 
 export type MusicControlAction = 'toggle' | 'next' | 'prev';
@@ -62,12 +66,17 @@ export const useNowPlayingStore = create<NowPlayingState>((set, get) => {
 				return;
 			}
 
-			// Fallback when Music app is closed: drive audioEngine over DEMO_TRACKS directly
+			// Fallback when Music app is closed: drive audioEngine over saved favorites + default library
 			const state = get();
+			const saved = loadSavedTracksResult().tracks;
+			const fallbackPool = [
+				...saved,
+				...DEFAULT_LIBRARY_TRACKS.filter(t => !saved.some(s => s.id === t.id)),
+			];
 			const idx = state.currentTrack
 				? Math.max(
 						0,
-						DEMO_TRACKS.findIndex(t => t.id === state.currentTrack?.id)
+						fallbackPool.findIndex(t => t.id === state.currentTrack?.id)
 					)
 				: 0;
 
@@ -77,7 +86,7 @@ export const useNowPlayingStore = create<NowPlayingState>((set, get) => {
 					stopPlayback();
 					set({ isPlaying: false });
 				} else {
-					const track = state.currentTrack ?? DEMO_TRACKS[idx] ?? DEMO_TRACKS[0];
+					const track = state.currentTrack ?? fallbackPool[idx] ?? fallbackPool[0];
 					if (!track) return;
 					set({ currentTrack: track, isPlaying: true });
 					startFallbackTrack(track);
@@ -85,11 +94,12 @@ export const useNowPlayingStore = create<NowPlayingState>((set, get) => {
 				return;
 			}
 
+			if (fallbackPool.length === 0) return;
 			const nextIdx =
 				action === 'next'
-					? (idx + 1) % DEMO_TRACKS.length
-					: (idx - 1 + DEMO_TRACKS.length) % DEMO_TRACKS.length;
-			const nextTrack = DEMO_TRACKS[nextIdx];
+					? (idx + 1) % fallbackPool.length
+					: (idx - 1 + fallbackPool.length) % fallbackPool.length;
+			const nextTrack = fallbackPool[nextIdx];
 			if (!nextTrack) return;
 			set({ currentTrack: nextTrack, isPlaying: true, position: 0 });
 			startFallbackTrack(nextTrack);

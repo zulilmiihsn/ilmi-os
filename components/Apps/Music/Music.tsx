@@ -118,7 +118,7 @@ export default function Music() {
 		? 'bg-transparent @xl:bg-white/[0.04] @xl:border-white/8'
 		: 'bg-transparent @xl:bg-white @xl:border-black/5';
 
-	const favoriteTracks = player.libraryTracks.filter(t => player.liked.includes(t.id));
+	const favoriteTracks = player.favoriteTracks;
 	const progressPct =
 		player.duration > 0 ? Math.min(100, Math.max(0, (player.position / player.duration) * 100)) : 0;
 
@@ -343,6 +343,7 @@ export default function Music() {
 								if (!player.current) {
 									const first = player.libraryTracks[0];
 									if (first) player.playTrackId(first.id, player.libraryTracks);
+									else selectTab('search');
 									return;
 								}
 								player.togglePlay();
@@ -481,6 +482,9 @@ export default function Music() {
 						onToggleLike={player.toggleLike}
 						onImportFiles={player.importLocalFiles}
 						onContentScroll={handleContentScroll}
+						emptyLabel="No songs in your library yet. Search Apple Music or import local audio files."
+						emptyActionLabel="Search Apple Music"
+						onEmptyAction={() => selectTab('search')}
 						mobileSubHeader={
 							<div className="@xl:hidden px-4 pb-2.5 flex items-center justify-between gap-2">
 								<div className="flex items-center gap-1.5 min-w-0 text-xs text-gray-500 dark:text-gray-400">
@@ -534,7 +538,9 @@ export default function Music() {
 						onToggleLike={player.toggleLike}
 						onImportFiles={player.importLocalFiles}
 						onContentScroll={handleContentScroll}
-						emptyLabel="No favorite songs yet. Tap the star icon on any track."
+						emptyLabel="No favorite songs yet. Search Apple Music and tap the star icon on any track."
+						emptyActionLabel="Search Apple Music"
+						onEmptyAction={() => selectTab('search')}
 					/>
 				)}
 
@@ -546,11 +552,13 @@ export default function Music() {
 						catalogTracks={player.catalogTracks}
 						catalogLoading={player.catalogLoading}
 						catalogError={player.catalogError}
+						liked={player.liked}
 						currentTrackId={player.current?.id ?? null}
 						isPlaying={player.isPlaying}
 						onSearchChange={player.setSearchQuery}
 						onSearchAppleMusic={player.searchAppleMusic}
 						onPlayTrack={player.playTrackId}
+						onToggleLike={player.toggleLike}
 						onContentScroll={handleContentScroll}
 					/>
 				)}
@@ -612,6 +620,7 @@ export default function Music() {
 									onClick={() => {
 										const first = player.libraryTracks[0];
 										if (first) player.playTrackId(first.id);
+										else selectTab('search');
 									}}
 									aria-label="Play first track"
 									className="w-10 h-10 flex items-center justify-center shrink-0 text-gray-700 dark:text-gray-200 active:opacity-50 transition-opacity"
@@ -708,7 +717,7 @@ export default function Music() {
 					shuffle={player.shuffle}
 					repeat={player.repeat}
 					onClose={() => player.setFullPlayer(false)}
-					onToggleLike={player.toggleLike}
+					onToggleLike={id => player.toggleLike(id, player.current ?? undefined)}
 					onSeek={player.seek}
 					onPrev={player.playPrev}
 					onTogglePlay={player.togglePlay}

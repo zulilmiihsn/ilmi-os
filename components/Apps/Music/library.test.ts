@@ -1,36 +1,75 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import {
-	DEMO_TRACKS,
 	LIKED_KEY,
+	SAVED_TRACKS_KEY,
 	buildQueue,
 	createCatalogCache,
 	formatPlayerTime,
 	isValidLiked,
 	loadLikedResult,
+	loadSavedTracksResult,
 	nextIndex,
 	parseItunesResults,
 	partitionLocalBlobUrls,
 	prevIndex,
+	resolveFavoriteTracks,
+	saveSavedTracks,
 	toggleLiked,
+	type DemoTrack,
 } from './library';
+
+const SAMPLE_TRACKS: DemoTrack[] = [
+	{
+		id: 'itunes-1',
+		title: 'Hati-Hati di Jalan',
+		artist: 'Tulus',
+		album: 'Manusia',
+		durationSec: 30,
+		seed: 1,
+		hue: ['#fa2d48', '#ff6482'],
+		audioUrl: 'https://audio-ssl.itunes.apple.com/preview-1.m4a',
+		artworkUrl: 'https://is1-ssl.mzstatic.com/art-1.jpg',
+		source: 'itunes',
+	},
+	{
+		id: 'itunes-2',
+		title: 'Evaluasi',
+		artist: 'Hindia',
+		album: 'Menari dengan Bayangan',
+		durationSec: 30,
+		seed: 2,
+		hue: ['#5e5ce6', '#0a84ff'],
+		audioUrl: 'https://audio-ssl.itunes.apple.com/preview-2.m4a',
+		source: 'itunes',
+	},
+	{
+		id: 'itunes-3',
+		title: 'Yellow',
+		artist: 'Coldplay',
+		album: 'Parachutes',
+		durationSec: 30,
+		seed: 3,
+		hue: ['#ff9f0a', '#ff375f'],
+		audioUrl: 'https://audio-ssl.itunes.apple.com/preview-3.m4a',
+		source: 'itunes',
+	},
+];
 
 describe('music queue', () => {
 	it('starts playback on the picked track in order', () => {
-		expect(buildQueue(DEMO_TRACKS, 'amparan', false)).toEqual([
-			'amparan',
-			'glasswing',
-			'kopi tubruk',
-			'senja-darat',
-			'hujan-batu',
+		expect(buildQueue(SAMPLE_TRACKS, 'itunes-2', false)).toEqual([
+			'itunes-2',
+			'itunes-1',
+			'itunes-3',
 		]);
 	});
 
 	it('shuffles deterministically with a seeded rand', () => {
-		const a = buildQueue(DEMO_TRACKS, 'glasswing', true, () => 0.1);
-		const b = buildQueue(DEMO_TRACKS, 'glasswing', true, () => 0.1);
+		const a = buildQueue(SAMPLE_TRACKS, 'itunes-1', true, () => 0.1);
+		const b = buildQueue(SAMPLE_TRACKS, 'itunes-1', true, () => 0.1);
 		expect(a).toEqual(b);
-		expect(a[0]).toBe('glasswing');
-		expect([...a].sort()).toEqual([...DEMO_TRACKS.map(t => t.id)].sort());
+		expect(a[0]).toBe('itunes-1');
+		expect([...a].sort()).toEqual([...SAMPLE_TRACKS.map(t => t.id)].sort());
 	});
 
 	it('advances, wraps, and stops per repeat mode', () => {
@@ -91,9 +130,9 @@ describe('music queue', () => {
 
 	it('caches catalog search queries with normalization, TTL expiry, and LRU eviction', () => {
 		const cache = createCatalogCache(2, 1000);
-		const trackA = DEMO_TRACKS.slice(0, 1);
-		const trackB = DEMO_TRACKS.slice(1, 2);
-		const trackC = DEMO_TRACKS.slice(2, 3);
+		const trackA = SAMPLE_TRACKS.slice(0, 1);
+		const trackB = SAMPLE_TRACKS.slice(1, 2);
+		const trackC = SAMPLE_TRACKS.slice(2, 3);
 
 		cache.set('  Tulus  ', trackA, 100);
 		expect(cache.get('tulus', 500)).toEqual(trackA);
@@ -161,7 +200,55 @@ describe('music liked storage status', () => {
 		map.set(LIKED_KEY, JSON.stringify({ not: 'an-array' }));
 		expect(loadLikedResult()).toEqual({ liked: [], status: 'invalid' });
 
-		map.set(LIKED_KEY, JSON.stringify(['glasswing']));
-		expect(loadLikedResult()).toEqual({ liked: ['glasswing'], status: 'ok' });
+		map.set(LIKED_KEY, JSON.stringify(['itunes-1']));
+		expect(loadLikedResult()).toEqual({ liked: ['itunes-1'], status: 'ok' });
+	});
+
+	it('persists and validates saved Apple Music favorite track metadata without overwriting invalid storage', () => {
+		const map = new Map<string, string>();
+		holder.localStorage = {
+			getItem: (k: string) => map.get(k) ?? null,
+			setItem: (k: string, v: string) => {
+				map.set(k, v);
+			},
+			removeItem: (k: string) => {
+				map.delete(k);
+			},
+			clear: () => map.clear(),
+			key: (i: number) => Array.from(map.keys())[i] ?? null,
+			get length() {
+				return map.size;
+			},
+		} as Storage;
+		holder.window = holder;
+
+		expect(loadSavedTracksResult()).toEqual({ tracks: [], status: 'absent' });
+
+		map.set(SAVED_TRACKS_KEY, '{broken');
+		expect(loadSavedTracksResult()).toEqual({ tracks: [], status: 'invalid' });
+		expect(map.get(SAVED_TRACKS_KEY)).toBe('{broken');
+
+		const localTrack: DemoTrack = {
+			id: 'local-1',
+			title: 'Local Audio',
+			artist: 'Local File',
+			durationSec: 60,
+			seed: 7,
+			hue: ['#fa2d48', '#ff6482'],
+			audioUrl: 'blob:http://localhost/1',
+			source: 'local',
+		};
+		const itunesTrack = SAMPLE_TRACKS[0];
+		expect(itunesTrack).toBeDefined();
+		if (itunesTrack) {
+			expect(saveSavedTracks([itunesTrack, localTrack])).toBe(true);
+			const loaded = loadSavedTracksResult();
+			expect(loaded.status).toBe('ok');
+			expect(loaded.tracks).toEqual([itunesTrack]);
+			expect(resolveFavoriteTracks(['itunes-1', 'local-1', 'itunes-1'], [loaded.tracks, [localTrack]])).toEqual([
+				itunesTrack,
+				localTrack,
+			]);
+		}
 	});
 });

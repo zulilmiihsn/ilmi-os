@@ -125,72 +125,107 @@ test.describe('media & browsing apps (Safari & Music)', () => {
 		await expect(reloaded.getByRole('button', { name: 'Open example.com' })).toBeVisible();
 	});
 
-	test('Music: play track, mini player, Now Playing modal, like, search, and persist across reload', async ({
+	test('Music: curated One Direction library, empty Favorites, Apple Music Search favorites, and reload persistence', async ({
 		page,
 	}) => {
+		const mockItunesPayload = {
+			results: [
+				{
+					trackId: 1001,
+					trackName: 'Hati-Hati di Jalan',
+					artistName: 'Tulus',
+					collectionName: 'Manusia',
+					previewUrl: 'https://audio-ssl.itunes.apple.com/mock-tulus.m4a',
+					artworkUrl100: 'https://is1-ssl.mzstatic.com/mock-tulus-100x100bb.jpg',
+					trackTimeMillis: 30000,
+				},
+			],
+		};
+
+		await page.route('**/itunes.apple.com/search**', route => {
+			const url = new URL(route.request().url());
+			const term = (url.searchParams.get('term') ?? '').toLowerCase();
+			const filtered = mockItunesPayload.results.filter(
+				r =>
+					r.trackName.toLowerCase().includes(term) || r.artistName.toLowerCase().includes(term)
+			);
+			return route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ results: filtered }),
+			});
+		});
+		await page.route('https://audio-ssl.itunes.apple.com/**', route => route.abort());
+
 		await bootDesktop(page);
 		const music = await openMusic(page);
 
+		// Library comes populated with curated One Direction tracks (no synth demo tracks).
 		await expect(music.getByRole('heading', { name: 'Library' })).toBeVisible();
+		await expect(
+			music.getByRole('button', { name: 'Play Night Changes by One Direction' })
+		).toBeVisible();
 
-		// Play first track and verify MiniPlayer controls appear.
-		await music.getByRole('button', { name: 'Play Glasswing by Pagi Drive' }).click();
+		// Favorites starts empty — up to each user.
+		await music.getByRole('tab', { name: 'Favorites' }).click();
+		await expect(music.getByText('No favorite songs yet.')).toBeVisible();
+
+		// Search Apple Music catalog, play track, and favorite via Now Playing modal.
+		await music.getByRole('button', { name: 'Search Apple Music' }).click();
+		await expect(music.getByRole('heading', { name: 'Search' })).toBeVisible();
+		const searchInput = music.getByLabel('Search songs');
+		await searchInput.fill('Tulus');
+		const tulusRow = music.getByRole('button', { name: 'Play Hati-Hati di Jalan by Tulus' });
+		await expect(tulusRow).toBeVisible({ timeout: 5000 });
+		await tulusRow.click();
+
 		const miniPlayerTrigger = music.getByRole('button', {
-			name: 'Open now playing: Glasswing',
+			name: 'Open now playing: Hati-Hati di Jalan',
 		});
 		await expect(miniPlayerTrigger).toBeVisible({ timeout: 10000 });
-		await expect(music.getByRole('button', { name: 'Pause' })).toBeVisible();
-		await expect(music.getByRole('button', { name: 'Next track' })).toBeVisible();
-
-		// Open full Now Playing modal, toggle Like, then close modal.
 		await miniPlayerTrigger.click();
 		const closePlayerBtn = music.getByRole('button', { name: 'Close player' });
 		await expect(closePlayerBtn).toBeVisible();
 
 		const nowPlaying = closePlayerBtn.locator('../..');
-		await expect(nowPlaying.getByText('Pagi Drive — Demo Mix')).toBeVisible();
-		await nowPlaying.getByRole('button', { name: 'Like Glasswing' }).click();
-		await expect(nowPlaying.getByRole('button', { name: 'Unlike Glasswing' })).toHaveAttribute(
+		await expect(nowPlaying.getByText('Tulus — Manusia')).toBeVisible();
+		await nowPlaying.getByRole('button', { name: 'Like Hati-Hati di Jalan' }).click();
+		await expect(nowPlaying.getByRole('button', { name: 'Unlike Hati-Hati di Jalan' })).toHaveAttribute(
 			'aria-pressed',
 			'true'
 		);
-
 		await closePlayerBtn.click();
 		await expect(closePlayerBtn).toBeHidden();
-		await expect(music.getByRole('button', { name: 'Unlike Glasswing' })).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		);
 
-		// Switch to Search tab and filter tracks by artist.
-		const searchTab = music.getByRole('tab', { name: 'Search' });
-		await searchTab.click();
-		await expect(searchTab).toHaveAttribute('aria-selected', 'true');
-		await expect(music.getByRole('heading', { name: 'Search' })).toBeVisible();
+		// Also star a default One Direction track in Library.
+		await music.getByRole('tab', { name: 'Library' }).click();
+		await music.getByRole('button', { name: 'Like Night Changes' }).click();
 
-		const searchInput = music.getByLabel('Search songs');
-		await searchInput.fill('Mahakam');
+		// Both favorited tracks appear in Favorites.
+		await music.getByRole('tab', { name: 'Favorites' }).click();
 		await expect(
-			music.getByRole('button', { name: 'Play Amparan by Mahakam Drift' })
+			music.getByRole('button', { name: 'Play Hati-Hati di Jalan by Tulus' })
 		).toBeVisible();
 		await expect(
-			music.getByRole('button', { name: 'Play Hujan Batu by Mahakam Drift' })
+			music.getByRole('button', { name: 'Play Night Changes by One Direction' })
 		).toBeVisible();
-		await expect(music.getByRole('button', { name: 'Play Glasswing by Pagi Drive' })).toBeHidden();
 
-		await searchInput.fill('no-such-track');
-		await expect(music.getByText('No Results')).toBeVisible();
-		await music.getByRole('button', { name: 'Clear search' }).click();
-		await expect(music.getByRole('button', { name: 'Play Glasswing by Pagi Drive' })).toBeVisible();
-
-		// Reload and confirm liked track persisted.
+		// Reload and confirm both favorites persist.
 		await page.reload();
 		await expect(page.locator('.macos-menubar')).toBeVisible({ timeout: 20000 });
 		const reloaded = await openMusic(page);
-		await expect(reloaded.getByRole('button', { name: 'Unlike Glasswing' })).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		);
+		await reloaded.getByRole('tab', { name: 'Favorites' }).click();
+		await expect(
+			reloaded.getByRole('button', { name: 'Unlike Hati-Hati di Jalan' })
+		).toHaveAttribute('aria-pressed', 'true');
+		await expect(
+			reloaded.getByRole('button', { name: 'Unlike Night Changes' })
+		).toHaveAttribute('aria-pressed', 'true');
+
+		// Unfavoriting removes them cleanly from Favorites.
+		await reloaded.getByRole('button', { name: 'Unlike Hati-Hati di Jalan' }).click();
+		await reloaded.getByRole('button', { name: 'Unlike Night Changes' }).click();
+		await expect(reloaded.getByText('No favorite songs yet.')).toBeVisible();
 	});
 
 	test('Photos: empty state without mock photos, live localStorage sync from Camera, favorite, delete, and persist', async ({

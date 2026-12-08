@@ -18,13 +18,15 @@ const FEATURED_ARTISTS = [
 interface LibraryTabProps {
 	title?: string;
 	emptyLabel?: string;
+	emptyActionLabel?: string;
+	onEmptyAction?: () => void;
 	tracks: DemoTrack[];
 	rowCard: string;
 	liked: string[];
 	currentTrackId: string | null;
 	isPlaying: boolean;
 	onPlayTrack: (id: string, pool?: DemoTrack[]) => void;
-	onToggleLike: (id: string) => void;
+	onToggleLike: (id: string, track?: DemoTrack) => void;
 	onImportFiles: (files: FileList | null) => void;
 	onContentScroll?: (scrollTop: number) => void;
 	mobileSubHeader?: React.ReactNode;
@@ -33,6 +35,8 @@ interface LibraryTabProps {
 export function LibraryTab({
 	title = 'Library',
 	emptyLabel,
+	emptyActionLabel,
+	onEmptyAction,
 	tracks,
 	rowCard,
 	liked,
@@ -81,8 +85,20 @@ export function LibraryTab({
 				className="flex-1 overflow-y-auto pb-40 @xl:pb-6"
 			>
 				{tracks.length === 0 ? (
-					<div className="px-6 py-12 text-center text-sm text-gray-500 dark:text-gray-400">
-						{emptyLabel ?? 'No songs in your library.'}
+					<div className="px-6 py-14 flex flex-col items-center justify-center text-center gap-4">
+						<p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs">
+							{emptyLabel ?? 'No songs in your library.'}
+						</p>
+						{emptyActionLabel && onEmptyAction && (
+							<button
+								type="button"
+								onClick={onEmptyAction}
+								className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#fa2d48] text-white text-[13px] font-semibold shadow-xs hover:bg-[#e5233d] active:scale-[0.97] transition-all"
+							>
+								<SearchIcon aria-hidden="true" size={14} strokeWidth={2.2} />
+								<span>{emptyActionLabel}</span>
+							</button>
+						)}
 					</div>
 				) : (
 					<div
@@ -125,7 +141,7 @@ export function LibraryTab({
 									</button>
 									<button
 										type="button"
-										onClick={() => onToggleLike(t.id)}
+										onClick={() => onToggleLike(t.id, t)}
 										aria-label={isFav ? `Unlike ${t.title}` : `Like ${t.title}`}
 										aria-pressed={isFav}
 										className="w-10 h-10 flex items-center justify-center active:scale-90 transition-transform shrink-0"
@@ -154,11 +170,13 @@ interface SearchTabProps {
 	catalogTracks: DemoTrack[];
 	catalogLoading: boolean;
 	catalogError: string | null;
+	liked: string[];
 	currentTrackId: string | null;
 	isPlaying: boolean;
 	onSearchChange: (value: string) => void;
 	onSearchAppleMusic: (term: string) => void;
 	onPlayTrack: (id: string, pool?: DemoTrack[]) => void;
+	onToggleLike: (id: string, track?: DemoTrack) => void;
 	onContentScroll?: (scrollTop: number) => void;
 }
 
@@ -169,11 +187,13 @@ export function SearchTab({
 	catalogTracks,
 	catalogLoading,
 	catalogError,
+	liked,
 	currentTrackId,
 	isPlaying,
 	onSearchChange,
 	onSearchAppleMusic,
 	onPlayTrack,
+	onToggleLike,
 	onContentScroll,
 }: SearchTabProps) {
 	const trimmed = searchQuery.trim();
@@ -253,48 +273,62 @@ export function SearchTab({
 			>
 				{catalogTracks.length > 0 && (
 					<div>
-						<div className="px-4 @xl:px-6 pb-1.5 flex items-center justify-between">
-							<span className="text-[13px] font-semibold tracking-tight text-gray-900 dark:text-white">
-								Songs
-							</span>
-							<span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-								Apple Music
-							</span>
+						<div className="px-4 @xl:px-6 pb-1.5 text-[13px] font-semibold tracking-tight text-gray-900 dark:text-white">
+							Songs
 						</div>
 						<div
 							className={`border-y border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] @xl:mx-6 @xl:rounded-xl @xl:overflow-hidden @xl:shadow-xs @xl:border ${rowCard}`}
 						>
 							{catalogTracks.map(t => {
 								const isCurrent = t.id === currentTrackId;
+								const isFav = liked.includes(t.id);
 								return (
-									<button
+									<div
 										key={t.id}
-										type="button"
-										onClick={() => onPlayTrack(t.id, catalogTracks)}
-										aria-label={`Play ${t.title} by ${t.artist}`}
-										className="w-full flex items-center gap-3 px-4 @xl:px-3 py-2 @xl:py-1.5 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/5 dark:active:bg-white/10 transition-colors"
+										className="flex items-center gap-3 pl-4 pr-2 @xl:pl-3 py-2 @xl:py-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors"
 									>
-										<TrackArt track={t} className="w-11 h-11 @xl:w-10 @xl:h-10" />
-										<span className="min-w-0 flex-1">
-											<span
-												className={`flex items-center gap-1.5 text-base @xl:text-[14px] truncate ${
-													isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
-												}`}
-											>
-												<span className="truncate">{t.title}</span>
-												{isCurrent && (
-													<AudioLines
-														aria-hidden="true"
-														size={14}
-														className={`shrink-0 text-[#fa2d48] ${isPlaying ? 'animate-pulse' : 'opacity-60'}`}
-													/>
-												)}
+										<button
+											type="button"
+											onClick={() => onPlayTrack(t.id, catalogTracks)}
+											aria-label={`Play ${t.title} by ${t.artist}`}
+											className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-1"
+										>
+											<TrackArt track={t} className="w-11 h-11 @xl:w-10 @xl:h-10" />
+											<span className="min-w-0 flex-1">
+												<span
+													className={`flex items-center gap-1.5 text-base @xl:text-[14px] truncate ${
+														isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
+													}`}
+												>
+													<span className="truncate">{t.title}</span>
+													{isCurrent && (
+														<AudioLines
+															aria-hidden="true"
+															size={14}
+															className={`shrink-0 text-[#fa2d48] ${isPlaying ? 'animate-pulse' : 'opacity-60'}`}
+														/>
+													)}
+												</span>
+												<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+													{t.artist} · {t.album}
+												</span>
 											</span>
-											<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-												{t.artist} · {t.album}
-											</span>
-										</span>
-									</button>
+										</button>
+										<button
+											type="button"
+											onClick={() => onToggleLike(t.id, t)}
+											aria-label={isFav ? `Unlike ${t.title}` : `Like ${t.title}`}
+											aria-pressed={isFav}
+											className="w-10 h-10 flex items-center justify-center active:scale-90 transition-transform shrink-0"
+										>
+											<Star
+												aria-hidden="true"
+												size={16}
+												className={isFav ? 'text-[#fa2d48]' : 'text-gray-400'}
+												fill={isFav ? 'currentColor' : 'none'}
+											/>
+										</button>
+									</div>
 								);
 							})}
 						</div>
@@ -324,35 +358,54 @@ export function SearchTab({
 							>
 								{results.map(t => {
 									const isCurrent = t.id === currentTrackId;
+									const isFav = liked.includes(t.id);
 									return (
-										<button
+										<div
 											key={t.id}
-											type="button"
-											onClick={() => onPlayTrack(t.id, results)}
-											aria-label={`Play ${t.title} by ${t.artist}`}
-											className="w-full flex items-center gap-3 px-4 @xl:px-3 py-2 @xl:py-1.5 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/5 dark:active:bg-white/10 transition-colors"
+											className="flex items-center gap-3 pl-4 pr-2 @xl:pl-3 py-2 @xl:py-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors"
 										>
-											<TrackArt track={t} className="w-11 h-11 @xl:w-10 @xl:h-10" />
-											<span className="min-w-0 flex-1">
-												<span
-													className={`flex items-center gap-1.5 text-base @xl:text-[14px] truncate ${
-														isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
-													}`}
-												>
-													<span className="truncate">{t.title}</span>
-													{isCurrent && (
-														<AudioLines
-															aria-hidden="true"
-															size={14}
-															className={`shrink-0 text-[#fa2d48] ${isPlaying ? 'animate-pulse' : 'opacity-60'}`}
-														/>
-													)}
+											<button
+												type="button"
+												onClick={() => onPlayTrack(t.id, results)}
+												aria-label={`Play ${t.title} by ${t.artist}`}
+												className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-1"
+											>
+												<TrackArt track={t} className="w-11 h-11 @xl:w-10 @xl:h-10" />
+												<span className="min-w-0 flex-1">
+													<span
+														className={`flex items-center gap-1.5 text-base @xl:text-[14px] truncate ${
+															isCurrent ? 'text-[#fa2d48] font-medium' : 'font-normal'
+														}`}
+													>
+														<span className="truncate">{t.title}</span>
+														{isCurrent && (
+															<AudioLines
+																aria-hidden="true"
+																size={14}
+																className={`shrink-0 text-[#fa2d48] ${isPlaying ? 'animate-pulse' : 'opacity-60'}`}
+															/>
+														)}
+													</span>
+													<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+														{t.artist}
+													</span>
 												</span>
-												<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
-													{t.artist}
-												</span>
-											</span>
-										</button>
+											</button>
+											<button
+												type="button"
+												onClick={() => onToggleLike(t.id, t)}
+												aria-label={isFav ? `Unlike ${t.title}` : `Like ${t.title}`}
+												aria-pressed={isFav}
+												className="w-10 h-10 flex items-center justify-center active:scale-90 transition-transform shrink-0"
+											>
+												<Star
+													aria-hidden="true"
+													size={16}
+													className={isFav ? 'text-[#fa2d48]' : 'text-gray-400'}
+													fill={isFav ? 'currentColor' : 'none'}
+												/>
+											</button>
+										</div>
 									);
 								})}
 							</div>

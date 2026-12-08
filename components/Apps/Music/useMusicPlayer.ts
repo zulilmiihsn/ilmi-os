@@ -8,15 +8,18 @@ import {
 	type SharePlayTrack,
 } from '../../../utils/ilmiCloud/protocol';
 import {
-	DEMO_TRACKS,
+	DEFAULT_LIBRARY_TRACKS,
 	buildQueue,
 	createCatalogCache,
 	loadLikedResult,
+	loadSavedTracksResult,
 	nextIndex,
 	parseItunesResults,
 	partitionLocalBlobUrls,
 	prevIndex,
+	resolveFavoriteTracks,
 	saveLiked,
+	saveSavedTracks,
 	toggleLiked,
 	type DemoTrack,
 	type RepeatMode,
@@ -30,7 +33,9 @@ const trackedLocalBlobUrls = new Set<string>();
 import { getEnginePosition, playTrack, setEngineVolume, stopPlayback } from './audioEngine';
 
 export function useMusicPlayer() {
-	const [libraryTracks, setLibraryTracks] = useState<DemoTrack[]>(() => DEMO_TRACKS);
+	const [localTracks, setLocalTracks] = useState<DemoTrack[]>([]);
+	const [savedTracks, setSavedTracks] = useState<DemoTrack[]>([]);
+	const [playingTrack, setPlayingTrack] = useState<DemoTrack | null>(null);
 	const [catalogTracks, setCatalogTracks] = useState<DemoTrack[]>([]);
 	const [catalogLoading, setCatalogLoading] = useState(false);
 	const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -87,18 +92,45 @@ export function useMusicPlayer() {
 		[publishSharePlay]
 	);
 
+	const libraryTracks = useMemo(() => {
+		const map = new Map<string, DemoTrack>();
+		for (const t of localTracks) map.set(t.id, t);
+		for (const t of savedTracks) {
+			if (!map.has(t.id)) map.set(t.id, t);
+		}
+		for (const t of DEFAULT_LIBRARY_TRACKS) {
+			if (!map.has(t.id)) map.set(t.id, t);
+		}
+		return Array.from(map.values());
+	}, [localTracks, savedTracks]);
+
+	const favoriteTracks = useMemo(
+		() =>
+			resolveFavoriteTracks(liked, [
+				savedTracks,
+				DEFAULT_LIBRARY_TRACKS,
+				localTracks,
+				catalogTracks,
+				playingTrack ? [playingTrack] : [],
+			]),
+		[liked, savedTracks, localTracks, catalogTracks, playingTrack]
+	);
+
 	const allTracks = useMemo(() => {
 		const map = new Map<string, DemoTrack>();
 		for (const t of libraryTracks) map.set(t.id, t);
 		for (const t of catalogTracks) {
 			if (!map.has(t.id)) map.set(t.id, t);
 		}
+		if (playingTrack && !map.has(playingTrack.id)) {
+			map.set(playingTrack.id, playingTrack);
+		}
 		return Array.from(map.values());
-	}, [libraryTracks, catalogTracks]);
+	}, [libraryTracks, catalogTracks, playingTrack]);
 
 	const allTracksRef = useRef(allTracks);
 	allTracksRef.current = allTracks;
-	const activePoolRef = useRef<DemoTrack[]>(DEMO_TRACKS);
+	const activePoolRef = useRef<DemoTrack[]>(DEFAULT_LIBRARY_TRACKS);
 	const mountedRef = useRef(true);
 	const likedCorruptedRef = useRef(false);
 	const playToken = useRef(0);
@@ -132,8 +164,10 @@ export function useMusicPlayer() {
 	useEffect(() => {
 		mountedRef.current = true;
 		const loaded = loadLikedResult();
+		const loadedSaved = loadSavedTracksResult();
 		setLiked(loaded.liked);
-		if (loaded.status === 'invalid') {
+		setSavedTracks(loadedSaved.tracks);
+		if (loaded.status === 'invalid' || loadedSaved.status === 'invalid') {
 			likedCorruptedRef.current = true;
 			setLikedCorrupted(true);
 		}
@@ -142,7 +176,10 @@ export function useMusicPlayer() {
 		// Resume display state if a track is already playing in the background
 		if (store.currentTrack) {
 			const existing = store.currentTrack;
-			setLibraryTracks(prev => (prev.some(t => t.id === existing.id) ? prev : [existing, ...prev]));
+			setPlayingTrack(existing);
+			if (existing.source === 'local') {
+				setLocalTracks(prev => (prev.some(t => t.id === existing.id) ? prev : [existing, ...prev]));
+			}
 			setQueue([existing.id]);
 			setQi(0);
 			setIsPlaying(store.isPlaying);
@@ -175,6 +212,7 @@ export function useMusicPlayer() {
 		const q = list ?? stateRef.current.queue;
 		const track = allTracksRef.current.find(t => t.id === q[index]);
 		if (!track) return;
+		setPlayingTrack(track);
 		const token = ++playToken.current;
 		try {
 			const realDuration = await playTrack(track, offset, () => advanceRef.current());
@@ -256,19 +294,35 @@ export function useMusicPlayer() {
 		setRepeat(prev => (prev === 'off' ? 'all' : prev === 'all' ? 'one' : 'off'));
 	};
 
-	const toggleLike = (id: string) => {
+	const toggleLike = (id: string, trackHint?: DemoTrack) => {
 		triggerHaptic('light');
 		if (likedCorruptedRef.current) {
 			setPersistError(true);
 			return;
 		}
-		const next = toggleLiked(liked, id);
-		if (!saveLiked(next)) {
+		const nextLiked = toggleLiked(liked, id);
+		const isAdding = nextLiked.includes(id);
+		const resolvedTrack = trackHint ?? allTracksRef.current.find(t => t.id === id);
+		const isDefaultTrack = DEFAULT_LIBRARY_TRACKS.some(t => t.id === id);
+		let nextSaved = savedTracks;
+		if (isAdding && resolvedTrack && resolvedTrack.source !== 'local' && !isDefaultTrack) {
+			nextSaved = savedTracks.some(t => t.id === id)
+				? savedTracks
+				: [resolvedTrack, ...savedTracks];
+		} else if (!isAdding) {
+			nextSaved = savedTracks.filter(t => t.id !== id);
+		}
+		if (nextSaved !== savedTracks && !saveSavedTracks(nextSaved)) {
+			setPersistError(true);
+			return;
+		}
+		if (!saveLiked(nextLiked)) {
 			setPersistError(true);
 			return;
 		}
 		setPersistError(false);
-		setLiked(next);
+		setSavedTracks(nextSaved);
+		setLiked(nextLiked);
 	};
 
 	const seek = (value: number) => {
@@ -313,7 +367,7 @@ export function useMusicPlayer() {
 			});
 		}
 		if (added.length > 0) {
-			setLibraryTracks(prev => [...added, ...prev]);
+			setLocalTracks(prev => [...added, ...prev]);
 		}
 	}, []);
 
@@ -503,6 +557,7 @@ export function useMusicPlayer() {
 
 	return {
 		libraryTracks,
+		favoriteTracks,
 		catalogTracks,
 		catalogLoading,
 		catalogError,

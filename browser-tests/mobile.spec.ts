@@ -122,6 +122,14 @@ test.describe('mobile shell', () => {
 		const app = page.locator('.ios-app');
 		await expect(app).toBeVisible({ timeout: 5000 });
 		await page.waitForTimeout(600);
+		// HomeScreen wrapper must never create a backdrop root (opacity < 1 / scale) while apps open/close,
+		// otherwise Dock & Battery widget backdrop-filter visibly snaps after returning home.
+		const dockAncestorStyles = await page.locator('.ios-dock').evaluate(el => {
+			const parent = el.parentElement;
+			const s = parent ? getComputedStyle(parent) : null;
+			return s ? { opacity: Number(s.opacity), transform: s.transform } : null;
+		});
+		expect(dockAncestorStyles).toEqual({ opacity: 1, transform: 'none' });
 		const fullWidth = await app.evaluate(el => el.getBoundingClientRect().width);
 
 		// Sample frames across the close: like iOS, the app must shrink
@@ -288,6 +296,8 @@ test.describe('mobile shell', () => {
 		// Return Home and open Music -> verify persistent Not Playing MiniPlayer + full-width tabs
 		await page.getByRole('button', { name: 'Close app and return to home screen' }).click();
 		await expect(weather).toBeHidden({ timeout: 5000 });
+
+		await page.route('https://audio-ssl.itunes.apple.com/**', route => route.abort());
 
 		await page.locator('[data-app-id="music"]').tap();
 		const music = page.locator('.music-app');

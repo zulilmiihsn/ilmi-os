@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useControlCenterStore } from '../../stores/controlCenter';
 import { useSettingsStore } from '../../stores/settings';
 import { useNowPlayingStore } from '../../stores/nowPlaying';
-import { DEMO_TRACKS } from '../Apps/Music/library';
 import { getBatteryInfo } from '../../utils/deviceInfo';
 import { useFocusTrap } from '../../utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '../../utils/hooks/useRestoreFocus';
@@ -42,7 +41,7 @@ export default function ControlCenter() {
 	const nowPlayingTrack = useNowPlayingStore(state => state.currentTrack);
 	const isPlaying = useNowPlayingStore(state => state.isPlaying);
 	const dispatchControl = useNowPlayingStore(state => state.dispatchControl);
-	const displayTrack = nowPlayingTrack ?? DEMO_TRACKS[0];
+	const displayTrack = nowPlayingTrack;
 
 	// Battery info
 	const [batteryLevel, setBatteryLevel] = useState<number | null>(84);

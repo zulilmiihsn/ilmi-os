@@ -126,53 +126,204 @@ export function parseItunesResults(payload: unknown): DemoTrack[] {
 	return tracks;
 }
 
-export const DEMO_TRACKS: DemoTrack[] = [
+export const DEFAULT_LIBRARY_TRACKS: DemoTrack[] = [
 	{
-		id: 'glasswing',
-		title: 'Glasswing',
-		artist: 'Pagi Drive',
-		durationSec: 24,
-		seed: 11,
-		hue: ['#5e5ce6', '#0a84ff'],
+		id: 'itunes-914556579',
+		title: 'Night Changes',
+		artist: 'One Direction',
+		album: 'FOUR (The Ultimate Edition)',
+		durationSec: 30,
+		seed: 579,
+		hue: ['#2c3e50', '#4ca1af'],
+		audioUrl:
+			'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f6/ae/38/f6ae3840-e2c4-ff25-2546-cebe08431326/mzaf_15724118202843096992.plus.aac.p.m4a',
+		artworkUrl:
+			'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/14/e4/98/14e49846-57a9-dc8d-6fa3-5e03ccf3606c/dj.ljogvxod.jpg/600x600bb.jpg',
+		source: 'itunes',
 	},
 	{
-		id: 'kopi tubruk',
-		title: 'Kopi Tubruk',
-		artist: 'Samarinda Tapes',
-		durationSec: 28,
-		seed: 27,
+		id: 'itunes-695318302',
+		title: 'Story of My Life',
+		artist: 'One Direction',
+		album: 'Midnight Memories (Deluxe Edition)',
+		durationSec: 30,
+		seed: 302,
+		hue: ['#8e2de2', '#4a00e0'],
+		audioUrl:
+			'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/90/74/8c/90748caf-15d6-3434-4ebc-9ee2baa5b23e/mzaf_15186977162537594006.plus.aac.p.m4a',
+		artworkUrl:
+			'https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/66/75/88/6675882c-3685-2b6b-f9de-c6d3e06602b5/dj.fuklqvvg.jpg/600x600bb.jpg',
+		source: 'itunes',
+	},
+	{
+		id: 'itunes-482734113',
+		title: 'What Makes You Beautiful',
+		artist: 'One Direction',
+		album: 'Up All Night (Deluxe Version)',
+		durationSec: 30,
+		seed: 113,
+		hue: ['#fa2d48', '#ff6482'],
+		audioUrl:
+			'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c4/a6/fa/c4a6fa2b-710c-4eee-c32d-583ae013d99d/mzaf_9620667473679053888.plus.aac.p.m4a',
+		artworkUrl:
+			'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/c3/d4/76/c3d4765f-006e-c9ac-6b83-50ae04894eff/dj.dqbxwvpe.jpg/600x600bb.jpg',
+		source: 'itunes',
+	},
+	{
+		id: 'itunes-695318306',
+		title: 'You & I',
+		artist: 'One Direction',
+		album: 'Midnight Memories (Deluxe Edition)',
+		durationSec: 30,
+		seed: 306,
+		hue: ['#1e3c72', '#2a5298'],
+		audioUrl:
+			'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c2/e8/e0/c2e8e031-0855-c419-39d5-408f0c0069b1/mzaf_1784843304112430882.plus.aac.p.m4a',
+		artworkUrl:
+			'https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/66/75/88/6675882c-3685-2b6b-f9de-c6d3e06602b5/dj.fuklqvvg.jpg/600x600bb.jpg',
+		source: 'itunes',
+	},
+	{
+		id: 'itunes-1040171616',
+		title: 'Drag Me Down',
+		artist: 'One Direction',
+		album: 'Made In The A.M. (Deluxe Edition)',
+		durationSec: 30,
+		seed: 616,
+		hue: ['#373b44', '#4286f4'],
+		audioUrl:
+			'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/be/1a/ae/be1aaef9-4493-ad7a-3dfa-d84f0d095dc6/mzaf_15552895106210973679.plus.aac.p.m4a',
+		artworkUrl:
+			'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/45/ac/db/45acdb3d-1a85-52e3-43d5-195f8f58067d/mzm.qyfviqnb.jpg/600x600bb.jpg',
+		source: 'itunes',
+	},
+	{
+		id: 'itunes-1040171617',
+		title: 'Perfect',
+		artist: 'One Direction',
+		album: 'Made In The A.M. (Deluxe Edition)',
+		durationSec: 30,
+		seed: 617,
 		hue: ['#ff9f0a', '#ff375f'],
-	},
-	{
-		id: 'amparan',
-		title: 'Amparan',
-		artist: 'Mahakam Drift',
-		durationSec: 21,
-		seed: 42,
-		hue: ['#30d158', '#64d2ff'],
-	},
-	{
-		id: 'senja-darat',
-		title: 'Senja Darat',
-		artist: 'Pagi Drive',
-		durationSec: 32,
-		seed: 63,
-		hue: ['#ff375f', '#bf5af2'],
-	},
-	{
-		id: 'hujan-batu',
-		title: 'Hujan Batu',
-		artist: 'Mahakam Drift',
-		durationSec: 26,
-		seed: 88,
-		hue: ['#64d2ff', '#5e5ce6'],
+		audioUrl:
+			'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f4/03/d0/f403d010-8a00-91bf-b319-b331d49d1094/mzaf_12207467144119246085.plus.aac.p.m4a',
+		artworkUrl:
+			'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/45/ac/db/45acdb3d-1a85-52e3-43d5-195f8f58067d/mzm.qyfviqnb.jpg/600x600bb.jpg',
+		source: 'itunes',
 	},
 ];
 
 export const LIKED_KEY = 'ilmi_music_liked_v1';
+export const SAVED_TRACKS_KEY = 'ilmi_music_saved_tracks_v1';
 
 export function isValidLiked(data: unknown): data is string[] {
 	return Array.isArray(data) && data.every(x => typeof x === 'string');
+}
+
+export function isValidSavedTrack(value: unknown): value is DemoTrack {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+	const r = value as Record<string, unknown>;
+	if (
+		typeof r.id !== 'string' ||
+		r.id.trim().length === 0 ||
+		typeof r.title !== 'string' ||
+		r.title.trim().length === 0 ||
+		typeof r.artist !== 'string' ||
+		r.artist.trim().length === 0 ||
+		typeof r.durationSec !== 'number' ||
+		!Number.isFinite(r.durationSec) ||
+		r.durationSec <= 0 ||
+		typeof r.seed !== 'number' ||
+		!Number.isFinite(r.seed) ||
+		!Array.isArray(r.hue) ||
+		r.hue.length !== 2 ||
+		typeof r.hue[0] !== 'string' ||
+		typeof r.hue[1] !== 'string'
+	) {
+		return false;
+	}
+	if (r.album !== undefined && typeof r.album !== 'string') return false;
+	if (r.audioUrl !== undefined && (typeof r.audioUrl !== 'string' || !/^https:\/\//i.test(r.audioUrl))) {
+		return false;
+	}
+	if (
+		r.artworkUrl !== undefined &&
+		(typeof r.artworkUrl !== 'string' || !/^https:\/\//i.test(r.artworkUrl))
+	) {
+		return false;
+	}
+	if (r.source !== undefined && r.source !== 'itunes' && r.source !== 'demo') return false;
+	return true;
+}
+
+export function isValidSavedTracks(data: unknown): data is DemoTrack[] {
+	return Array.isArray(data) && data.every(isValidSavedTrack);
+}
+
+export interface SavedTracksLoadResult {
+	tracks: DemoTrack[];
+	status: LikedLoadStatus;
+}
+
+/** Invalid payloads render empty without overwriting stored data. */
+export function loadSavedTracksResult(): SavedTracksLoadResult {
+	if (typeof window === 'undefined') return { tracks: [], status: 'unavailable' };
+	let raw: string | null;
+	try {
+		raw = window.localStorage.getItem(SAVED_TRACKS_KEY);
+	} catch (error) {
+		console.warn('[Music] storage unavailable when loading saved tracks', error);
+		return { tracks: [], status: 'unavailable' };
+	}
+	if (raw === null) return { tracks: [], status: 'absent' };
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!isValidSavedTracks(parsed)) {
+			console.warn('[Music] stored saved tracks failed validation, showing none');
+			return { tracks: [], status: 'invalid' };
+		}
+		return { tracks: parsed, status: 'ok' };
+	} catch (error) {
+		console.warn('[Music] failed to load saved tracks, showing none', error);
+		return { tracks: [], status: 'invalid' };
+	}
+}
+
+/** Persist non-local favorite track metadata so Apple Music favorites survive reload. */
+export function saveSavedTracks(tracks: DemoTrack[]): boolean {
+	if (typeof window === 'undefined') return false;
+	const persistable = tracks.filter(t => t.source !== 'local' && isValidSavedTrack(t));
+	try {
+		window.localStorage.setItem(SAVED_TRACKS_KEY, JSON.stringify(persistable));
+		return true;
+	} catch (error) {
+		console.warn('[Music] failed to save favorite tracks', error);
+		return false;
+	}
+}
+
+/** Resolve liked IDs into unique DemoTrack items across saved, local, and live search pools. */
+export function resolveFavoriteTracks(
+	likedIds: ReadonlyArray<string>,
+	pools: ReadonlyArray<ReadonlyArray<DemoTrack>>
+): DemoTrack[] {
+	const byId = new Map<string, DemoTrack>();
+	for (const pool of pools) {
+		for (const track of pool) {
+			if (!byId.has(track.id)) byId.set(track.id, track);
+		}
+	}
+	const out: DemoTrack[] = [];
+	const seen = new Set<string>();
+	for (const id of likedIds) {
+		if (seen.has(id)) continue;
+		const track = byId.get(id);
+		if (track) {
+			seen.add(id);
+			out.push(track);
+		}
+	}
+	return out;
 }
 
 export type LikedLoadStatus = 'ok' | 'absent' | 'invalid' | 'unavailable';
