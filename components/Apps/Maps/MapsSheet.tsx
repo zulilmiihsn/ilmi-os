@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
 	Bookmark,
 	Briefcase,
+	ChevronRight,
 	Clock,
 	ExternalLink,
 	Globe,
@@ -96,9 +97,15 @@ export function MapsSheet({
 	onClearSelection,
 	onToggleDirections,
 }: MapsSheetProps) {
-	const [collapsed, setCollapsed] = useState(false);
+	const [collapsed, setCollapsed] = useState(true);
 	const [showCheckInForm, setShowCheckInForm] = useState(false);
 	const [checkInNote, setCheckInNote] = useState('');
+
+	useEffect(() => {
+		if (selectedPlace || selectedVisitor || searchResults.length > 0) {
+			setCollapsed(false);
+		}
+	}, [selectedPlace, selectedVisitor, searchResults.length]);
 
 	const q = searchQuery.trim().toLowerCase();
 	const filteredFavorites = FAVORITE_PLACES.filter(
@@ -119,15 +126,25 @@ export function MapsSheet({
 		: null;
 	const selectedIsSaved = selectedPlace ? isPlaceSaved(savedPlaces, selectedPlace.id) : false;
 
+	const cardClass = darkMode
+		? 'rounded-[16px] overflow-hidden bg-[#2c2c2e]/85 border border-white/[0.08] shadow-[0_2px_12px_rgba(0,0,0,0.28)]'
+		: 'rounded-[16px] overflow-hidden bg-white/92 border border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.05)]';
+	const dividerClass = darkMode ? 'divide-y divide-[#38383a]' : 'divide-y divide-[#c6c6c8]/45';
+	const sectionHeadingClass = darkMode
+		? 'text-[15px] font-bold tracking-tight text-white/90 px-1'
+		: 'text-[15px] font-bold tracking-tight text-black/85 px-1';
+
 	return (
 		<div className="absolute bottom-0 left-0 right-0 @2xl:top-4 @2xl:left-4 @2xl:bottom-4 @2xl:right-auto @2xl:w-[320px] z-20 pointer-events-none flex flex-col justify-end @2xl:justify-start">
 			<div
-				className={`pointer-events-auto backdrop-blur-2xl w-full rounded-t-3xl @2xl:rounded-2xl pb-[max(env(safe-area-inset-bottom),1.75rem)] @2xl:pb-4 pt-2.5 px-4 shadow-2xl border-t @2xl:border ${
-					collapsed ? 'max-h-[112px] @2xl:max-h-full' : 'max-h-[58vh] @2xl:max-h-full'
-				} overflow-y-auto transition-all duration-300 ${
+				className={`pointer-events-auto backdrop-blur-2xl border-t @2xl:border overflow-y-auto transition-all duration-300 w-full rounded-t-[28px] @2xl:rounded-[22px] pt-2 @2xl:pt-3 px-4 pb-[max(env(safe-area-inset-bottom),2rem)] @2xl:pb-4 ${
+					collapsed
+						? 'max-h-[120px] @2xl:max-h-full'
+						: 'max-h-[64vh] @2xl:max-h-full'
+				} ${
 					darkMode
-						? 'bg-[#1c1c1e]/90 border-white/15 text-white'
-						: 'bg-white/90 border-black/10 text-black'
+						? 'bg-[#1c1c1e]/84 border-white/18 text-white shadow-[inset_0_1.5px_0_rgba(255,255,255,0.22),0_-12px_38px_rgba(0,0,0,0.5)]'
+						: 'bg-[#f2f2f7]/82 border-white/85 text-black shadow-[inset_0_1.5px_0_rgba(255,255,255,0.95),0_-10px_36px_rgba(0,0,0,0.15)]'
 				}`}
 			>
 				{/* Interactive Drag Grabber (narrow / mobile layout) */}
@@ -136,32 +153,38 @@ export function MapsSheet({
 					onClick={() => setCollapsed(prev => !prev)}
 					aria-label={collapsed ? 'Expand maps sheet' : 'Collapse maps sheet'}
 					aria-expanded={!collapsed}
-					className="w-full py-1.5 mb-2 flex items-center justify-center @2xl:hidden active:opacity-60"
+					className="w-full py-1 mb-2 flex items-center justify-center @2xl:hidden active:opacity-60"
 				>
-					<span className="w-10 h-1 bg-gray-400/60 rounded-full block" />
+					<span className="w-9 h-1 bg-black/20 dark:bg-white/25 rounded-full block" />
 				</button>
 
-				{/* Search Capsule */}
+				{/* iOS 26 Liquid Glass Search Capsule */}
 				<form
 					onSubmit={e => {
 						e.preventDefault();
 						setCollapsed(false);
 						if (searchQuery.trim()) onSearchSubmit(searchQuery);
 					}}
-					className="flex items-center gap-2 mb-3"
+					className={`flex items-center gap-2 ${collapsed ? 'mb-0 @2xl:mb-4' : 'mb-4'}`}
 				>
-					<div className="flex-1 flex items-center rounded-xl px-3 py-2 border bg-black/5 dark:bg-white/10 border-black/5 dark:border-white/10">
+					<div
+						className={`flex-1 flex items-center rounded-full px-3.5 h-11 @2xl:h-9 border transition-all ${
+							darkMode
+								? 'bg-white/[0.12] border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+								: 'bg-white/90 border-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_8px_rgba(0,0,0,0.06)]'
+						}`}
+					>
 						<Search
 							aria-hidden="true"
-							size={14}
-							className="text-gray-500 dark:text-gray-400 mr-2 shrink-0"
+							size={16}
+							className="text-[#8e8e93] mr-2 shrink-0"
 						/>
 						<input
 							id="maps-search-input"
 							name="maps-search-input"
-							type="text"
-							className="flex-1 bg-transparent border-none outline-none text-sm placeholder-gray-500 dark:placeholder-gray-400 min-w-0"
-							placeholder="Search Maps (e.g. Tokyo, Monas)"
+							type="search"
+							className="flex-1 bg-transparent border-none outline-none text-[16px] @2xl:text-sm placeholder-[#8e8e93] min-w-0 appearance-none [&::-webkit-search-cancel-button]:hidden"
+							placeholder="Search Maps"
 							aria-label="Search Maps"
 							value={searchQuery}
 							onFocus={() => setCollapsed(false)}
@@ -287,7 +310,7 @@ export function MapsSheet({
 
 					{/* Place Detail Card */}
 					{selectedPlace && (
-						<div className="mb-3 p-3 rounded-2xl bg-black/5 dark:bg-white/10 border border-black/5 dark:border-white/10 space-y-2.5">
+						<div className={`mb-4 p-3.5 space-y-2.5 ${cardClass}`}>
 							<div className="flex items-start justify-between gap-2">
 								<div className="min-w-0">
 									<h2 className="text-sm font-semibold truncate">{selectedPlace.name}</h2>
@@ -403,135 +426,140 @@ export function MapsSheet({
 
 					{/* Live Search Results */}
 					{searchResults.length > 0 && (
-						<div className="mb-3 space-y-1.5">
-							<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">
-								Search Results
-							</h3>
-							<div className="space-y-1">
+						<div className="mb-4 space-y-2">
+							<h3 className={sectionHeadingClass}>Search Results</h3>
+							<div className={`${cardClass} ${dividerClass}`}>
 								{searchResults.map(place => (
 									<button
 										key={place.id}
 										type="button"
 										onClick={() => onSelectPlace(place)}
-										className="w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-2.5 transition-colors"
+										className="w-full text-left px-3.5 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] active:bg-black/[0.06] dark:active:bg-white/[0.08] flex items-center gap-3 transition-colors"
 									>
-										<span className="w-7 h-7 rounded-full bg-ios-red/15 text-ios-red flex items-center justify-center shrink-0">
-											<MapPin aria-hidden="true" size={13} />
+										<span className="w-8 h-8 rounded-full bg-ios-red/15 text-ios-red flex items-center justify-center shrink-0">
+											<MapPin aria-hidden="true" size={15} />
 										</span>
 										<span className="min-w-0 flex-1">
-											<span className="block text-xs font-semibold truncate">{place.name}</span>
-											<span className="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
+											<span className="block text-[14px] font-semibold truncate">{place.name}</span>
+											<span className="block text-[12px] text-[#8e8e93] truncate">
 												{place.subtitle}
 											</span>
 										</span>
+										<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
 									</button>
 								))}
 							</div>
 						</div>
 					)}
 					{searchError && (
-						<p className="text-xs text-gray-500 dark:text-gray-400 mb-2 px-1">{searchError}</p>
+						<p className="text-xs text-[#8e8e93] mb-3 px-1">{searchError}</p>
 					)}
 
-					{/* Favorites */}
+					{/* Favorites (Authentic Apple Maps icon-above-label tiles inside elevated card) */}
 					{(filteredFavorites.length > 0 || filteredSaved.length > 0) && (
-						<div className="space-y-2 mb-3">
-							<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">
-								Favorites
-							</h3>
-							{filteredFavorites.length > 0 && (
-								<div className="grid grid-cols-2 gap-2">
-									{filteredFavorites.map(({ kind, place }) => (
-										<button
-											key={place.id}
-											type="button"
-											onClick={() => onSelectPlace(place)}
-											aria-label={`Show ${place.name} on map`}
-											className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 flex items-center gap-2.5 text-left active:scale-95 transition-all"
-										>
-											<span
-												className={`w-7 h-7 rounded-full text-white flex items-center justify-center shrink-0 ${
-													kind === 'home' ? 'bg-ios-blue' : 'bg-ios-orange'
-												}`}
+						<div className="space-y-2 mb-4">
+							<h3 className={sectionHeadingClass}>Favorites</h3>
+							<div className={`${cardClass} ${dividerClass}`}>
+								{filteredFavorites.length > 0 && (
+									<div className="px-3 py-3.5 grid grid-cols-4 gap-2">
+										{filteredFavorites.map(({ kind, place }) => (
+											<button
+												key={place.id}
+												type="button"
+												onClick={() => onSelectPlace(place)}
+												aria-label={`Show ${place.name} on map`}
+												className="flex flex-col items-center text-center gap-1.5 group active:scale-95 transition-transform"
 											>
-												{kind === 'home' ? (
-													<House aria-hidden="true" size={13} />
-												) : (
-													<Briefcase aria-hidden="true" size={13} />
-												)}
-											</span>
-											<span className="min-w-0">
-												<span className="block text-xs font-semibold truncate">{place.name}</span>
-												<span className="block text-[10px] text-gray-500 dark:text-gray-400 truncate">
-													{estimateDriveMinutes(
-														haversineKm(origin.lat, origin.lon, place.lat, place.lon)
-													)}{' '}
-													min
+												<span
+													className={`w-12 h-12 rounded-full text-white flex items-center justify-center shadow-md ${
+														kind === 'home'
+															? 'bg-gradient-to-b from-[#3395ff] to-[#007aff] shadow-[#007aff]/25'
+															: 'bg-gradient-to-b from-[#ffab2e] to-[#ff9500] shadow-[#ff9500]/25'
+													}`}
+												>
+													{kind === 'home' ? (
+														<House aria-hidden="true" size={20} strokeWidth={2.1} />
+													) : (
+														<Briefcase aria-hidden="true" size={19} strokeWidth={2.1} />
+													)}
 												</span>
-											</span>
-										</button>
-									))}
-								</div>
-							)}
-							{filteredSaved.length > 0 && (
-								<div className="space-y-1">
-									{filteredSaved.map(place => (
-										<button
-											key={place.id}
-											type="button"
-											onClick={() => onSelectPlace(place)}
-											aria-label={`Show saved place ${place.name} on map`}
-											className="w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-2.5 transition-colors active:scale-[0.98]"
-										>
-											<span className="w-7 h-7 rounded-full bg-ios-orange/15 text-ios-orange flex items-center justify-center shrink-0">
-												<Bookmark aria-hidden="true" size={13} fill="currentColor" />
-											</span>
-											<span className="min-w-0 flex-1">
-												<span className="block text-xs font-semibold truncate">{place.name}</span>
-												<span className="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
-													{place.subtitle}
+												<span className="min-w-0 w-full">
+													<span className="block text-[12px] font-semibold leading-tight truncate">
+														{place.name}
+													</span>
+													<span className="block text-[11px] text-[#8e8e93] leading-tight truncate mt-0.5 tabular-nums">
+														{estimateDriveMinutes(
+															haversineKm(origin.lat, origin.lon, place.lat, place.lon)
+														)}{' '}
+														min
+													</span>
 												</span>
-											</span>
-										</button>
-									))}
-								</div>
-							)}
+											</button>
+										))}
+									</div>
+								)}
+								{filteredSaved.length > 0 && (
+									<div className={dividerClass}>
+										{filteredSaved.map(place => (
+											<button
+												key={place.id}
+												type="button"
+												onClick={() => onSelectPlace(place)}
+												aria-label={`Show saved place ${place.name} on map`}
+												className="w-full text-left px-3.5 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] active:bg-black/[0.06] dark:active:bg-white/[0.08] flex items-center gap-3 transition-colors"
+											>
+												<span className="w-8 h-8 rounded-full bg-ios-orange/15 text-ios-orange flex items-center justify-center shrink-0">
+													<Bookmark aria-hidden="true" size={14} fill="currentColor" />
+												</span>
+												<span className="min-w-0 flex-1">
+													<span className="block text-[14px] font-semibold truncate">{place.name}</span>
+													<span className="block text-[12px] text-[#8e8e93] truncate">
+														{place.subtitle}
+													</span>
+												</span>
+												<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
+											</button>
+										))}
+									</div>
+								)}
+							</div>
 						</div>
 					)}
 
 					{/* Recent Searches */}
 					{filteredRecents.length > 0 && (
-						<div className="space-y-1.5 mb-3">
+						<div className="space-y-2 mb-4">
 							<div className="flex items-center justify-between px-1">
-								<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+								<h3 className="text-[15px] font-bold tracking-tight text-black/85 dark:text-white/90">
 									Recents
 								</h3>
 								<button
 									type="button"
 									onClick={onClearRecents}
 									aria-label="Clear recent places"
-									className="text-[11px] font-medium text-ios-blue hover:opacity-75 transition-opacity"
+									className="text-[13px] font-medium text-ios-blue active:opacity-60 transition-opacity"
 								>
 									Clear
 								</button>
 							</div>
-							<div className="space-y-1">
+							<div className={`${cardClass} ${dividerClass}`}>
 								{filteredRecents.map(place => (
 									<button
 										key={place.id}
 										type="button"
 										onClick={() => onSelectPlace(place)}
-										className="w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-2.5 transition-colors active:scale-[0.98]"
+										className="w-full text-left px-3.5 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] active:bg-black/[0.06] dark:active:bg-white/[0.08] flex items-center gap-3 transition-colors"
 									>
-										<span className="w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-400 flex items-center justify-center shrink-0">
-											<Clock aria-hidden="true" size={13} />
+										<span className="w-8 h-8 rounded-full bg-[#767680]/14 dark:bg-white/10 text-[#8e8e93] flex items-center justify-center shrink-0">
+											<Clock aria-hidden="true" size={15} />
 										</span>
 										<span className="min-w-0 flex-1">
-											<span className="block text-xs font-semibold truncate">{place.name}</span>
-											<span className="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
+											<span className="block text-[14px] font-semibold truncate">{place.name}</span>
+											<span className="block text-[12px] text-[#8e8e93] truncate">
 												{place.subtitle}
 											</span>
 										</span>
+										<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
 									</button>
 								))}
 							</div>
@@ -539,74 +567,75 @@ export function MapsSheet({
 					)}
 
 					{/* Live Visitor Check-Ins Section */}
-					<div className="mb-3 space-y-1.5">
+					<div className="mb-4 space-y-2">
 						<div className="flex items-center justify-between px-1">
-							<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider inline-flex items-center gap-1">
-								<Users aria-hidden="true" size={11} />
+							<h3 className="text-[15px] font-bold tracking-tight text-black/85 dark:text-white/90 inline-flex items-center gap-1.5">
+								<Users aria-hidden="true" size={14} className="text-ios-blue" />
 								<span>Visitors ({visitorPins.length})</span>
 							</h3>
 							<button
 								type="button"
 								onClick={onWorldView}
 								aria-label="World view"
-								className="inline-flex items-center gap-1 text-[11px] font-medium text-ios-blue hover:underline"
+								className="inline-flex items-center gap-1 text-[13px] font-medium text-ios-blue active:opacity-60 transition-opacity"
 							>
-								<Globe aria-hidden="true" size={11} />
+								<Globe aria-hidden="true" size={13} />
 								<span>World View</span>
 							</button>
 						</div>
-						{visitorPins.length === 0 ? (
-							<p className="text-[11px] text-gray-500 dark:text-gray-400 px-1">
-								Search any city and tap Check In Here to drop your visitor pin on the map.
-							</p>
-						) : (
-							<div className="flex items-center gap-1.5 flex-wrap">
-								{visitorPins.slice(0, 10).map(pin => (
-									<button
-										key={pin.ownerHandle}
-										type="button"
-										onClick={() => onSelectVisitorPin(pin)}
-										className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/5 dark:bg-white/10 hover:bg-ios-blue/15 hover:text-ios-blue active:scale-95 transition-all"
-									>
-										<span
-											aria-hidden="true"
-											className={`w-1.5 h-1.5 rounded-full ${
-												onlineHandles.has(pin.ownerHandle.toLowerCase())
-													? 'bg-ios-green'
-													: 'bg-[#8e8e93]/60'
-											}`}
-										/>
-										<span>@{pin.ownerHandle}</span>
-										<span className="opacity-65 truncate max-w-[80px]">{pin.cityLabel}</span>
-									</button>
-								))}
-							</div>
-						)}
+						<div className={`${cardClass} px-3.5 py-3`}>
+							{visitorPins.length === 0 ? (
+								<p className="text-[12px] leading-snug text-[#8e8e93]">
+									Search any city and tap Check In Here to drop your visitor pin on the map.
+								</p>
+							) : (
+								<div className="flex items-center gap-1.5 flex-wrap">
+									{visitorPins.slice(0, 10).map(pin => (
+										<button
+											key={pin.ownerHandle}
+											type="button"
+											onClick={() => onSelectVisitorPin(pin)}
+											className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium bg-black/[0.05] dark:bg-white/10 hover:bg-ios-blue/15 hover:text-ios-blue active:scale-95 transition-all"
+										>
+											<span
+												aria-hidden="true"
+												className={`w-1.5 h-1.5 rounded-full ${
+													onlineHandles.has(pin.ownerHandle.toLowerCase())
+														? 'bg-ios-green'
+														: 'bg-[#8e8e93]/60'
+												}`}
+											/>
+											<span>@{pin.ownerHandle}</span>
+											<span className="opacity-65 truncate max-w-[80px]">{pin.cityLabel}</span>
+										</button>
+									))}
+								</div>
+							)}
+						</div>
 					</div>
 
 					{/* Curated Guides */}
 					{filteredCurated.length > 0 && (
-						<div className="space-y-1.5">
-							<h3 className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">
-								Explore Guides
-							</h3>
-							<div className="space-y-1">
+						<div className="space-y-2">
+							<h3 className={sectionHeadingClass}>Explore Guides</h3>
+							<div className={`${cardClass} ${dividerClass}`}>
 								{filteredCurated.map(place => (
 									<button
 										key={place.id}
 										type="button"
 										onClick={() => onSelectPlace(place)}
-										className="w-full text-left p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-2.5 transition-colors"
+										className="w-full text-left px-3.5 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] active:bg-black/[0.06] dark:active:bg-white/[0.08] flex items-center gap-3 transition-colors"
 									>
-										<span className="w-7 h-7 rounded-full bg-ios-blue/15 text-ios-blue flex items-center justify-center shrink-0">
-											<MapPin aria-hidden="true" size={13} />
+										<span className="w-8 h-8 rounded-full bg-ios-blue/15 text-ios-blue flex items-center justify-center shrink-0">
+											<MapPin aria-hidden="true" size={15} />
 										</span>
 										<span className="min-w-0 flex-1">
-											<span className="block text-xs font-semibold truncate">{place.name}</span>
-											<span className="block text-[11px] text-gray-500 dark:text-gray-400 truncate">
+											<span className="block text-[14px] font-semibold truncate">{place.name}</span>
+											<span className="block text-[12px] text-[#8e8e93] truncate">
 												{place.subtitle}
 											</span>
 										</span>
+										<ChevronRight aria-hidden="true" size={15} className="text-[#c7c7cc] dark:text-[#545458] shrink-0" />
 									</button>
 								))}
 							</div>

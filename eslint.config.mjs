@@ -13,7 +13,14 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 
 const config = [
 	{
-		ignores: ['.next/**', 'out/**', 'node_modules/**', 'next-env.d.ts', 'coverage/**'],
+		ignores: [
+			'.next/**',
+			'out/**',
+			'node_modules/**',
+			'next-env.d.ts',
+			'coverage/**',
+			'public/maplibre-gl-worker.js',
+		],
 	},
 	nextPlugin.configs['core-web-vitals'],
 	...tseslint.configs.recommended,
