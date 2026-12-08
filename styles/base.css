@@ -32,15 +32,18 @@ html.dark {
 		/* macOS Style Cursor */
 		cursor: default;
 
-		/* Prevent browser bounce/overscroll */
+		/* Prevent browser bounce/overscroll and accidental double-tap zoom */
 		overscroll-behavior: none;
+		touch-action: manipulation;
 	}
 
-	/* macOS Style Cursors */
+	/* macOS Style Cursors + zero double-tap zoom / 300ms tap delay on mobile */
 	button,
 	[role='button'],
+	a,
 	.cursor-pointer {
 		cursor: pointer;
+		touch-action: manipulation;
 	}
 
 	.cursor-move,

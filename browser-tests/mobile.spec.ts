@@ -9,6 +9,13 @@ test.describe('mobile shell', () => {
 		page.on('pageerror', err => errors.push(err.message));
 		await page.goto('/');
 		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
+		const zoomGuards = await page.evaluate(() => ({
+			viewport: document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
+			bodyTouchAction: getComputedStyle(document.body).touchAction,
+		}));
+		expect(zoomGuards.viewport).toContain('maximum-scale=1');
+		expect(zoomGuards.viewport).toContain('user-scalable=no');
+		expect(zoomGuards.bodyTouchAction).toBe('manipulation');
 		expect(errors).toEqual([]);
 	});
 
