@@ -1,7 +1,9 @@
 'use client';
 
 import { memo, type ComponentType } from 'react';
+import type { AppMetadata } from '@/types';
 import HomeScreenAppContainer from './HomeScreenAppContainer';
+import IosAppSwitcher from './IosAppSwitcher';
 import NotificationCenter from '../NotificationCenter/NotificationCenter';
 import MobileControlCenter from '../ControlCenter/MobileControlCenter';
 import NotificationBanner from '../NotificationBanner';
@@ -19,6 +21,13 @@ interface HomeScreenOverlaysProps {
 	controlCenterRef: React.RefObject<HTMLDivElement>;
 	isNotificationCenterOpen: boolean;
 	isControlCenterOpen: boolean;
+	isAppSwitcherOpen: boolean;
+	switcherApps: AppMetadata[];
+	activeSwitcherAppId: string | null;
+	onSelectSwitcherApp: (appId: string) => void;
+	onQuitSwitcherApp: (appId: string) => void;
+	onQuitAllSwitcherApps: () => void;
+	onCloseAppSwitcher: () => void;
 	onCloseNotificationCenter: () => void;
 	onCloseControlCenter: () => void;
 	onTouchStart: (e: React.TouchEvent) => void;
@@ -48,6 +57,13 @@ function HomeScreenOverlays({
 	controlCenterRef,
 	isNotificationCenterOpen,
 	isControlCenterOpen,
+	isAppSwitcherOpen,
+	switcherApps,
+	activeSwitcherAppId,
+	onSelectSwitcherApp,
+	onQuitSwitcherApp,
+	onQuitAllSwitcherApps,
+	onCloseAppSwitcher,
 	onCloseNotificationCenter,
 	onCloseControlCenter,
 	onTouchStart,
@@ -85,6 +101,17 @@ function HomeScreenOverlays({
 				onCloseApp={onCloseApp}
 				onOpenNotificationCenter={onOpenNotificationCenter}
 				onOpenControlCenter={onOpenControlCenter}
+			/>
+
+			{/* iOS Multitasking App Switcher */}
+			<IosAppSwitcher
+				isOpen={isAppSwitcherOpen}
+				apps={switcherApps}
+				activeAppId={activeSwitcherAppId}
+				onSelectApp={onSelectSwitcherApp}
+				onQuitApp={onQuitSwitcherApp}
+				onQuitAll={onQuitAllSwitcherApps}
+				onClose={onCloseAppSwitcher}
 			/>
 
 			{/* iOS Notification Center / Cover Sheet Overlay */}

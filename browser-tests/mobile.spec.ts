@@ -248,6 +248,9 @@ test.describe('mobile shell', () => {
 				contentVisibility: 'visible',
 			});
 
+		// Install App (PWA) button lives inside Mobile Control Center quick grid.
+		await expect(ccDialog.getByRole('button', { name: /Install App/i })).toBeVisible();
+
 		await ccDialog.getByRole('button', { name: 'Close Control Center' }).click();
 		await expect(ccDialog).toBeHidden({ timeout: 5000 });
 
@@ -337,5 +340,106 @@ test.describe('mobile shell', () => {
 		await music.getByRole('button', { name: 'Close player' }).click();
 		await expect(music.getByRole('dialog', { name: 'Now Playing' })).toBeHidden({ timeout: 5000 });
 		await expect.poll(getStatusBarBg).toBe('rgb(255, 255, 255)');
+	});
+
+	test('iOS left-edge swipe-back returns from Settings sub-pane and App Switcher switches and quits recent apps', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
+
+		// 1. Open Settings -> enter General sub-pane -> left-edge swipe-back returns to Settings root.
+		await page.locator('[data-app-id="settings"]').tap();
+		const settings = page.locator('.settings-app');
+		await expect(settings).toBeVisible({ timeout: 10000 });
+		await settings.getByRole('button', { name: /^General/ }).click();
+		const backBtn = settings.getByRole('button', { name: 'Settings', exact: true });
+		await expect(backBtn).toBeVisible({ timeout: 5000 });
+
+		// Dispatch a left-edge rightward touch swipe inside the detail pane.
+		await page.evaluate(() => {
+			const target =
+				document.querySelector('.settings-app h1') ?? document.querySelector('.settings-app');
+			if (!target) throw new Error('Missing settings sub-pane target');
+			const mkTouch = (x: number, y: number) =>
+				new Touch({ identifier: 1, target, clientX: x, clientY: y, pageX: x, pageY: y });
+			const start = mkTouch(10, 320);
+			const mid = mkTouch(72, 322);
+			const end = mkTouch(138, 324);
+			target.dispatchEvent(
+				new TouchEvent('touchstart', {
+					bubbles: true,
+					cancelable: true,
+					touches: [start],
+					changedTouches: [start],
+				})
+			);
+			target.dispatchEvent(
+				new TouchEvent('touchmove', {
+					bubbles: true,
+					cancelable: true,
+					touches: [mid],
+					changedTouches: [mid],
+				})
+			);
+			target.dispatchEvent(
+				new TouchEvent('touchend', {
+					bubbles: true,
+					cancelable: true,
+					touches: [],
+					changedTouches: [end],
+				})
+			);
+		});
+		await expect(backBtn).toBeHidden({ timeout: 5000 });
+		await expect(settings.getByRole('button', { name: /^General/ })).toBeVisible();
+
+		// 2. Deliberate swipe-up & pause on home indicator opens iOS App Switcher.
+		const swipeUpAndPause = async () => {
+			const bar = page.locator('.ios-bottom-bar');
+			await expect(bar).toBeVisible({ timeout: 5000 });
+			const box = await bar.boundingBox();
+			expect(box).not.toBeNull();
+			if (!box) return;
+			const cx = box.x + box.width / 2;
+			const cy = box.y + box.height / 2;
+			await page.mouse.move(cx, cy);
+			await page.mouse.down();
+			await page.mouse.move(cx, cy - 82, { steps: 6 });
+			await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 320)));
+			await page.mouse.up();
+		};
+
+		await swipeUpAndPause();
+		const switcher = page.getByRole('dialog', { name: 'App Switcher' });
+		await expect(switcher).toBeVisible({ timeout: 5000 });
+		await expect(switcher.getByRole('button', { name: 'Switch to Settings' })).toBeVisible();
+
+		// Return Home, open Calculator, then open App Switcher to see 2 recent apps & switch back to Settings.
+		await switcher.getByRole('button', { name: 'Return to Home Screen' }).click();
+		await expect(switcher).toBeHidden({ timeout: 5000 });
+
+		await page.locator('[data-app-id="calculator"]').tap();
+		await expect(page.locator('.calculator-app')).toBeVisible({ timeout: 10000 });
+
+		await swipeUpAndPause();
+		await expect(switcher).toBeVisible({ timeout: 5000 });
+		await expect(switcher.getByText('2 Recent Apps')).toBeVisible();
+		await expect(switcher.getByRole('button', { name: 'Close All' })).toBeVisible();
+
+		// Switch back to Settings from the deck.
+		await switcher.getByRole('button', { name: 'Switch to Settings' }).click();
+		await expect(switcher).toBeHidden({ timeout: 5000 });
+		await expect(settings).toBeVisible({ timeout: 10000 });
+
+		// Re-open switcher and quit both apps to verify empty state.
+		await swipeUpAndPause();
+		await expect(switcher).toBeVisible({ timeout: 5000 });
+		await switcher.getByRole('button', { name: 'Close Calculator' }).click();
+		await expect(switcher.getByRole('button', { name: 'Switch to Calculator' })).toBeHidden({
+			timeout: 5000,
+		});
+		await switcher.getByRole('button', { name: 'Close Settings' }).click();
+		await expect(switcher.getByText('No Open Apps')).toBeVisible({ timeout: 5000 });
 	});
 });

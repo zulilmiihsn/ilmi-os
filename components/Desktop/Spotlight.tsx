@@ -293,7 +293,7 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 						(isOpen ? '0s' : '0.26s'),
 				}}
 			>
-				<div className="bg-white/70 dark:bg-[#1e1e20]/72 backdrop-blur-2xl saturate-150 rounded-2xl border border-black/10 dark:border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.28)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col">
+				<div className="ios-glass-notification rounded-2xl overflow-hidden flex flex-col">
 					<div className="flex items-center px-4 h-16 gap-3">
 						<Search
 							aria-hidden="true"

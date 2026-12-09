@@ -167,6 +167,29 @@ test.describe('desktop shell', () => {
 		await expect(airdrop).toHaveAttribute('aria-label', 'AirDrop Off');
 		await airdrop.click();
 		await expect(airdrop).toHaveAttribute('aria-label', 'AirDrop On');
+
+		// Full Screen + Install App (PWA) quick actions exist and respond cleanly.
+		await expect(page.locator('.control-center button[aria-label^="Full Screen"]')).toBeVisible();
+		const installBtn = page.locator('.control-center button[aria-label^="Install App"]');
+		await expect(installBtn).toBeVisible();
+		await installBtn.click();
+		await expect(page.locator('.control-center')).toContainText(/Install|Add to|menu/i);
+
+		// About This Mac modal uses unified Liquid Glass backdrop blur.
+		await page.getByRole('button', { name: 'Apple menu' }).click();
+		await page.getByRole('menuitem', { name: 'About This Mac' }).click();
+		const aboutDialog = page.getByRole('dialog', { name: 'About This Mac' });
+		await expect(aboutDialog).toBeVisible({ timeout: 5000 });
+		const aboutBlur = await aboutDialog.evaluate(el => {
+			const s = getComputedStyle(el);
+			return (
+				s.backdropFilter ||
+				(s as unknown as { webkitBackdropFilter?: string }).webkitBackdropFilter ||
+				''
+			);
+		});
+		expect(aboutBlur).toContain('blur');
+		await aboutDialog.getByRole('button', { name: 'Close About This Mac' }).click();
 	});
 
 	test('dock shows app names on hover and bounces icons on launch', async ({ page }) => {
@@ -184,9 +207,29 @@ test.describe('desktop shell', () => {
 			})
 			.toBeGreaterThan(0.5);
 		// Clicking launches with a bounce cue on the icon itself.
+		const bouncePromise = finderIcon.evaluate(
+			el =>
+				new Promise<string>(resolve => {
+					const current = getComputedStyle(el).animationName;
+					if (current.includes('dockBounce')) {
+						resolve(current);
+						return;
+					}
+					const onStart = (e: Event) => {
+						el.removeEventListener('animationstart', onStart);
+						resolve(
+							e instanceof AnimationEvent ? e.animationName : getComputedStyle(el).animationName
+						);
+					};
+					el.addEventListener('animationstart', onStart);
+					setTimeout(() => {
+						el.removeEventListener('animationstart', onStart);
+						resolve(getComputedStyle(el).animationName);
+					}, 3000);
+				})
+		);
 		await finderIcon.click();
-		const bounce = await finderIcon.evaluate(el => getComputedStyle(el).animationName);
-		expect(bounce).toContain('dockBounce');
+		expect(await bouncePromise).toContain('dockBounce');
 		await expect(page.locator('.finder')).toBeVisible({ timeout: 10000 });
 	});
 

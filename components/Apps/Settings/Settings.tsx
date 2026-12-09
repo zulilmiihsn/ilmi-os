@@ -8,6 +8,7 @@ import { useNotificationsStore } from '@/stores/notifications';
 import { triggerHaptic } from '@/utils/haptic';
 import { subscribeFileSystemChanged } from '@/utils/fileSystem';
 import { compressImageFile, subscribePhotosChanged } from '@/utils/photoStorage';
+import { useEdgeSwipeBack } from '@/utils/hooks/useEdgeSwipeBack';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { SETTINGS_THEME, Section, ListItem, Toggle } from './SettingsPrimitives';
@@ -197,7 +198,7 @@ export default function Settings() {
 		}
 	};
 
-	const handleMobileBack = () => {
+	const handleMobileBack = useCallback(() => {
 		triggerHaptic('light');
 		const target = parentPane;
 		setNavDir('back');
@@ -207,7 +208,12 @@ export default function Settings() {
 			scrollContainerRef.current.scrollTop = 0;
 			scrollContainerRef.current.scrollLeft = 0;
 		}
-	};
+	}, [parentPane]);
+
+	const edgeSwipeBack = useEdgeSwipeBack({
+		enabled: activePane !== 'root',
+		onBack: handleMobileBack,
+	});
 
 	const paneMotionClass =
 		navDir === 'back'
@@ -382,6 +388,7 @@ export default function Settings() {
 
 				{/* Main / Right Detail Pane */}
 				<div
+					{...edgeSwipeBack}
 					className={`flex-1 flex flex-col min-w-0 overflow-hidden ${
 						darkMode ? '@xl:bg-[#1e1e20]' : '@xl:bg-[#f5f5f7]'
 					}`}

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { AlertCircle, Check, ChevronLeft, Plus } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settings';
 import { triggerHaptic } from '@/utils/haptic';
+import { useEdgeSwipeBack } from '@/utils/hooks/useEdgeSwipeBack';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import {
@@ -545,6 +546,17 @@ export default function Reminders() {
 		commitData(clearCompletedReminders(data));
 	};
 
+	const handleMobileBackToLists = useCallback(() => {
+		setHasNavigated(true);
+		setMobileView('lists');
+		setSearchQuery('');
+	}, []);
+
+	const edgeSwipeBack = useEdgeSwipeBack({
+		enabled: mounted && mobileView === 'detail',
+		onBack: handleMobileBackToLists,
+	});
+
 	if (!mounted) return null;
 
 	const showListBadgeOnRows = hasSearch || selectedView.type === 'smart';
@@ -641,6 +653,7 @@ export default function Reminders() {
 				{/* Right Detail Pane */}
 				<main
 					aria-label={headerInfo.title}
+					{...edgeSwipeBack}
 					className={`${
 						mobileView === 'detail' ? 'flex ios-push-right' : 'hidden @xl:flex'
 					} relative flex-col flex-1 min-w-0 h-full overflow-hidden ${

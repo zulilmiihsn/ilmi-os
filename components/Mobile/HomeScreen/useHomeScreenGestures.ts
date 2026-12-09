@@ -2,6 +2,7 @@
 
 import { useRef, useCallback, useEffect } from 'react';
 import { triggerHaptic } from '@/utils/haptic';
+import { shouldOpenAppSwitcherOnBottomSwipe } from './appSwitcherState';
 import {
 	animateAppCloseToIcon,
 	applyAppDragTransform,
@@ -32,10 +33,12 @@ interface UseHomeScreenGesturesProps {
 	controlCenterRef?: React.RefObject<HTMLDivElement | null>;
 	isNotificationCenterOpen?: boolean;
 	isControlCenterOpen?: boolean;
+	isAppSwitcherOpen?: boolean;
 	setIsNotificationCenterOpen?: (open: boolean) => void;
 	setIsControlCenterOpen?: (open: boolean) => void;
 	onOpenNotificationCenter?: () => void;
 	onOpenControlCenter?: () => void;
+	onOpenAppSwitcher?: () => void;
 }
 
 export function useHomeScreenGestures({
@@ -56,10 +59,12 @@ export function useHomeScreenGestures({
 	controlCenterRef,
 	isNotificationCenterOpen,
 	isControlCenterOpen,
+	isAppSwitcherOpen,
 	setIsNotificationCenterOpen,
 	setIsControlCenterOpen,
 	onOpenNotificationCenter,
 	onOpenControlCenter,
+	onOpenAppSwitcher,
 }: UseHomeScreenGesturesProps) {
 	const isAnimatingCloseRef = useRef(false);
 	const bottomPointerStartRef = useRef<{ y: number; time: number } | null>(null);
@@ -85,6 +90,8 @@ export function useHomeScreenGestures({
 		setIsControlCenterOpen,
 		onOpenNotificationCenter,
 		onOpenControlCenter,
+		isAppSwitcherOpen,
+		onOpenAppSwitcher,
 	});
 	latestRef.current = {
 		isDragging,
@@ -98,6 +105,8 @@ export function useHomeScreenGestures({
 		setIsControlCenterOpen,
 		onOpenNotificationCenter,
 		onOpenControlCenter,
+		isAppSwitcherOpen,
+		onOpenAppSwitcher,
 	};
 
 	const schedulePageTransform = useCallback(
@@ -253,9 +262,16 @@ export function useHomeScreenGestures({
 			const start = bottomPointerStartRef.current;
 			bottomPointerStartRef.current = null;
 			const deltaY = start.y - e.clientY;
+			const elapsedMs = Math.max(1, Date.now() - start.time);
+			const openSwitcher = latestRef.current.onOpenAppSwitcher;
 
-			// Any upward swipe > 25px triggers close; only snap back if the user actually dragged.
-			if (deltaY > 25) {
+			// Deliberate swipe-up & pause opens App Switcher; quick flick > 25px closes back to icon.
+			if (openSwitcher && shouldOpenAppSwitcherOnBottomSwipe({ swipeUpPx: deltaY, elapsedMs })) {
+				if (appContainerRef.current) {
+					resetAppContainerStyles(appContainerRef.current);
+				}
+				openSwitcher();
+			} else if (deltaY > 25) {
 				triggerCloseApp();
 			} else if (deltaY > 0 && appContainerRef.current) {
 				lastSnappedContainerRef.current = appContainerRef.current;
@@ -288,6 +304,7 @@ export function useHomeScreenGestures({
 		isTopRight: boolean;
 		didTrackTopPanel: boolean;
 		isBottomSwipe: boolean;
+		isHomeBottomSwipe: boolean;
 		isPageSwipe: boolean;
 	} | null>(null);
 	// A touch that begins on an app icon is an icon interaction
@@ -302,7 +319,7 @@ export function useHomeScreenGestures({
 
 	const handleTouchStart = useCallback(
 		(e: React.TouchEvent) => {
-			if (isAnimatingCloseRef.current) return;
+			if (isAnimatingCloseRef.current || latestRef.current.isAppSwitcherOpen) return;
 			const touch = e.touches[0];
 			if (!touch) return;
 			const target = e.target as HTMLElement | null;
@@ -317,9 +334,18 @@ export function useHomeScreenGestures({
 				currentApp: activeCurrentApp,
 				appToOpen: activeAppToOpen,
 				isOpening: activeOpening,
+				isEditing: activeEditing,
 			} = latestRef.current;
 			const isBottomSwipe = Boolean(
 				(activeCurrentApp || activeAppToOpen) && !activeOpening && isBottom
+			);
+			const isHomeBottomSwipe = Boolean(
+				!activeCurrentApp &&
+					!activeAppToOpen &&
+					!activeEditing &&
+					!isNotificationCenterOpenRef.current &&
+					!isControlCenterOpenRef.current &&
+					touch.clientY >= window.innerHeight - 36
 			);
 
 			if (isTopSwipe) {
@@ -337,6 +363,7 @@ export function useHomeScreenGestures({
 				y: touch.clientY,
 				startTime: Date.now(),
 				isBottomSwipe,
+				isHomeBottomSwipe,
 				isTopSwipe,
 				isTopRight,
 				didTrackTopPanel: false,
@@ -375,6 +402,10 @@ export function useHomeScreenGestures({
 					appContainerRef.current.style.transition = 'none';
 					applyAppDragTransform(appContainerRef.current, swipeUpY);
 				}
+				return;
+			}
+
+			if (touch.isHomeBottomSwipe && touch.y - cy > Math.abs(deltaX)) {
 				return;
 			}
 
@@ -497,6 +528,15 @@ export function useHomeScreenGestures({
 				return;
 			}
 
+			// Home Screen Bottom-Edge Upward Swipe opens App Switcher
+			if (touch.isHomeBottomSwipe) {
+				const swipeUpDistance = touch.y - endTouch.clientY;
+				if (swipeUpDistance >= 48 && Math.abs(deltaX) < 40) {
+					latestRef.current.onOpenAppSwitcher?.();
+					return;
+				}
+			}
+
 			// Page Swipe Logic (when on home screen). Outside edit mode, horizontal
 			// swipes work from anywhere; inside edit mode, icon touches belong to drag.
 			if (!activeCurrentApp && !activeAppToOpen && (!activeEditing || !startedOnIcon)) {
@@ -519,7 +559,7 @@ export function useHomeScreenGestures({
 				}
 			}
 
-			// Close App Swipe Logic (Swiping UP from bottom)
+			// Close App / App Switcher Swipe Logic (Swiping UP from bottom)
 			const activeApp = activeCurrentApp || activeAppToOpen;
 			if (
 				!isAnimatingCloseRef.current &&
@@ -528,7 +568,14 @@ export function useHomeScreenGestures({
 				appContainerRef.current
 			) {
 				const swipeUpDistance = touch.y - endTouch.clientY; // Positive when swiped UP
-				if (swipeUpDistance > 25) {
+				const openSwitcher = latestRef.current.onOpenAppSwitcher;
+				if (
+					openSwitcher &&
+					shouldOpenAppSwitcherOnBottomSwipe({ swipeUpPx: swipeUpDistance, elapsedMs: elapsed })
+				) {
+					resetAppContainerStyles(appContainerRef.current);
+					openSwitcher();
+				} else if (swipeUpDistance > 25) {
 					triggerCloseAppRef.current();
 				} else {
 					lastSnappedContainerRef.current = appContainerRef.current;
@@ -560,7 +607,7 @@ export function useHomeScreenGestures({
 	const handleHomePointerDown = (e: React.PointerEvent) => {
 		if (e.pointerType !== 'mouse' || e.button !== 0) return;
 		if (isEditing || isDraggingActive() || currentApp || appToOpen) return;
-		if (isNotificationCenterOpen || isControlCenterOpen) return;
+		if (isNotificationCenterOpen || isControlCenterOpen || isAppSwitcherOpen) return;
 		const target = e.target as HTMLElement | null;
 		if (target?.closest?.('.ios-statusbar, .ios-dock')) return;
 		mouseSwipeRef.current = { x: e.clientX, y: e.clientY, startTime: Date.now(), isSwiping: false };

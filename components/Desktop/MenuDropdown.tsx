@@ -94,7 +94,7 @@ export default function MenuDropdown({
 			data-menubar-popover="true"
 			role={isOpen ? 'menu' : undefined}
 			aria-hidden={!isOpen}
-			className={`fixed top-[32px] min-w-[220px] py-1.5 z-[9999] rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] overflow-hidden origin-top-left select-none ${
+			className={`ios-glass-notification fixed top-[32px] min-w-[220px] py-1.5 z-[9999] rounded-xl text-gray-900 dark:text-gray-100 overflow-hidden origin-top-left select-none ${
 				isOpen ? 'animate-in fade-in zoom-in-95 duration-150' : ''
 			}`}
 			style={{

@@ -15,6 +15,7 @@ import {
 	type TapbackKind,
 } from '@/utils/ilmiCloud/protocol';
 import { triggerHaptic } from '@/utils/haptic';
+import { useEdgeSwipeBack } from '@/utils/hooks/useEdgeSwipeBack';
 import {
 	addIncomingMessage,
 	addMessage,
@@ -305,6 +306,11 @@ export default function Messages() {
 		}
 	};
 
+	const edgeSwipeBack = useEdgeSwipeBack({
+		enabled: view.name !== 'list',
+		onBack: goBack,
+	});
+
 	return (
 		<div
 			className={`messages-app @container w-full h-full overflow-hidden font-sans select-none transition-colors duration-300 ${
@@ -360,6 +366,7 @@ export default function Messages() {
 
 					{/* Right pane: Lounge / Chat / Compose (full width on < @xl when active, always visible on @xl:) */}
 					<div
+						{...edgeSwipeBack}
 						className={`${
 							view.name !== 'list' ? 'flex ios-push-right' : 'hidden @xl:flex'
 						} relative flex-1 flex-col min-w-0 min-h-0 h-full overflow-hidden ${

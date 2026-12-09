@@ -25,6 +25,8 @@ import { useEmptyBackgroundPress } from './useEmptyBackgroundPress';
 import { useAppLauncher } from './useAppLauncher';
 import { useHomeScreenDnd } from './useHomeScreenDnd';
 import { computeDockItems, computePageItems, getStatusBarColors } from './homeScreenLayout';
+import { pushRecentApp, removeRecentApp } from './appSwitcherState';
+import { resetAppContainerStyles } from './gestureHelpers';
 
 function HomeScreen() {
 	const allApps = useAppsStore(state => state.apps);
@@ -87,9 +89,11 @@ function HomeScreen() {
 		setIsEditing,
 	});
 
-	// Notification Center, Control Center, and Lock Screen overlays
+	// Notification Center, Control Center, App Switcher, and Lock Screen overlays
 	const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
 	const [isControlCenterOpen, setIsControlCenterOpen] = useState(false);
+	const [isAppSwitcherOpen, setIsAppSwitcherOpen] = useState(false);
+	const [recentAppIds, setRecentAppIds] = useState<string[]>([]);
 	const [isLocked, setIsLocked] = useState<boolean>(() => consumeBootAutoLock());
 	const notificationCenterRef = useRef<HTMLDivElement>(null);
 	const controlCenterRef = useRef<HTMLDivElement>(null);
@@ -103,6 +107,7 @@ function HomeScreen() {
 		const onLockScreen = () => {
 			setIsNotificationCenterOpen(false);
 			setIsControlCenterOpen(false);
+			setIsAppSwitcherOpen(false);
 			setIsLocked(true);
 		};
 		window.addEventListener('ilmi:lock-screen', onLockScreen);
@@ -116,12 +121,14 @@ function HomeScreen() {
 		triggerHaptic('light');
 		setIsNotificationCenterOpen(true);
 		setIsControlCenterOpen(false);
+		setIsAppSwitcherOpen(false);
 	}, []);
 
 	const handleOpenControlCenter = useCallback(() => {
 		triggerHaptic('light');
 		setIsControlCenterOpen(true);
 		setIsNotificationCenterOpen(false);
+		setIsAppSwitcherOpen(false);
 	}, []);
 
 	const handleCloseNotificationCenter = useCallback(() => {
@@ -152,6 +159,64 @@ function HomeScreen() {
 			setIsEditing,
 			cancelPendingCloseRef,
 		});
+
+	const activeLaunchedApp = currentApp || appToOpen;
+	useEffect(() => {
+		if (!activeLaunchedApp) return;
+		setRecentAppIds(prev => pushRecentApp(prev, activeLaunchedApp));
+	}, [activeLaunchedApp]);
+
+	const handleOpenAppSwitcher = useCallback(() => {
+		triggerHaptic('medium');
+		setIsNotificationCenterOpen(false);
+		setIsControlCenterOpen(false);
+		setIsEditing(false);
+		const active = currentApp || appToOpen;
+		if (active) {
+			setRecentAppIds(prev => pushRecentApp(prev, active));
+			clearAppLaunch();
+			if (appContainerRef.current) {
+				resetAppContainerStyles(appContainerRef.current);
+			}
+		}
+		setIsAppSwitcherOpen(true);
+	}, [currentApp, appToOpen, clearAppLaunch]);
+
+	const handleCloseAppSwitcher = useCallback(() => {
+		setIsAppSwitcherOpen(false);
+	}, []);
+
+	const handleSelectSwitcherApp = useCallback(
+		(appId: string) => {
+			setIsAppSwitcherOpen(false);
+			handleAppClick(appId);
+		},
+		[handleAppClick]
+	);
+
+	const handleQuitSwitcherApp = useCallback(
+		(appId: string) => {
+			setRecentAppIds(prev => removeRecentApp(prev, appId));
+			closeApp(appId);
+			if (appId === currentApp || appId === appToOpen) {
+				clearAppLaunch();
+			}
+		},
+		[closeApp, currentApp, appToOpen, clearAppLaunch]
+	);
+
+	const handleQuitAllSwitcherApps = useCallback(() => {
+		recentAppIds.forEach(id => closeApp(id));
+		setRecentAppIds([]);
+		clearAppLaunch();
+		setIsAppSwitcherOpen(false);
+	}, [recentAppIds, closeApp, clearAppLaunch]);
+
+	const switcherApps = useMemo(
+		() =>
+			recentAppIds.map(id => appsMap.get(id)).filter((a): a is NonNullable<typeof a> => Boolean(a)),
+		[recentAppIds, appsMap]
+	);
 
 	const handleCloseApp = useCallback(() => {
 		const active = currentApp || appToOpen;
@@ -192,10 +257,12 @@ function HomeScreen() {
 		controlCenterRef,
 		isNotificationCenterOpen,
 		isControlCenterOpen,
+		isAppSwitcherOpen,
 		setIsNotificationCenterOpen,
 		setIsControlCenterOpen,
 		onOpenNotificationCenter: handleOpenNotificationCenter,
 		onOpenControlCenter: handleOpenControlCenter,
+		onOpenAppSwitcher: handleOpenAppSwitcher,
 	});
 	cancelPendingCloseRef.current = cancelPendingClose;
 
@@ -206,7 +273,11 @@ function HomeScreen() {
 			isEditing,
 			setIsEditing,
 			isDisabled: Boolean(
-				currentApp || appToOpen || isNotificationCenterOpen || isControlCenterOpen
+				currentApp ||
+					appToOpen ||
+					isNotificationCenterOpen ||
+					isControlCenterOpen ||
+					isAppSwitcherOpen
 			),
 			dragActiveRef,
 		});
@@ -338,6 +409,13 @@ function HomeScreen() {
 				controlCenterRef={controlCenterRef}
 				isNotificationCenterOpen={isNotificationCenterOpen}
 				isControlCenterOpen={isControlCenterOpen}
+				isAppSwitcherOpen={isAppSwitcherOpen}
+				switcherApps={switcherApps}
+				activeSwitcherAppId={currentApp ?? recentAppIds[0] ?? null}
+				onSelectSwitcherApp={handleSelectSwitcherApp}
+				onQuitSwitcherApp={handleQuitSwitcherApp}
+				onQuitAllSwitcherApps={handleQuitAllSwitcherApps}
+				onCloseAppSwitcher={handleCloseAppSwitcher}
 				onCloseNotificationCenter={handleCloseNotificationCenter}
 				onCloseControlCenter={handleCloseControlCenter}
 				onTouchStart={handleTouchStart}

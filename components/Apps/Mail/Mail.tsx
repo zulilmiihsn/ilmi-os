@@ -6,6 +6,7 @@ import { MailOpen } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settings';
 import { useCloudStore } from '@/stores/cloud';
 import { buildDirectoryUsers, formatIlmiAddress } from '@/utils/ilmiCloud/protocol';
+import { useEdgeSwipeBack } from '@/utils/hooks/useEdgeSwipeBack';
 import ComposeModal from './ComposeModal';
 import EmailDetail from './EmailDetail';
 import MailboxesPane from './MailboxesPane';
@@ -129,6 +130,11 @@ export default function Mail() {
 		[]
 	);
 
+	const edgeSwipeBack = useEdgeSwipeBack({
+		enabled: state.currentView !== 'mailboxes',
+		onBack: state.handleBack,
+	});
+
 	if (!state.mounted) return null;
 
 	const selectedEmail = state.emails.find(e => e.id === state.selectedEmailId);
@@ -149,7 +155,7 @@ export default function Mail() {
 						: 'Could not save mailbox changes. Storage may be unavailable — changes will be lost on reload.'}
 				</div>
 			)}
-			<div ref={splitContainerRef} className="flex flex-1 overflow-hidden">
+			<div ref={splitContainerRef} {...edgeSwipeBack} className="flex flex-1 overflow-hidden">
 				<MailboxesPane
 					darkMode={darkMode}
 					isActiveView={state.currentView === 'mailboxes'}

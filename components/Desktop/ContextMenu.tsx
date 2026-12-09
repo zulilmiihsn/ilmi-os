@@ -101,7 +101,7 @@ export default function ContextMenu({ x, y, onClose }: ContextMenuProps) {
 			ref={menuRef}
 			role="menu"
 			aria-label="Desktop context menu"
-			className="fixed z-[9999] min-w-[216px] p-1.5 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] text-[13px] leading-snug select-none animate-in fade-in zoom-in-95 duration-150"
+			className="ios-glass-notification fixed z-[9999] min-w-[216px] p-1.5 rounded-xl text-[13px] leading-snug select-none animate-in fade-in zoom-in-95 duration-150"
 			style={{
 				left: Math.max(4, x),
 				top: Math.max(32, y),

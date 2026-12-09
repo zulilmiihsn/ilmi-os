@@ -53,7 +53,7 @@ export function BatteryPopover({
 					'opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
 					(isOpen ? '0s' : '200ms'),
 			}}
-			className="fixed top-[34px] w-[270px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-[9999] origin-top-right select-none"
+			className="ios-glass-notification fixed top-[34px] w-[270px] rounded-2xl text-gray-900 dark:text-gray-100 p-3 z-[9999] origin-top-right select-none"
 		>
 			<div className="flex items-center justify-between">
 				<span className="text-[13px] font-semibold">Battery</span>
@@ -148,7 +148,7 @@ export function WifiPopover({ isOpen, anchorRight, onClose }: WifiPopoverProps) 
 					'opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
 					(isOpen ? '0s' : '200ms'),
 			}}
-			className="fixed top-[34px] w-[280px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-[9999] origin-top-right select-none"
+			className="ios-glass-notification fixed top-[34px] w-[280px] rounded-2xl text-gray-900 dark:text-gray-100 p-3 z-[9999] origin-top-right select-none"
 		>
 			<div className="flex items-center justify-between">
 				<span className="text-[13px] font-semibold">Wi-Fi</span>

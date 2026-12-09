@@ -95,7 +95,7 @@ function DockContextMenu({
 					? 'Trash options'
 					: `${getMacosDisplayName(contextMenu.app)} options`
 			}
-			className="fixed z-[9999] min-w-[168px] -translate-x-1/2 py-1.5 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] text-[13px] select-none animate-in fade-in zoom-in-95 duration-150"
+			className="ios-glass-notification fixed z-[9999] min-w-[168px] -translate-x-1/2 py-1.5 rounded-xl text-[13px] select-none animate-in fade-in zoom-in-95 duration-150"
 			style={{
 				left: `${contextMenu.anchorX}px`,
 				bottom: `${contextMenu.bottomOffset}px`,

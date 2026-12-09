@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCloudStore } from '@/stores/cloud';
+import { useEdgeSwipeBack } from '@/utils/hooks/useEdgeSwipeBack';
 import type { SharedNoteRecord } from '@/utils/ilmiCloud/protocol';
 import { useNotes } from './hooks/useNotes';
 import NoteList from './components/NoteList';
@@ -115,9 +116,20 @@ export default function Notes() {
 		void handleCreateShared(note.title || 'Shared Note', note.content);
 	};
 
-	if (!mounted) return null;
-
 	const isDetailVisibleMobile = view === 'detail' || activeSharedNote !== null;
+
+	const handleEdgeBack = useCallback(() => {
+		setHasNavigated(true);
+		setActiveSharedId(null);
+		handleBack();
+	}, [handleBack]);
+
+	const edgeSwipeBack = useEdgeSwipeBack({
+		enabled: mounted && isDetailVisibleMobile,
+		onBack: handleEdgeBack,
+	});
+
+	if (!mounted) return null;
 
 	return (
 		<div className="notes-app @container relative w-full h-full overflow-hidden font-sans">
@@ -180,6 +192,7 @@ export default function Notes() {
 
 					{/* Detail Pane: Shared Note editor OR local NoteDetail */}
 					<div
+						{...edgeSwipeBack}
 						className={`${
 							isDetailVisibleMobile ? 'flex ios-push-right' : 'hidden @xl:flex'
 						} flex-col flex-1 min-w-0 h-full overflow-hidden`}

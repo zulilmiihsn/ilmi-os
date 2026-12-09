@@ -10,6 +10,7 @@ import {
 	type DirectoryUser,
 } from '@/utils/ilmiCloud/protocol';
 import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
+import { useEdgeSwipeBack } from '@/utils/hooks/useEdgeSwipeBack';
 import {
 	CONTACTS_CHANGED_EVENT,
 	CONTACTS_STORAGE_KEY,
@@ -520,6 +521,15 @@ export default function Contacts() {
 		/>
 	);
 
+	const handleMobileBackToList = useCallback(() => {
+		setMobileView('list');
+	}, []);
+
+	const edgeSwipeBack = useEdgeSwipeBack({
+		enabled: mobileView !== 'list',
+		onBack: handleMobileBackToList,
+	});
+
 	if (!mounted) {
 		return (
 			<div
@@ -541,7 +551,7 @@ export default function Contacts() {
 			className={`contacts-app @container relative w-full h-full flex flex-col overflow-hidden font-sans select-none ${bgCanvas}`}
 		>
 			{/* MOBILE (< @xl): Authentic iOS 26 Contacts */}
-			<div className="flex flex-col flex-1 min-h-0 overflow-x-hidden @xl:hidden">
+			<div {...edgeSwipeBack} className="flex flex-col flex-1 min-h-0 overflow-x-hidden @xl:hidden">
 				{mobileView === 'detail' && selectedCloudUser ? (
 					<div
 						key="cloud-detail"

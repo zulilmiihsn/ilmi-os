@@ -71,7 +71,7 @@ export default function AboutMacModal({ isOpen, onClose, onMoreInfo }: AboutMacM
 						: 'translate3d(0, 8px, 0) scale(0.95)',
 					transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
 				}}
-				className="relative rounded-2xl bg-[#f5f5f7]/95 dark:bg-[#242426]/95 backdrop-blur-2xl text-neutral-900 dark:text-neutral-100 border border-black/10 dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.34)] overflow-hidden select-none"
+				className="ios-glass-notification relative rounded-2xl text-neutral-900 dark:text-neutral-100 shadow-[0_24px_64px_rgba(0,0,0,0.34)] overflow-hidden select-none"
 			>
 				{/* Authentic macOS About window top bar with red close button */}
 				<div className="flex items-center gap-2 px-3.5 pt-3 pb-1">
