@@ -10,14 +10,16 @@ that doubles as an interactive portfolio. Historical 2026-09 audit records live 
 app/page.tsx               -> Device shell switch (<1024px iOS HomeScreen, >=1024px macOS Desktop)
 components/Desktop/        -> macOS shell (Desktop, MenuBar, Dock, Window, Spotlight, Launchpad, ControlCenter)
 components/Mobile/         -> iOS shell (HomeScreen, StatusBar, DynamicIsland, NotificationCenter, ControlCenter)
-components/Shell/          -> Cross-platform shell primitives shared by Desktop & Mobile (when extracted)
-components/Apps/<App>/     -> 24 apps (canonical layout: components/Apps/<AppName>/<AppName>.tsx; no unused barrels)
-stores/                    -> Zustand 5 stores: apps, windows, settings, controlCenter, notifications, nowPlaying, cloud
+components/Shell/          -> Cross-platform shell primitives shared by Desktop & Mobile (e.g. LockScreenClock)
+components/Apps/<App>/     -> 24 apps (canonical layout: components/Apps/<AppName>/<AppName>.tsx; Notes/Photos/Files allow feature subdirs; no unused barrels)
+stores/                    -> Zustand 5 stores: apps, windows, settings, controlCenter, notifications, nowPlaying, cloud (split under stores/cloud/)
 utils/appComponents.tsx    -> Dynamic next/dynamic app registry (name guard in utils/componentNames.ts)
+utils/canvasUtils.ts       -> Shared pure Canvas helpers (cover-crop math, text sanitize, thermal barcode)
+utils/scrollCollapse.ts    -> Shared scroll-collapse helper for floating mobile tab bars (Files, Music, Photos)
 utils/fileSystem/          -> Shared virtual filesystem (Finder, Files, Terminal, TextEdit) + ilmi:filesystem-changed
 utils/ilmiCloud/           -> Optional Supabase cloud relay (offline-first when NEXT_PUBLIC_SUPABASE_* unset)
 utils/osBackup.ts          -> Canonical backup/restore/factory-reset allowlist for all persisted localStorage keys
-styles/                    -> Tailwind v4 CSS-first tokens (app/globals.css @theme) + base/ios/macos/utilities/animations
+styles/                    -> Tailwind v4 CSS-first tokens (app/globals.css @theme) + Liquid Glass (@layer components in utilities.css) + base/ios/macos/animations
 browser-tests/             -> Playwright E2E specs (Desktop 1440x900 & Mobile 390x844)
 ```
 
@@ -79,9 +81,12 @@ browser-tests/             -> Playwright E2E specs (Desktop 1440x900 & Mobile 39
   Verify both directions (OS light + app dark, OS dark + app light).
 - HIG dynamic dark tokens (`--color-ios-blue`, `--color-ios-orange` in `app/globals.css`) are intentionally
   redefined under `.dark`; OS preference must never override the app theme. Terminal must keep a real `font-mono` stack.
-- Place utility classes (`.pb-safe`, `.ios-floating-dock-inset`) inside `@layer utilities` so responsive
-  Tailwind overrides (`@xl:pb-4`) work cleanly without `!important`. Always put `-webkit-backdrop-filter` before `backdrop-filter`.
-- Every modal dialog: `role="dialog"`, `aria-modal="true"`, `useFocusTrap`, `useRestoreFocus`, and Escape to close.
+- Place utility classes (`.pb-safe`, `.ios-floating-dock-inset`) inside `@layer utilities` and Liquid Glass classes
+  (`.ios-glass-*`, `.macos-glass-dock`) inside `@layer components` so responsive Tailwind overrides (`@xl:pb-4`, `@xl:bg-none`)
+  work cleanly without `!important`. Never nest `backdrop-filter` elements inside `contain: layout` or parent `backdrop-filter`
+  Backdrop Roots. Always put `-webkit-backdrop-filter` before `backdrop-filter`.
+- Every modal dialog: `role="dialog"`, `aria-modal="true"`, `useFocusTrap`, `useRestoreFocus`, and Escape to close
+  (portal sheets inside app root `portalTarget` when parent views apply `transform` push animations, e.g. Settings).
   Use real `<button type="button">`s with labels; keep `aria-hidden="true"` on decorative icons.
 
 ## 6. Explicitly DO NOT

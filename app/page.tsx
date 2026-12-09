@@ -10,14 +10,14 @@ import { computeLiquidGlassCssVars, useSettingsStore } from '@/stores/settings';
 import { useCloudStore } from '@/stores/cloud';
 import { subscribeCrossTabSync } from '@/utils/crossTabSync';
 import { startRemindersScheduler } from '@/utils/remindersScheduler';
-import BootScreen from '../components/BootScreen';
+import BootScreen from '@/components/BootScreen';
 
-const Desktop = dynamic(() => import('../components/Desktop/Desktop'), {
+const Desktop = dynamic(() => import('@/components/Desktop/Desktop'), {
 	ssr: false,
 	loading: () => <BootScreen />,
 });
 
-const HomeScreen = dynamic(() => import('../components/Mobile/HomeScreen'), {
+const HomeScreen = dynamic(() => import('@/components/Mobile/HomeScreen'), {
 	ssr: false,
 	loading: () => <BootScreen />,
 });

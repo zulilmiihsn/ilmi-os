@@ -24,7 +24,8 @@ test.describe('mobile shell', () => {
 		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
 
 		// Start dragging the first app icon after deliberate iOS long-press (~550ms), then cancel.
-		const icon = page.locator('[data-app-id]').first();
+		// Pick an icon below the top NotificationBanner zone so a boot banner cannot intercept the hold.
+		const icon = page.locator('[data-app-id="notes"]').first();
 		const box = await icon.boundingBox();
 		expect(box).not.toBeNull();
 		if (!box) return;
@@ -45,7 +46,8 @@ test.describe('mobile shell', () => {
 		await page.goto('/');
 		await expect(page.locator('.ios-homescreen')).toBeVisible({ timeout: 20000 });
 
-		const icon = page.locator('[data-app-id]').first();
+		// Pick an icon below the top NotificationBanner zone so a boot banner cannot intercept the hold.
+		const icon = page.locator('[data-app-id="notes"]').first();
 		const box = await icon.boundingBox();
 		expect(box).not.toBeNull();
 		if (!box) return;
@@ -170,10 +172,18 @@ test.describe('mobile shell', () => {
 		await expect(settingsApp).toBeVisible({ timeout: 10000 });
 		await settingsApp.getByRole('button', { name: /Apple Account/i }).click();
 
-		await settingsApp.locator('#settings-passcode-new').fill('2580');
-		await settingsApp.locator('#settings-passcode-confirm').fill('2580');
-		await settingsApp.getByRole('button', { name: 'Set Passcode' }).click();
-		await expect(settingsApp.getByText('4-Digit Passcode Active')).toBeVisible({ timeout: 5000 });
+		await settingsApp.getByRole('button', { name: /Set Passcode/i }).click();
+		const passcodeModal = settingsApp.getByRole('dialog', { name: 'Set Passcode' });
+		await expect(passcodeModal).toBeVisible({ timeout: 5000 });
+		for (const digit of ['2', '5', '8', '0']) {
+			await passcodeModal.getByRole('button', { name: digit, exact: true }).click();
+		}
+		await expect(passcodeModal.getByText('Re-enter your passcode')).toBeVisible({ timeout: 5000 });
+		for (const digit of ['2', '5', '8', '0']) {
+			await passcodeModal.getByRole('button', { name: digit, exact: true }).click();
+		}
+		await expect(passcodeModal).toBeHidden({ timeout: 5000 });
+		await expect(settingsApp.getByText(/4-Digit Passcode Active/)).toBeVisible({ timeout: 5000 });
 
 		// Reload -> authentic 2-stage iOS Lock Screen appears first (sharp wallpaper + Swipe up to unlock)
 		await page.reload();
@@ -277,7 +287,8 @@ test.describe('mobile shell', () => {
 					'',
 			};
 		});
-		expect(clearStyle.bg).toMatch(/(255,\s*255,\s*255|oklab\((?:0\.99\d*|1(?:\.0+)?)\b)/);
+		// Crystal wallpaper Liquid Glass pill: translucent tint + live backdrop blur (never blown-out solid white).
+		expect(clearStyle.bg).toMatch(/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\.\d+\s*\)/);
 		expect(clearStyle.bf).toContain('blur');
 		await clearBtn.click();
 		await expect(ncDialog.getByText('No Older Notifications')).toBeVisible({ timeout: 3000 });

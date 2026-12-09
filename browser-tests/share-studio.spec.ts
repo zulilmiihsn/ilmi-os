@@ -59,8 +59,18 @@ test.describe('iOS Share Studio & Camera Photo Booth upgrades', () => {
 		}
 		await studio.getByLabel('Notification message').fill('see you in iLmi OS!');
 
-		// Switch to Story tab (iPhone Frame & Receipt) — preserves 9:16 Story ratio
+		// Switch to Story tab — supports background toggle ('None' transparent PNG) and adjustable photo size
 		await studio.getByRole('tab', { name: 'Story' }).click();
+		await studio.getByRole('button', { name: 'None', exact: true }).click();
+		await expect(studio.getByRole('button', { name: 'None', exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		const sizeSlider = studio.getByRole('slider', { name: 'Photo size' });
+		await sizeSlider.fill('120');
+		await expect(studio.getByRole('button', { name: 'Reset photo size to 100%' })).toHaveText(
+			'120%'
+		);
 		await studio.getByRole('button', { name: 'Receipt' }).click();
 		await expect(previewImg).toHaveAttribute('src', /^data:image\/png;base64,/);
 		const storyBox = await previewFrame.boundingBox();
@@ -173,12 +183,18 @@ test.describe('iOS Share Studio mobile layout hygiene', () => {
 			expect(lockTabBox.height).toBeLessThanOrEqual(36);
 		}
 
-		// Preview keeps authentic 9:19.5 iPhone proportions
-		const previewBox = await studio.getByTestId('share-studio-preview').boundingBox();
+		// Preview keeps authentic 9:19.5 iPhone proportions AND proportional ~14% corner radius
+		const previewEl = studio.getByTestId('share-studio-preview');
+		const previewBox = await previewEl.boundingBox();
 		expect(previewBox).not.toBeNull();
 		if (previewBox) {
 			expect(previewBox.width / previewBox.height).toBeGreaterThan(0.44);
 			expect(previewBox.width / previewBox.height).toBeLessThan(0.48);
+			const radiusPx = await previewEl.evaluate(el =>
+				parseFloat(getComputedStyle(el).borderTopLeftRadius)
+			);
+			expect(radiusPx / previewBox.width).toBeGreaterThan(0.12);
+			expect(radiusPx / previewBox.width).toBeLessThan(0.16);
 		}
 
 		// Bottom export row clears simulated iOS Home Indicator

@@ -219,7 +219,10 @@ test.describe('communications apps (Messages & Phone)', () => {
 			.getByRole('button', { name: /Apple Account/i })
 			.click();
 
-		const handleInput = settings.getByLabel('iLmi Cloud handle');
+		await settings.getByRole('button', { name: /iLmi Cloud Address/i }).click();
+		const handleDialog = settings.getByRole('dialog', { name: 'iLmi Cloud Address' });
+		await expect(handleDialog).toBeVisible();
+		const handleInput = handleDialog.getByLabel('iLmi Cloud handle');
 		await expect(handleInput).toBeVisible();
 		await handleInput.fill('zul-dev');
 		await handleInput.press('Enter');

@@ -10,7 +10,7 @@
 		"dev": "next dev",
 		"build": "next build",
 		"start": "next start",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit --incremental false",
 		"lint": "eslint . --max-warnings 0",
 		"lint:fix": "eslint --fix . --max-warnings 0",
 		"format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",

@@ -104,8 +104,8 @@ test.describe('desktop shell', () => {
 			};
 		});
 		expect(lightFrame).not.toBeNull();
-		// Light mode macOS Liquid Glass: translucent light surface + blur matching other system popovers.
-		expect(lightFrame!.bg).toContain('0.7');
+		// Light mode macOS Liquid Glass: translucent light white surface + blur.
+		expect(lightFrame!.bg).toMatch(/rgba\(\s*255,\s*255,\s*255,\s*0\.\d+\s*\)/);
 		expect(lightFrame!.backdrop).toContain('blur');
 
 		// Wi-Fi starts on: its tile renders iOS blue like macOS toggles.
@@ -123,7 +123,10 @@ test.describe('desktop shell', () => {
 			return el ? getComputedStyle(el).backgroundColor : '';
 		});
 		expect(darkBg).not.toBe(lightFrame!.bg);
-		expect(darkBg).toContain('0.72');
+		// Dark mode macOS Liquid Glass: dark translucent surface (distinct from light glass).
+		expect(darkBg).toMatch(
+			/rgba\(\s*(?:1\d|2\d|3\d),\s*(?:1\d|2\d|3\d),\s*(?:1\d|2\d|3\d),\s*0\.\d+\s*\)/
+		);
 	});
 
 	test('menubar menus fade in instead of popping', async ({ page }) => {
@@ -279,10 +282,18 @@ test.describe('desktop shell', () => {
 		await page.waitForTimeout(350);
 		await settingsWindow.getByRole('button', { name: /Apple Account/i }).click();
 
-		await settingsWindow.locator('#settings-passcode-new').fill('2580');
-		await settingsWindow.locator('#settings-passcode-confirm').fill('2580');
-		await settingsWindow.getByRole('button', { name: 'Set Passcode' }).click();
-		await expect(settingsWindow.getByText('4-Digit Passcode Active')).toBeVisible({
+		await settingsWindow.getByRole('button', { name: /Set Passcode/i }).click();
+		const passcodeModal = settingsWindow.getByRole('dialog', { name: 'Set Passcode' });
+		await expect(passcodeModal).toBeVisible({ timeout: 5000 });
+		for (const digit of ['2', '5', '8', '0']) {
+			await passcodeModal.getByRole('button', { name: digit, exact: true }).click();
+		}
+		await expect(passcodeModal.getByText('Re-enter your passcode')).toBeVisible({ timeout: 5000 });
+		for (const digit of ['2', '5', '8', '0']) {
+			await passcodeModal.getByRole('button', { name: digit, exact: true }).click();
+		}
+		await expect(passcodeModal).toBeHidden({ timeout: 5000 });
+		await expect(settingsWindow.getByText(/4-Digit Passcode Active/)).toBeVisible({
 			timeout: 5000,
 		});
 
