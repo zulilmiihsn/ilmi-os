@@ -70,8 +70,10 @@ const FOCUS_PROFILES: {
 export function NotificationsView({ darkMode }: { darkMode: boolean }) {
 	const notificationsEnabled = useSettingsStore(s => s.notificationsEnabled);
 	const setNotificationsEnabled = useSettingsStore(s => s.setNotificationsEnabled);
-	const { notifications, dismissNotification, clearAllNotifications, addNotification } =
-		useNotificationsStore();
+	const notifications = useNotificationsStore(s => s.notifications);
+	const dismissNotification = useNotificationsStore(s => s.dismissNotification);
+	const clearAllNotifications = useNotificationsStore(s => s.clearAllNotifications);
+	const addNotification = useNotificationsStore(s => s.addNotification);
 	const theme = darkMode ? SETTINGS_THEME.dark : SETTINGS_THEME.light;
 
 	const sendTestNotification = () => {

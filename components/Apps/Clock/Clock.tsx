@@ -64,13 +64,13 @@ function Clock() {
 					<div
 						role="tablist"
 						aria-label="Clock sections"
-						className={`relative inline-grid grid-cols-4 items-center p-0.5 rounded-lg border ${
+						className={`relative inline-grid grid-cols-4 items-center h-[30px] p-[3px] rounded-[9px] border ${
 							darkMode ? 'bg-white/[0.06] border-white/10' : 'bg-black/[0.05] border-black/8'
 						}`}
 					>
 						<span
 							aria-hidden="true"
-							className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/4)] rounded-[6px] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+							className={`pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] w-[calc((100%-6px)/4)] rounded-[6px] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
 								darkMode ? 'bg-white/[0.14]' : 'bg-white'
 							}`}
 							style={{
@@ -95,7 +95,7 @@ function Clock() {
 										triggerHaptic('light');
 										state.handleTabChange(tab.id);
 									}}
-									className={`relative z-10 px-3.5 py-1 rounded-[6px] text-[12px] font-medium transition-colors duration-200 active:scale-[0.98] whitespace-nowrap ${
+									className={`relative z-10 h-full px-3.5 flex items-center justify-center rounded-[6px] text-[12px] leading-none font-medium transition-colors duration-200 active:scale-[0.98] whitespace-nowrap ${
 										isActive
 											? 'text-[#ff9f0a]'
 											: darkMode

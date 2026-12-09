@@ -85,7 +85,7 @@ export const Section = ({
 				</h2>
 			)}
 			<div
-				className={`${theme.sectionBg} rounded-[12px] @xl:rounded-[10px] overflow-hidden transition-colors`}
+				className={`${theme.sectionBg} rounded-[20px] @xl:rounded-[10px] overflow-hidden transition-colors`}
 			>
 				{children}
 			</div>
@@ -215,7 +215,8 @@ export const Toggle = ({
 	darkMode: boolean;
 	label?: string;
 }) => (
-	<div
+	<button
+		type="button"
 		className={`w-[51px] h-[31px] @xl:w-[38px] @xl:h-[22px] rounded-full p-[2px] flex items-center cursor-pointer transition-colors duration-300 ease-in-out ${
 			checked ? 'bg-ios-green @xl:bg-ios-blue' : darkMode ? 'bg-[#39393d]' : 'bg-[#e9e9ea]'
 		}`}
@@ -224,24 +225,17 @@ export const Toggle = ({
 			triggerHaptic('medium');
 			onChange(!checked);
 		}}
-		onKeyDown={e => {
-			if (e.key === 'Enter' || e.key === ' ') {
-				e.preventDefault();
-				triggerHaptic('medium');
-				onChange(!checked);
-			}
-		}}
 		role="switch"
 		aria-checked={checked}
 		aria-label={label}
-		tabIndex={0}
 	>
-		<div
-			className={`w-[27px] h-[27px] @xl:w-[18px] @xl:h-[18px] bg-white rounded-full shadow-[0_2px_4px_rgba(0,0,0,0.2)] transform transition-transform duration-300 ${
+		<span
+			aria-hidden="true"
+			className={`block w-[27px] h-[27px] @xl:w-[18px] @xl:h-[18px] bg-white rounded-full shadow-[0_2px_4px_rgba(0,0,0,0.2)] transform transition-transform duration-300 ${
 				checked ? 'translate-x-[20px] @xl:translate-x-[16px]' : 'translate-x-0'
 			}`}
 		/>
-	</div>
+	</button>
 );
 
 export const WallpaperOption = ({
@@ -254,7 +248,6 @@ export const WallpaperOption = ({
 	label: string;
 	active: boolean;
 	onClick: () => void;
-	darkMode?: boolean;
 }) => (
 	<button
 		type="button"

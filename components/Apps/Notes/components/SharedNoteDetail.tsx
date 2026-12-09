@@ -299,9 +299,9 @@ export default function SharedNoteDetail({
 							triggerHaptic('light');
 							onBack();
 						}}
-						className="@xl:hidden relative flex items-center text-[#c98a00] dark:text-ios-yellow font-normal text-[17px] active:opacity-50 transition-opacity after:absolute after:-inset-y-2.5 after:content-['']"
+						className="@xl:hidden ios-glass-pill inline-flex items-center gap-0.5 h-[36px] pl-2 pr-3.5 rounded-full text-[15px] leading-none font-semibold text-[#c98a00] dark:text-ios-yellow active:scale-95 transition-transform"
 					>
-						<ChevronLeft aria-hidden="true" size={22} className="-ml-1.5 mr-0.5" />
+						<ChevronLeft aria-hidden="true" size={18} strokeWidth={2.4} className="-ml-0.5" />
 						<span>Notes</span>
 					</button>
 					<div className="hidden @xl:flex items-center gap-2 min-w-0">
@@ -490,8 +490,8 @@ export default function SharedNoteDetail({
 				</div>
 			)}
 
-			{/* iOS 26/27 Liquid Glass Floating Shared Editor Pill Toolbar */}
-			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+			{/* Liquid Glass Floating Shared Editor Pill Toolbar */}
+			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 select-none">
 				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-6 flex items-center justify-between gap-2">
 					<button
 						type="button"

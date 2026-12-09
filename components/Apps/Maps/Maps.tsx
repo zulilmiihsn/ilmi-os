@@ -583,7 +583,15 @@ export default function Maps() {
 						{/* Perspective Segmented Control (2D / 3D) */}
 						<div className="flex items-center justify-between gap-3 pt-3 border-t border-black/8 dark:border-white/10">
 							<span className="text-[13px] font-medium">Perspective</span>
-							<div className="inline-flex p-0.5 rounded-[10px] bg-black/[0.07] dark:bg-white/[0.1]">
+							<div className="relative inline-grid grid-cols-2 items-center h-[28px] p-[3px] rounded-[9px] bg-black/[0.07] dark:bg-white/[0.1]">
+								<span
+									aria-hidden="true"
+									className="pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] w-[calc(50%-3px)] rounded-[6px] bg-white dark:bg-[#3a3a3c] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+									style={{
+										transform:
+											viewMode === '3D' ? 'translate3d(100%, 0, 0)' : 'translate3d(0%, 0, 0)',
+									}}
+								/>
 								{(['2D', '3D'] as const).map(mode => (
 									<button
 										key={mode}
@@ -593,10 +601,8 @@ export default function Maps() {
 											setViewMode(mode);
 										}}
 										aria-pressed={viewMode === mode}
-										className={`px-3.5 py-1 rounded-[8px] text-[12px] font-semibold transition-all ${
-											viewMode === mode
-												? 'bg-white dark:bg-[#3a3a3c] text-black dark:text-white shadow-xs'
-												: 'text-[#8e8e93]'
+										className={`relative z-10 h-full px-3.5 flex items-center justify-center rounded-[6px] text-[12px] leading-none font-semibold transition-colors duration-200 ${
+											viewMode === mode ? 'text-black dark:text-white' : 'text-[#8e8e93]'
 										}`}
 									>
 										{mode}

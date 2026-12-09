@@ -100,7 +100,6 @@ export default function Files() {
 			<TabBar
 				activeTab={state.activeTab}
 				onTabChange={handleTabSelect}
-				darkMode={darkMode}
 				collapsed={tabBarCollapsed}
 			/>
 

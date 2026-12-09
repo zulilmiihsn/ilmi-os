@@ -570,11 +570,11 @@ export default function Compass() {
 			onPointerDown={handlePagerSwipeDown}
 			onPointerUp={handlePagerSwipeUp}
 			onPointerCancel={handlePagerSwipeCancel}
-			className="relative z-20 shrink-0 px-5 pt-3 pb-safe ios-floating-dock-inset flex justify-center"
+			className="relative z-20 shrink-0 px-3.5 pt-1.5 pb-safe ios-floating-dock-inset flex justify-center"
 		>
 			<nav
 				aria-label="Compass view switcher"
-				className="ios-glass-pill-dark relative grid grid-cols-2 w-[196px] rounded-full p-1"
+				className="ios-glass-pill-dark relative grid grid-cols-2 items-center w-[196px] h-[46px] rounded-full p-1"
 			>
 				<span
 					aria-hidden="true"
@@ -588,7 +588,7 @@ export default function Compass() {
 					aria-label="Compass mode"
 					aria-pressed={mode === 'compass'}
 					onClick={() => switchMode('compass')}
-					className={`relative z-10 py-1.5 rounded-full text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
+					className={`relative z-10 h-full flex items-center justify-center rounded-full text-[13px] leading-none font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
 						mode === 'compass' ? 'text-white' : 'text-white/75 hover:text-white'
 					}`}
 				>
@@ -599,7 +599,7 @@ export default function Compass() {
 					aria-label="Level mode"
 					aria-pressed={mode === 'level'}
 					onClick={() => switchMode('level')}
-					className={`relative z-10 py-1.5 rounded-full text-[13px] font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
+					className={`relative z-10 h-full flex items-center justify-center rounded-full text-[13px] leading-none font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
 						mode === 'level' ? 'text-white' : 'text-white/75 hover:text-white'
 					}`}
 				>

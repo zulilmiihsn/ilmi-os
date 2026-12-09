@@ -100,8 +100,8 @@ export function SafariTabOverview({
 				</div>
 			</div>
 
-			{/* iOS 26/27 Liquid Glass Floating Bottom Tab Overview Pill */}
-			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+			{/* Liquid Glass floating bottom tab overview pill */}
+			<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 select-none">
 				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full grid grid-cols-3 items-center px-5">
 					<button
 						type="button"

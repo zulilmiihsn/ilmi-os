@@ -69,6 +69,7 @@ export default function Settings() {
 	const [showAbout, setShowAbout] = useState(false);
 	const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'done'>('idle');
 	const [settingsError, setSettingsError] = useState<string | null>(null);
+	const [settingsRootEl, setSettingsRootEl] = useState<HTMLDivElement | null>(null);
 	const [storageBreakdown, setStorageBreakdown] = useState<StorageBreakdown>(() =>
 		computeStorageBreakdown()
 	);
@@ -78,9 +79,12 @@ export default function Settings() {
 	useRestoreFocus(showAbout, aboutRef);
 	useFocusTrap(showAbout, aboutRef);
 
+	const mountedRef = useRef(true);
 	const updateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	useEffect(() => {
+		mountedRef.current = true;
 		return () => {
+			mountedRef.current = false;
 			if (updateTimer.current) clearTimeout(updateTimer.current);
 		};
 	}, []);
@@ -105,7 +109,7 @@ export default function Settings() {
 		setUpdateState('checking');
 		updateTimer.current = setTimeout(() => {
 			updateTimer.current = null;
-			setUpdateState('done');
+			if (mountedRef.current) setUpdateState('done');
 		}, 1200);
 	};
 
@@ -117,9 +121,11 @@ export default function Settings() {
 		setSettingsError(null);
 		try {
 			const compressed = await compressImageFile(file, 1440, 0.8);
+			if (!mountedRef.current) return;
 			setWallpaper(compressed);
 			refreshStorage();
 		} catch (error) {
+			if (!mountedRef.current) return;
 			setSettingsError(
 				error instanceof Error ? error.message : 'Could not apply custom wallpaper.'
 			);
@@ -194,6 +200,7 @@ export default function Settings() {
 	return (
 		<div className="settings-app @container w-full h-full overflow-hidden font-sans select-none">
 			<div
+				ref={setSettingsRootEl}
 				className={`relative w-full h-full flex flex-col @xl:flex-row overflow-hidden transition-colors duration-300 ${
 					darkMode
 						? 'bg-black @xl:bg-[#1e1e20] text-white'
@@ -256,10 +263,7 @@ export default function Settings() {
 					<div className="px-2.5 pb-2 shrink-0">
 						<button
 							type="button"
-							onClick={() => {
-								triggerHaptic('light');
-								setActivePane('account');
-							}}
+							onClick={() => handleSelectCategory('account')}
 							aria-current={activePane === 'account' ? 'page' : undefined}
 							className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[8px] text-left transition-colors active:scale-[0.99] ${
 								activePane === 'account'
@@ -369,15 +373,16 @@ export default function Settings() {
 							<div className="md:max-w-2xl md:mx-auto w-full">
 								<h1 className="text-ios-large-title mb-3">{MOBILE_PANE_TITLES[activePane]}</h1>
 
-								<div className="flex items-center rounded-[10px] px-2.5 h-9 bg-[#767680]/12 dark:bg-[#767680]/24">
+								<div className="flex items-center rounded-full px-3.5 h-[40px] bg-[#767680]/12 dark:bg-[#767680]/24">
 									<Search aria-hidden="true" size={16} className="text-[#8e8e93] mr-2 shrink-0" />
 									<input
-										type="text"
+										type="search"
+										autoComplete="off"
 										placeholder="Search"
 										aria-label="Search settings"
 										value={searchQuery}
 										onChange={e => setSearchQuery(e.target.value)}
-										className="flex-1 bg-transparent border-none outline-none text-[17px] placeholder-[#8e8e93] min-w-0"
+										className="flex-1 bg-transparent border-none outline-none text-[17px] placeholder-[#8e8e93] min-w-0 appearance-none [&::-webkit-search-cancel-button]:hidden"
 									/>
 									{searchQuery && (
 										<button
@@ -393,18 +398,14 @@ export default function Settings() {
 							</div>
 						</div>
 					) : (
-						<div
-							className={`@xl:hidden shrink-0 border-b backdrop-blur-xl ${
-								darkMode ? 'bg-[#1c1c1e]/92 border-white/10' : 'bg-[#f2f2f7]/92 border-black/[0.08]'
-							}`}
-						>
-							<div className="md:max-w-2xl md:mx-auto w-full relative flex items-center justify-center h-11 px-2">
+						<div className={`@xl:hidden shrink-0 pt-2 pb-1.5 px-3.5 ${theme.bg}`}>
+							<div className="md:max-w-2xl md:mx-auto w-full relative flex items-center justify-center h-[42px]">
 								<button
 									type="button"
 									onClick={handleMobileBack}
-									className="absolute left-2 inline-flex items-center gap-0.5 text-ios-blue text-[17px] leading-none font-normal active:opacity-60 py-2 pr-2"
+									className="ios-glass-pill absolute left-0 inline-flex items-center gap-0.5 h-[36px] pl-2 pr-3.5 rounded-full text-ios-blue text-[15px] leading-none font-semibold active:scale-95 transition-transform"
 								>
-									<ChevronLeft aria-hidden="true" size={22} strokeWidth={2.2} className="-mr-0.5" />
+									<ChevronLeft aria-hidden="true" size={18} strokeWidth={2.4} className="-ml-0.5" />
 									<span>{MOBILE_PANE_TITLES[parentPane]}</span>
 								</button>
 								<h1 className="text-[17px] font-semibold tracking-[-0.02em] truncate px-28 text-center">
@@ -420,12 +421,9 @@ export default function Settings() {
 							{activePane !== 'root' && (
 								<button
 									type="button"
-									onClick={() => {
-										triggerHaptic('light');
-										setActivePane('root');
-									}}
-									aria-label="Settings"
-									title="Back to Appearance"
+									onClick={handleMobileBack}
+									aria-label={MOBILE_PANE_TITLES[parentPane]}
+									title={`Back to ${MOBILE_PANE_TITLES[parentPane]}`}
 									className={`inline-flex items-center justify-center w-6 h-6 -ml-1 rounded-md transition-colors active:scale-[0.96] shrink-0 ${
 										darkMode
 											? 'text-white/50 hover:bg-white/10 hover:text-white/90'
@@ -554,6 +552,7 @@ export default function Settings() {
 										userAvatar={userAvatar}
 										passcodeEnabled={passcodeHash !== null}
 										reopenWindows={reopenWindows}
+										portalTarget={settingsRootEl}
 										onUpdateUserName={setUserName}
 										onUpdateUserAvatar={setUserAvatar}
 										onSetPasscode={setPasscode}
@@ -640,7 +639,7 @@ export default function Settings() {
 												<button
 													type="button"
 													onClick={() => handleSelectCategory('account')}
-													className="w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] md:w-full md:max-w-2xl mx-4 sm:mx-6 md:mx-auto mb-5 flex items-center gap-3.5 px-4 py-3 text-left rounded-[12px] bg-white dark:bg-[#1c1c1e] border border-black/[0.04] dark:border-white/[0.06] cursor-pointer active:scale-[0.99] transition-all"
+													className="w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] md:w-full md:max-w-2xl mx-4 sm:mx-6 md:mx-auto mb-5 flex items-center gap-3.5 px-4 py-3.5 text-left rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.04] dark:border-white/[0.06] cursor-pointer active:scale-[0.99] transition-all"
 												>
 													<div className="relative shrink-0">
 														<div className="w-[58px] h-[58px] rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-br from-ios-blue to-ios-indigo text-white text-[22px] font-semibold shadow-sm">

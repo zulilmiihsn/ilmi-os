@@ -350,7 +350,7 @@ export function ConversationListView({
 			</div>
 
 			{isEditing && (
-				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 select-none">
 					<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-5 flex items-center justify-between">
 						<button
 							type="button"

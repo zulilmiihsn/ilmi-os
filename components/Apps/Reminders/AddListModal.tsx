@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Check, List } from 'lucide-react';
 import { REMINDER_COLORS, REMINDER_COLOR_HEX, type ReminderColor } from './remindersStorage';
 
@@ -30,22 +30,37 @@ export function AddListModal({
 	onSubmit,
 }: AddListModalProps) {
 	const [closing, setClosing] = useState(false);
+	const closingRef = useRef(false);
 	const closeTimerRef = useRef<number | null>(null);
 
-	useEffect(() => {
-		return () => {
-			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
-		};
-	}, []);
-
-	const requestClose = () => {
-		if (closing) return;
+	const requestClose = useCallback(() => {
+		if (closingRef.current) return;
+		closingRef.current = true;
 		setClosing(true);
 		closeTimerRef.current = window.setTimeout(() => {
 			closeTimerRef.current = null;
 			onClose();
 		}, 190);
-	};
+	}, [onClose]);
+
+	useEffect(() => {
+		const frame = window.requestAnimationFrame(() => {
+			nameInputRef.current?.focus();
+		});
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				event.stopPropagation();
+				requestClose();
+			}
+		};
+		document.addEventListener('keydown', handleKeyDown);
+		return () => {
+			window.cancelAnimationFrame(frame);
+			document.removeEventListener('keydown', handleKeyDown);
+			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+		};
+	}, [nameInputRef, requestClose]);
 
 	return (
 		<div

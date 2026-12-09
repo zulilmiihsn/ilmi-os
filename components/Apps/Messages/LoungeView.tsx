@@ -88,9 +88,10 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 						type="button"
 						onClick={onBack}
 						aria-label="Back to messages"
-						className="@xl:hidden justify-self-start relative p-2 active:opacity-50 transition-all after:absolute after:-inset-2 after:content-['']"
+						className="@xl:hidden justify-self-start ios-glass-pill inline-flex items-center gap-0.5 h-[36px] pl-2 pr-3.5 rounded-full text-[15px] leading-none font-semibold text-ios-blue active:scale-95 transition-transform"
 					>
-						<ChevronLeft aria-hidden="true" className="w-[22px] h-[22px] text-ios-blue" />
+						<ChevronLeft aria-hidden="true" size={18} strokeWidth={2.4} className="-ml-0.5" />
+						<span aria-hidden="true">Back</span>
 					</button>
 					<div className="justify-self-center flex flex-col items-center gap-0.5 min-w-0 @xl:flex-row @xl:gap-2">
 						<span
@@ -324,7 +325,7 @@ export function LoungeView({ onBack, onStartDm }: LoungeViewProps) {
 
 				{/* Input bar */}
 				<div className="ios-floating-dock-inset pb-safe @xl:pb-3 shrink-0 px-3 pt-1.5 @xl:px-4 @xl:py-3 flex items-center gap-2">
-					<div className="pointer-events-auto ios-glass-pill @xl:bg-none! @xl:shadow-none! @xl:backdrop-blur-none! flex-1 flex items-center rounded-full pl-4 pr-1.5 py-1 @xl:pl-3.5 @xl:pr-1 @xl:py-0.5 @xl:border @xl:border-black/15! dark:@xl:border-white/20! @xl:bg-transparent! min-w-0">
+					<div className="pointer-events-auto ios-glass-pill @xl:bg-none @xl:shadow-none @xl:backdrop-blur-none flex-1 flex items-center rounded-full pl-4 pr-1.5 py-1 @xl:pl-3.5 @xl:pr-1 @xl:py-0.5 @xl:border @xl:border-black/15 dark:@xl:border-white/20 @xl:bg-transparent min-w-0">
 						<input
 							type="text"
 							value={draft}

@@ -521,7 +521,6 @@ export function WallpaperPaneView({
 							label="Custom"
 							active={true}
 							onClick={onPickCustomWallpaper}
-							darkMode={darkMode}
 						/>
 					)}
 					{wallpapers.map(wp => (
@@ -531,7 +530,6 @@ export function WallpaperPaneView({
 							label={wp.label}
 							active={wallpaper === wp.src}
 							onClick={() => onSelectWallpaper(wp.src)}
-							darkMode={darkMode}
 						/>
 					))}
 				</div>

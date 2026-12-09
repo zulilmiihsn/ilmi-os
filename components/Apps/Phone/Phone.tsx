@@ -330,7 +330,7 @@ export default function Phone() {
 							}`}
 						>
 							<div
-								className={`w-full flex items-center gap-0.5 p-0.5 rounded-[8px] ${
+								className={`w-full flex items-center gap-0.5 h-[28px] p-[3px] rounded-[9px] ${
 									darkMode ? 'bg-white/[0.07]' : 'bg-black/[0.06]'
 								}`}
 							>
@@ -347,7 +347,7 @@ export default function Phone() {
 												triggerHaptic('light');
 												setTab(id);
 											}}
-											className={`flex-1 min-w-0 px-1.5 py-1 rounded-[6px] text-[11px] font-medium truncate transition-all duration-150 active:scale-[0.98] ${
+											className={`flex-1 min-w-0 h-full px-1.5 flex items-center justify-center rounded-[6px] text-[11px] leading-none font-medium truncate transition-all duration-150 active:scale-[0.98] ${
 												active
 													? darkMode
 														? 'bg-[#3a3a3d] text-white shadow-xs'
@@ -421,11 +421,11 @@ export default function Phone() {
 					</div>
 				</div>
 
-				{/* iOS 26/27 Liquid Glass Floating Pill Tab Bar */}
+				{/* Liquid Glass floating pill tab bar */}
 				<div
 					role="tablist"
 					aria-label="Phone sections"
-					className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3 pt-1.5 select-none"
+					className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 select-none"
 				>
 					<div className="ios-glass-pill pointer-events-auto relative h-[58px] rounded-full p-1 grid grid-cols-5 items-center">
 						<span

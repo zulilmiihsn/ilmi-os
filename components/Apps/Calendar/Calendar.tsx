@@ -758,9 +758,9 @@ function Calendar() {
 					/>
 				)}
 
-				{/* iOS 26/27 Liquid Glass Floating Action Pill */}
-				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-40 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
-					<div className="ios-glass-pill pointer-events-auto relative h-[50px] rounded-full p-1 grid grid-cols-3 items-center text-ios-red">
+				{/* Liquid Glass floating action pill */}
+				<div className="@xl:hidden absolute bottom-0 inset-x-0 z-40 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 select-none">
+					<div className="ios-glass-pill pointer-events-auto relative h-[52px] rounded-full p-1 grid grid-cols-3 items-center text-ios-red">
 						<span
 							aria-hidden="true"
 							className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
@@ -776,7 +776,7 @@ function Calendar() {
 								scrollToToday();
 							}}
 							aria-current={!showCalendars && !showInbox ? 'page' : undefined}
-							className={`relative z-10 h-full rounded-full text-[15px] transition-colors duration-200 active:scale-[0.97] ${
+							className={`relative z-10 h-full flex items-center justify-center rounded-full text-[15px] leading-none transition-colors duration-200 active:scale-[0.97] ${
 								!showCalendars && !showInbox
 									? 'font-semibold text-ios-red'
 									: 'font-medium text-ios-red/80 hover:text-ios-red'
@@ -792,7 +792,7 @@ function Calendar() {
 								setShowCalendars(prev => !prev);
 							}}
 							aria-expanded={showCalendars}
-							className={`relative z-10 h-full rounded-full text-[15px] transition-colors duration-200 active:scale-[0.97] ${
+							className={`relative z-10 h-full flex items-center justify-center rounded-full text-[15px] leading-none transition-colors duration-200 active:scale-[0.97] ${
 								showCalendars
 									? 'font-semibold text-ios-red'
 									: 'font-medium text-ios-red/80 hover:text-ios-red'
@@ -808,7 +808,7 @@ function Calendar() {
 								setShowInbox(prev => !prev);
 							}}
 							aria-expanded={showInbox}
-							className={`relative z-10 h-full rounded-full text-[15px] transition-colors duration-200 active:scale-[0.97] ${
+							className={`relative z-10 h-full flex items-center justify-center rounded-full text-[15px] leading-none transition-colors duration-200 active:scale-[0.97] ${
 								showInbox
 									? 'font-semibold text-ios-red'
 									: 'font-medium text-ios-red/80 hover:text-ios-red'

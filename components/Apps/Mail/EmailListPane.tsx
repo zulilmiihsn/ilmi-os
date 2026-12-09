@@ -73,9 +73,9 @@ export default function EmailListPane({
 				<button
 					type="button"
 					onClick={onBack}
-					className="relative flex items-center text-ios-blue text-base font-normal active:opacity-50 transition-opacity after:absolute after:-inset-y-2.5 after:content-['']"
+					className="ios-glass-pill inline-flex items-center gap-0.5 h-[36px] pl-2 pr-3.5 rounded-full text-[15px] leading-none font-semibold text-ios-blue active:scale-95 transition-transform"
 				>
-					<ChevronLeft aria-hidden="true" size={18} className="mr-1.5" />
+					<ChevronLeft aria-hidden="true" size={18} strokeWidth={2.4} className="-ml-0.5" />
 					<span>Mailboxes</span>
 				</button>
 
@@ -206,8 +206,8 @@ export default function EmailListPane({
 				)}
 			</div>
 
-			{/* iOS 26/27 Liquid Glass Floating Bottom Toolbar */}
-			<div className="@2xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none">
+			{/* Liquid Glass Floating Bottom Toolbar */}
+			<div className="@2xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 select-none">
 				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full px-5 flex items-center justify-between text-black dark:text-white">
 					{isEditing ? (
 						<>

@@ -408,7 +408,7 @@ export default function ActivityMonitor() {
 						role="tablist"
 						aria-label="Activity Monitor views"
 						onKeyDown={handleTabKeyDown}
-						className="inline-flex items-center rounded-lg bg-black/[0.06] dark:bg-white/[0.08] p-0.5 min-w-0 max-w-full overflow-x-auto scrollbar-hide"
+						className="inline-flex items-center h-[28px] rounded-[9px] bg-black/[0.06] dark:bg-white/[0.08] p-[3px] min-w-0 max-w-full overflow-x-auto scrollbar-hide"
 					>
 						{TABS.map(tab => {
 							const isSelected = activeTab === tab.id;
@@ -425,7 +425,7 @@ export default function ActivityMonitor() {
 									aria-controls={`activity-panel-${tab.id}`}
 									tabIndex={isSelected ? 0 : -1}
 									onClick={() => handleTabChange(tab.id)}
-									className={`px-2 @md:px-3 py-1 rounded-[6px] text-[11px] @md:text-[12px] font-medium whitespace-nowrap shrink-0 transition-all active:scale-[0.98] ${
+									className={`h-full px-2 @md:px-3 inline-flex items-center justify-center rounded-[6px] text-[11px] @md:text-[12px] leading-none font-medium whitespace-nowrap shrink-0 transition-all active:scale-[0.98] ${
 										isSelected
 											? 'bg-white dark:bg-[#3a3a3e] text-gray-900 dark:text-white shadow-xs'
 											: 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'

@@ -8,7 +8,6 @@ type FilesTabId = 'recents' | 'shared' | 'browse';
 interface TabBarProps {
 	activeTab: FilesTabId;
 	onTabChange: (tab: FilesTabId) => void;
-	darkMode: boolean;
 	collapsed?: boolean;
 }
 
@@ -111,7 +110,7 @@ export default function TabBar({ activeTab, onTabChange, collapsed = false }: Ta
 			role="tablist"
 			aria-label="Files navigation"
 			data-collapsed={collapsed ? 'true' : 'false'}
-			className="absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 select-none"
+			className="absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 select-none"
 		>
 			<div
 				className={`ios-glass-pill pointer-events-auto relative mx-auto rounded-full p-1 grid grid-cols-3 items-center transition-[height,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -136,14 +135,14 @@ export default function TabBar({ activeTab, onTabChange, collapsed = false }: Ta
 								triggerHaptic('light');
 								onTabChange(tab.id);
 							}}
-							className={`relative z-10 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-colors duration-200 active:scale-95 ${
-								isActive ? 'text-ios-blue' : 'text-ios-gray'
-							}`}
+							className={`relative z-10 h-full rounded-full flex flex-col items-center justify-center transition-[color,gap] duration-200 active:scale-95 ${
+								collapsed ? 'gap-0' : 'gap-[2px]'
+							} ${isActive ? 'text-ios-blue' : 'text-ios-gray'}`}
 						>
 							{renderTabIcon(tab.id, isActive, recentsMaskId)}
 							<span
-								className={`text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
-									collapsed ? 'max-h-0 opacity-0' : 'max-h-[14px] opacity-100'
+								className={`block text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
+									collapsed ? 'max-h-0 opacity-0' : 'max-h-[12px] opacity-100'
 								}`}
 							>
 								{tab.label}

@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { AlertCircle, Check, ChevronLeft, Plus } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settings';
+import { triggerHaptic } from '@/utils/haptic';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import {
@@ -32,6 +33,8 @@ import {
 	type SelectedView,
 } from './remindersStorage';
 import { AddListModal } from './AddListModal';
+import { MobileSearchResults } from './MobileSearchResults';
+import { applyPendingCompletions } from './pendingCompletions';
 import { ReminderListSidebar, getSmartListMeta } from './ReminderListSidebar';
 import { ReminderRow } from './ReminderRow';
 import {
@@ -157,15 +160,13 @@ export default function Reminders() {
 		const timers = pendingTimersRef.current;
 		return () => {
 			if (timers.size === 0) return;
-			let latest = dataRef.current;
+			const pendingIds: string[] = [];
 			for (const [id, timer] of timers.entries()) {
 				window.clearTimeout(timer);
-				const item = latest.reminders.find(r => r.id === id);
-				if (item && !item.completed) {
-					latest = toggleReminderCompleted(latest, id);
-				}
+				pendingIds.push(id);
 			}
 			timers.clear();
+			const latest = applyPendingCompletions(dataRef.current, pendingIds);
 			if (!storageCorruptedRef.current) {
 				saveReminders(latest, { writeLocked: storageCorruptedRef.current });
 			}
@@ -182,29 +183,6 @@ export default function Reminders() {
 			setSelectedView({ type: 'smart', id: 'today' });
 		}
 	}, [data.lists, selectedView]);
-
-	// Escape to close + initial input focus for Add List modal
-	useEffect(() => {
-		if (!isAddListOpen) return;
-		const frame = window.requestAnimationFrame(() => {
-			addListNameInputRef.current?.focus();
-		});
-
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				event.preventDefault();
-				event.stopPropagation();
-				setAddListError(null);
-				setIsAddListOpen(false);
-			}
-		};
-
-		document.addEventListener('keydown', handleKeyDown);
-		return () => {
-			window.cancelAnimationFrame(frame);
-			document.removeEventListener('keydown', handleKeyDown);
-		};
-	}, [isAddListOpen]);
 
 	// Track whether the container is narrower than Tailwind @xl (36rem = 576px)
 	useEffect(() => {
@@ -309,9 +287,11 @@ export default function Reminders() {
 
 	const headerInfo = useMemo(() => {
 		if (searchQuery.trim().length > 0) {
+			const accent = darkMode ? '#0a84ff' : '#007aff';
 			return {
 				title: `Results for "${searchQuery.trim()}"`,
-				accent: darkMode ? '#0a84ff' : '#007aff',
+				accent,
+				fabBg: accent,
 				count: visibleReminders.length,
 			};
 		}
@@ -320,14 +300,17 @@ export default function Reminders() {
 			return {
 				title: meta.label,
 				accent: meta.accent,
+				fabBg: meta.fabBg,
 				count: smartCounts[selectedView.id],
 			};
 		}
 		const colorKey = activeList?.color ?? 'blue';
 		const palette = REMINDER_COLOR_HEX[colorKey];
+		const accent = darkMode ? palette.dark : palette.light;
 		return {
 			title: activeList?.name ?? 'Reminders',
-			accent: darkMode ? palette.dark : palette.light,
+			accent,
+			fabBg: accent,
 			count: activeList ? getListIncompleteCount(data.reminders, activeList.id) : 0,
 		};
 	}, [
@@ -343,17 +326,14 @@ export default function Reminders() {
 	const flushPendingCompletions = useCallback(() => {
 		const timers = pendingTimersRef.current;
 		if (timers.size === 0) return;
-		let latest = dataRef.current;
+		const pendingIds: string[] = [];
 		for (const [id, timer] of timers.entries()) {
 			window.clearTimeout(timer);
-			const item = latest.reminders.find(r => r.id === id);
-			if (item && !item.completed) {
-				latest = toggleReminderCompleted(latest, id);
-			}
+			pendingIds.push(id);
 		}
 		timers.clear();
 		setPendingCompleteIds(new Set());
-		commitData(latest);
+		commitData(applyPendingCompletions(dataRef.current, pendingIds));
 	}, [commitData]);
 
 	const openView = (nextView: SelectedView) => {
@@ -623,17 +603,10 @@ export default function Reminders() {
 					onToggleEditingLists={() => setIsEditingLists(prev => !prev)}
 					lists={data.lists}
 					reminders={data.reminders}
-					visibleReminders={visibleReminders}
-					listById={listById}
-					pendingCompleteIds={pendingCompleteIds}
 					selectedView={selectedView}
 					smartCounts={smartCounts}
-					viewCompletedCount={viewCompletedCount}
-					showCompleted={showCompleted}
-					onToggleShowCompleted={() => setShowCompleted(prev => !prev)}
 					today={today}
 					onOpenView={openView}
-					onToggleComplete={handleToggleComplete}
 					onDeleteList={handleDeleteList}
 					onMobileNewReminder={() => {
 						setIsEditingLists(false);
@@ -646,6 +619,23 @@ export default function Reminders() {
 						if (resetEditing) setIsEditingLists(false);
 						setIsAddListOpen(true);
 					}}
+					renderMobileSearchResults={closeMobileSearch => (
+						<MobileSearchResults
+							darkMode={darkMode}
+							visibleReminders={visibleReminders}
+							listById={listById}
+							pendingCompleteIds={pendingCompleteIds}
+							viewCompletedCount={viewCompletedCount}
+							showCompleted={showCompleted}
+							today={today}
+							onToggleShowCompleted={() => setShowCompleted(prev => !prev)}
+							onToggleComplete={handleToggleComplete}
+							onSelectResult={view => {
+								closeMobileSearch();
+								openView(view);
+							}}
+						/>
+					)}
 				/>
 
 				{/* Right Detail Pane */}
@@ -673,17 +663,18 @@ export default function Reminders() {
 							darkMode ? 'border-white/10' : 'border-black/[0.08]'
 						}`}
 					>
-						<div className="flex items-center justify-between gap-2 mb-1 @xl:hidden">
+						<div className="flex items-center justify-between gap-2 mb-2 @xl:hidden">
 							<button
 								type="button"
 								onClick={() => {
+									triggerHaptic('light');
 									setHasNavigated(true);
 									setMobileView('lists');
 									setSearchQuery('');
 								}}
-								className="inline-flex items-center gap-0.5 -ml-2 px-1.5 py-1 rounded-md text-[17px] font-normal text-ios-blue active:opacity-60 transition-opacity"
+								className="ios-glass-pill inline-flex items-center gap-0.5 h-[36px] pl-2 pr-3.5 rounded-full text-[15px] leading-none font-semibold text-ios-blue active:scale-95 transition-transform"
 							>
-								<ChevronLeft aria-hidden="true" size={22} strokeWidth={2.2} />
+								<ChevronLeft aria-hidden="true" size={18} strokeWidth={2.4} className="-ml-0.5" />
 								<span>Lists</span>
 							</button>
 						</div>
@@ -835,32 +826,25 @@ export default function Reminders() {
 						)}
 					</div>
 
-					{/* iOS 26/27 Liquid Glass Floating Bottom Pill */}
+					{/* Floating Bottom-Right Accent + FAB (consistent with Lists screen) */}
 					{canAddReminders && (
-						<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 pt-1.5 flex justify-start select-none">
-							<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full inline-flex items-center px-4 w-fit">
-								<button
-									type="button"
-									onClick={openNewReminderForm}
-									style={{ color: headerInfo.accent }}
-									className="inline-flex items-center gap-2 text-[17px] font-semibold transition-transform active:scale-[0.98]"
-								>
-									<span
-										style={{ backgroundColor: headerInfo.accent }}
-										className="w-6 h-6 rounded-full text-white flex items-center justify-center"
-									>
-										<Plus aria-hidden="true" size={15} strokeWidth={2.7} />
-									</span>
-									<span>New Reminder</span>
-								</button>
-							</div>
+						<div className="@xl:hidden absolute bottom-0 right-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe pr-5 pt-1.5 select-none">
+							<button
+								type="button"
+								onClick={openNewReminderForm}
+								aria-label="New Reminder"
+								style={{ backgroundColor: headerInfo.fabBg }}
+								className="pointer-events-auto w-[54px] h-[54px] rounded-full text-white flex items-center justify-center shadow-[0_10px_26px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] active:scale-90 transition-transform duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ios-blue"
+							>
+								<Plus aria-hidden="true" size={26} strokeWidth={2.5} />
+							</button>
 						</div>
 					)}
 				</main>
 			</div>
 
 			{/* Mobile iOS New Reminder Bottom Sheet */}
-			{isAddingReminder && canAddReminders && (
+			{isMobileAddSheetOpen && (
 				<MobileNewReminderSheet
 					{...sharedNewReminderProps}
 					sheetRef={mobileAddSheetRef}
@@ -869,7 +853,7 @@ export default function Reminders() {
 			)}
 
 			{/* Mobile iOS Edit Reminder Bottom Sheet */}
-			{editingId !== null && (
+			{isMobileEditSheetOpen && editingId !== null && (
 				<MobileEditReminderSheet
 					darkMode={darkMode}
 					today={today}

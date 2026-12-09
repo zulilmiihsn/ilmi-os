@@ -63,10 +63,10 @@ export function SafariToolbar({
 
 	return (
 		<div className="absolute bottom-0 inset-x-0 z-20 pointer-events-none shrink-0 order-last @xl:static @xl:inset-auto @xl:z-auto @xl:pointer-events-auto @xl:order-first flex flex-col bg-transparent @xl:border-b @xl:bg-[#f5f5f7]/90 @xl:dark:bg-[#1c1c1e]/90 @xl:border-black/10 @xl:dark:border-white/10">
-			<div className="pb-[max(env(safe-area-inset-bottom),22px)] px-3 pt-1.5 @xl:p-0 flex flex-col gap-2 @xl:flex-row @xl:items-center @xl:gap-2 @xl:px-3 @xl:py-2">
-				{/* Address pill: iOS 26/27 Liquid Glass floating pill on mobile, centered in desktop Safari bar */}
+			<div className="ios-floating-dock-inset pb-safe px-3.5 pt-1.5 @xl:p-0 flex flex-col gap-2 @xl:flex-row @xl:items-center @xl:gap-2 @xl:px-3 @xl:py-2">
+				{/* Address pill: Liquid Glass floating pill on mobile, centered in desktop Safari bar */}
 				<div className="pointer-events-auto shrink-0 @xl:p-0 @xl:order-2 @xl:flex-1 @xl:max-w-xl @xl:mx-auto flex items-center gap-2">
-					<div className="ios-glass-pill @xl:bg-none! @xl:backdrop-blur-none! @xl:shadow-none! flex-1 flex items-center rounded-full @xl:rounded-lg px-4 @xl:px-3 h-[46px] @xl:h-8 @xl:bg-white/95! @xl:dark:bg-[#2c2c2e]/95! @xl:border-black/10! @xl:dark:border-white/15! min-w-0">
+					<div className="ios-glass-pill @xl:bg-none @xl:backdrop-blur-none @xl:shadow-none flex-1 flex items-center rounded-full @xl:rounded-lg px-4 @xl:px-3 h-[46px] @xl:h-8 @xl:bg-white/95 @xl:dark:bg-[#2c2c2e]/95 @xl:border-black/10 @xl:dark:border-white/15 min-w-0">
 						{editing ? (
 							<>
 								<input
@@ -162,8 +162,8 @@ export function SafariToolbar({
 					)}
 				</div>
 
-				{/* Action controls: iOS 26/27 floating Liquid Glass pill on mobile, split left/right on macOS */}
-				<div className="ios-glass-pill pointer-events-auto shrink-0 h-[48px] rounded-full flex items-center justify-around px-3 @xl:contents">
+				{/* Action controls: floating Liquid Glass pill on mobile, split left/right on macOS */}
+				<div className="ios-glass-pill pointer-events-auto shrink-0 h-[52px] rounded-full flex items-center justify-around px-3 @xl:contents">
 					<div className="contents @xl:flex @xl:items-center @xl:gap-0.5 @xl:order-1">
 						<button
 							type="button"

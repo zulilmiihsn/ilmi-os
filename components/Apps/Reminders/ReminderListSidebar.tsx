@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
 	AlertCircle,
 	Calendar,
@@ -10,7 +10,9 @@ import {
 	Flag,
 	Inbox,
 	List,
+	ListTodo,
 	Minus,
+	MoreHorizontal,
 	Plus,
 	Search,
 	Trash2,
@@ -18,11 +20,7 @@ import {
 } from 'lucide-react';
 import {
 	REMINDER_COLOR_HEX,
-	formatDueDateLabel,
-	formatDueTimeLabel,
 	getListIncompleteCount,
-	getPrioritySymbol,
-	isReminderOverdue,
 	type ReminderItem,
 	type ReminderList,
 	type SelectedView,
@@ -33,37 +31,57 @@ import {
 export function getSmartListMeta(
 	id: SmartListId,
 	darkMode: boolean
-): { label: string; accent: string; badgeBg: string } {
+): { label: string; accent: string; badgeBg: string; fabBg: string; cardGradient: string } {
 	switch (id) {
 		case 'today':
 			return {
 				label: 'Today',
 				accent: darkMode ? '#0a84ff' : '#007aff',
 				badgeBg: darkMode ? '#0a84ff' : '#007aff',
+				fabBg: darkMode ? '#0a84ff' : '#007aff',
+				cardGradient: darkMode
+					? 'linear-gradient(145deg, #4f9eff 0%, #2478ed 50%, #155dc8 100%)'
+					: 'linear-gradient(145deg, #6db8ff 0%, #3d8ef8 50%, #1e74f0 100%)',
 			};
 		case 'scheduled':
 			return {
 				label: 'Scheduled',
 				accent: darkMode ? '#ff453a' : '#ff3b30',
 				badgeBg: darkMode ? '#ff453a' : '#ff3b30',
+				fabBg: darkMode ? '#ff453a' : '#ff3b30',
+				cardGradient: darkMode
+					? 'linear-gradient(145deg, #e57a74 0%, #d4554f 50%, #bd3f39 100%)'
+					: 'linear-gradient(145deg, #f39a94 0%, #e56c65 50%, #d84f49 100%)',
 			};
 		case 'all':
 			return {
 				label: 'All',
 				accent: darkMode ? '#e5e5ea' : '#2c2c2e',
 				badgeBg: darkMode ? '#52525b' : '#3a3a3c',
+				fabBg: darkMode ? '#52525b' : '#3a3a3c',
+				cardGradient: darkMode
+					? 'linear-gradient(145deg, #525359 0%, #313237 52%, #1f2024 100%)'
+					: 'linear-gradient(145deg, #626369 0%, #3a3b40 52%, #242529 100%)',
 			};
 		case 'flagged':
 			return {
 				label: 'Flagged',
 				accent: darkMode ? '#ff9f0a' : '#ff9500',
 				badgeBg: darkMode ? '#ff9f0a' : '#ff9500',
+				fabBg: darkMode ? '#ff9f0a' : '#ff9500',
+				cardGradient: darkMode
+					? 'linear-gradient(145deg, #e8b85a 0%, #d9992e 50%, #c27e16 100%)'
+					: 'linear-gradient(145deg, #f8d07c 0%, #efb146 50%, #e29522 100%)',
 			};
 		case 'completed':
 			return {
 				label: 'Completed',
 				accent: darkMode ? '#98989d' : '#636366',
 				badgeBg: darkMode ? '#636366' : '#636366',
+				fabBg: darkMode ? '#636366' : '#636366',
+				cardGradient: darkMode
+					? 'linear-gradient(145deg, #828891 0%, #646a73 52%, #50555d 100%)'
+					: 'linear-gradient(145deg, #adb3bc 0%, #8e959f 52%, #787f89 100%)',
 			};
 	}
 }
@@ -80,20 +98,14 @@ export interface ReminderListSidebarProps {
 	onToggleEditingLists: () => void;
 	lists: ReminderList[];
 	reminders: ReminderItem[];
-	visibleReminders: ReminderItem[];
-	listById: Map<string, ReminderList>;
-	pendingCompleteIds: Set<string>;
 	selectedView: SelectedView;
 	smartCounts: SmartListCounts;
-	viewCompletedCount: number;
-	showCompleted: boolean;
-	onToggleShowCompleted: () => void;
 	today: string;
 	onOpenView: (view: SelectedView) => void;
-	onToggleComplete: (id: string) => void;
 	onDeleteList: (listId: string) => void;
 	onMobileNewReminder: () => void;
 	onOpenAddList: (resetEditing?: boolean) => void;
+	renderMobileSearchResults: (onCloseSearch: () => void) => ReactNode;
 }
 
 export function ReminderListSidebar({
@@ -108,21 +120,20 @@ export function ReminderListSidebar({
 	onToggleEditingLists,
 	lists,
 	reminders,
-	visibleReminders,
-	listById,
-	pendingCompleteIds,
 	selectedView,
 	smartCounts,
-	viewCompletedCount,
-	showCompleted,
-	onToggleShowCompleted,
 	today,
 	onOpenView,
-	onToggleComplete,
 	onDeleteList,
 	onMobileNewReminder,
 	onOpenAddList,
+	renderMobileSearchResults,
 }: ReminderListSidebarProps) {
+	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+	const mobileSearchInputRef = useRef<HTMLInputElement>(null);
+	const isMobileSearchVisible = mobileSearchOpen || hasSearch;
+	const todayDayNumber = Number(today.split('-')[2]) || new Date().getDate();
+
 	const smartTiles: ReadonlyArray<{
 		id: Exclude<SmartListId, 'completed'>;
 		icon: typeof Calendar;
@@ -159,27 +170,59 @@ export function ReminderListSidebar({
 				</div>
 			)}
 
-			{/* Mobile iOS 18 Top Header with Edit / Done */}
-			{!hasSearch && (
-				<div className="flex @xl:hidden items-center justify-end px-4 pt-2.5 pb-0.5 shrink-0">
-					<button
-						type="button"
-						onClick={onToggleEditingLists}
-						disabled={!isEditingLists && lists.length <= 1}
-						className={`text-[17px] text-ios-blue active:opacity-60 transition-opacity disabled:opacity-40 ${
-							isEditingLists ? 'font-semibold' : 'font-normal'
-						}`}
-					>
-						{isEditingLists ? 'Done' : 'Edit'}
-					</button>
+			{/* Top-Right Floating Liquid Glass Action Capsule (Search · Add List · More/Edit) */}
+			{!isMobileSearchVisible && (
+				<div className="flex @xl:hidden items-center justify-end px-4 pt-2.5 pb-1.5 shrink-0">
+					{isEditingLists ? (
+						<button
+							type="button"
+							onClick={onToggleEditingLists}
+							className="ios-glass-pill inline-flex items-center justify-center h-[38px] px-4 rounded-full text-[15px] leading-none font-semibold text-ios-blue active:scale-95 transition-transform"
+						>
+							Done
+						</button>
+					) : (
+						<div className="ios-glass-pill inline-flex items-center h-[40px] px-1.5 gap-0.5 rounded-full">
+							<button
+								type="button"
+								onClick={() => {
+									setMobileSearchOpen(true);
+									requestAnimationFrame(() => mobileSearchInputRef.current?.focus());
+								}}
+								aria-label="Search reminders"
+								className="w-9 h-8 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white active:scale-90 transition-transform"
+							>
+								<Search aria-hidden="true" size={18} strokeWidth={2} />
+							</button>
+							<button
+								type="button"
+								onClick={() => onOpenAddList(true)}
+								aria-label="Add List"
+								className="w-9 h-8 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white active:scale-90 transition-transform"
+							>
+								<ListTodo aria-hidden="true" size={18} strokeWidth={1.9} />
+							</button>
+							<button
+								type="button"
+								onClick={onToggleEditingLists}
+								disabled={lists.length <= 1}
+								aria-label="Edit lists"
+								className="w-9 h-8 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white active:scale-90 transition-transform disabled:opacity-35"
+							>
+								<MoreHorizontal aria-hidden="true" size={18} strokeWidth={2.1} />
+							</button>
+						</div>
+					)}
 				</div>
 			)}
 
-			{/* Compact Search Bar */}
-			<div className="px-4 @xl:px-3 pt-2 @xl:pt-3 pb-2 shrink-0">
+			{/* Search Bar (always visible on Desktop @xl+; slides open on Mobile when Search icon tapped) */}
+			<div
+				className={`${isMobileSearchVisible ? 'block' : 'hidden @xl:block'} px-4 @xl:px-3 pt-2 @xl:pt-3 pb-2 shrink-0`}
+			>
 				<div className="flex items-center gap-2">
 					<div
-						className={`relative flex-1 flex items-center rounded-[10px] @xl:rounded-lg px-2.5 h-9 @xl:h-8 transition-colors ${
+						className={`relative flex-1 flex items-center rounded-full @xl:rounded-lg px-3 @xl:px-2.5 h-10 @xl:h-8 transition-colors ${
 							darkMode
 								? 'bg-[#767680]/24 @xl:bg-white/[0.08] @xl:focus-within:bg-white/[0.12]'
 								: 'bg-[#767680]/12 @xl:bg-black/[0.06] @xl:focus-within:bg-black/[0.09]'
@@ -195,6 +238,7 @@ export function ReminderListSidebar({
 							}
 						/>
 						<input
+							ref={mobileSearchInputRef}
 							type="search"
 							autoComplete="off"
 							value={searchQuery}
@@ -212,7 +256,7 @@ export function ReminderListSidebar({
 								type="button"
 								onClick={() => onSearchQueryChange('')}
 								aria-label="Clear search"
-								className={`absolute right-2 p-0.5 rounded-full transition-colors after:absolute after:-inset-2 after:content-[''] ${
+								className={`absolute right-2.5 @xl:right-2 p-0.5 rounded-full transition-colors after:absolute after:-inset-2 after:content-[''] ${
 									darkMode
 										? 'text-[#ebebf5]/60 @xl:text-[#98989d] hover:text-white'
 										: 'text-[#3c3c43]/60 @xl:text-[#8e8e93] hover:text-[#1d1d1f]'
@@ -222,11 +266,14 @@ export function ReminderListSidebar({
 							</button>
 						)}
 					</div>
-					{searchQuery.length > 0 && (
+					{isMobileSearchVisible && (
 						<button
 							type="button"
-							onClick={() => onSearchQueryChange('')}
-							className="@xl:hidden shrink-0 text-[17px] font-normal text-ios-blue active:opacity-60 transition-opacity"
+							onClick={() => {
+								onSearchQueryChange('');
+								setMobileSearchOpen(false);
+							}}
+							className="@xl:hidden shrink-0 text-[16px] font-medium text-ios-blue active:opacity-60 transition-opacity"
 						>
 							Cancel
 						</button>
@@ -236,200 +283,10 @@ export function ReminderListSidebar({
 
 			{/* Scrollable Smart Lists, Custom Lists & Inline Mobile Search Results */}
 			<div className="flex-1 overflow-y-auto px-4 @xl:px-3 pb-24 @xl:pb-3">
-				{hasSearch && (
-					<div className="@xl:hidden pt-1 space-y-2.5">
-						<div className="flex items-center justify-between px-1">
-							<h2
-								className={`text-xs font-semibold uppercase tracking-wider ${
-									darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'
-								}`}
-							>
-								{visibleReminders.length} {visibleReminders.length === 1 ? 'Result' : 'Results'}
-							</h2>
-							{(viewCompletedCount > 0 || showCompleted) && (
-								<button
-									type="button"
-									onClick={onToggleShowCompleted}
-									aria-pressed={showCompleted}
-									className="text-xs font-medium text-ios-blue active:opacity-60"
-								>
-									{showCompleted ? 'Hide Completed' : `Show Completed (${viewCompletedCount})`}
-								</button>
-							)}
-						</div>
+				{hasSearch && renderMobileSearchResults(() => setMobileSearchOpen(false))}
 
-						{visibleReminders.length === 0 ? (
-							<div
-								className={`rounded-xl px-5 py-10 text-center ${
-									darkMode ? 'bg-[#1c1c1e]' : 'bg-white'
-								}`}
-							>
-								<p
-									className={`text-sm font-semibold ${
-										darkMode ? 'text-[#c7c7cc]' : 'text-[#48484a]'
-									}`}
-								>
-									No Matching Reminders
-								</p>
-								<p className={`mt-1 text-xs ${darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'}`}>
-									Try a different keyword or clear the search filter.
-								</p>
-							</div>
-						) : (
-							<ul
-								role="list"
-								className={`rounded-xl overflow-hidden divide-y ${
-									darkMode
-										? 'bg-[#1c1c1e] divide-white/[0.08]'
-										: 'bg-white divide-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-								}`}
-							>
-								{visibleReminders.map(item => {
-									const ownerList = listById.get(item.listId);
-									const listPalette = REMINDER_COLOR_HEX[ownerList?.color ?? 'blue'];
-									const itemAccent = darkMode ? listPalette.dark : listPalette.light;
-									const isPendingComplete = pendingCompleteIds.has(item.id);
-									const isVisuallyCompleted = item.completed || isPendingComplete;
-									const overdue = isReminderOverdue(
-										item.dueDate,
-										isVisuallyCompleted,
-										today,
-										item.dueTime
-									);
-									const prioritySymbol = getPrioritySymbol(item.priority);
-
-									return (
-										<li
-											key={item.id}
-											className={`flex items-start gap-3 px-3.5 py-2.5 transition-opacity ${
-												isPendingComplete ? 'opacity-55' : 'opacity-100'
-											}`}
-										>
-											<button
-												type="button"
-												role="checkbox"
-												aria-checked={isVisuallyCompleted}
-												aria-label={
-													isPendingComplete
-														? `Undo completing "${item.title}"`
-														: item.completed
-															? `Mark "${item.title}" as incomplete`
-															: `Mark "${item.title}" as completed`
-												}
-												onClick={() => onToggleComplete(item.id)}
-												style={
-													isVisuallyCompleted
-														? {
-																backgroundColor: itemAccent,
-																borderColor: itemAccent,
-															}
-														: {
-																borderColor: darkMode ? '#636366' : '#c7c7cc',
-															}
-												}
-												className="mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all active:scale-90"
-											>
-												{isVisuallyCompleted && (
-													<Check
-														aria-hidden="true"
-														size={12}
-														strokeWidth={3}
-														className="text-white"
-													/>
-												)}
-											</button>
-
-											<button
-												type="button"
-												onClick={() => {
-													if (ownerList) {
-														onOpenView({ type: 'list', id: ownerList.id });
-													} else {
-														onOpenView({ type: 'smart', id: 'all' });
-													}
-												}}
-												className="flex-1 min-w-0 text-left active:opacity-70 transition-opacity"
-											>
-												<p className="text-[15px] leading-snug break-words">
-													{prioritySymbol && (
-														<span
-															style={{ color: itemAccent }}
-															className="font-bold tracking-tight mr-1.5"
-														>
-															{prioritySymbol}
-														</span>
-													)}
-													<span
-														className={`font-medium ${
-															isVisuallyCompleted
-																? 'line-through text-[#8e8e93]'
-																: darkMode
-																	? 'text-[#f5f5f7]'
-																	: 'text-[#1d1d1f]'
-														}`}
-													>
-														{item.title}
-													</span>
-												</p>
-												{item.notes.length > 0 && (
-													<p
-														className={`mt-0.5 text-xs line-clamp-2 break-words ${
-															darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'
-														}`}
-													>
-														{item.notes}
-													</p>
-												)}
-												<div className="mt-1 flex flex-wrap items-center gap-2">
-													{item.dueDate !== null && (
-														<span
-															className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-																overdue
-																	? 'text-[#ff3b30] dark:text-[#ff453a]'
-																	: darkMode
-																		? 'text-[#8e8e93]'
-																		: 'text-[#6e6e73]'
-															}`}
-														>
-															<Calendar aria-hidden="true" size={11} />
-															<span>
-																{formatDueDateLabel(item.dueDate, today)}
-																{item.dueTime ? `, ${formatDueTimeLabel(item.dueTime)}` : ''}
-															</span>
-														</span>
-													)}
-													{ownerList && (
-														<span
-															className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-																darkMode ? 'text-[#8e8e93]' : 'text-[#6e6e73]'
-															}`}
-														>
-															<span
-																aria-hidden="true"
-																style={{ backgroundColor: itemAccent }}
-																className="w-2 h-2 rounded-full shrink-0"
-															/>
-															<span>{ownerList.name}</span>
-														</span>
-													)}
-												</div>
-											</button>
-
-											<ChevronRight
-												aria-hidden="true"
-												size={15}
-												className="mt-1 shrink-0 text-[#c7c7cc] dark:text-[#48484a]"
-											/>
-										</li>
-									);
-								})}
-							</ul>
-						)}
-					</div>
-				)}
-
-				<div className={`${hasSearch ? 'hidden @xl:block' : 'block'} space-y-4`}>
-					{/* 2x2 Smart List Tiles */}
+				<div className={`${hasSearch ? 'hidden @xl:block' : 'block'} space-y-5 @xl:space-y-4`}>
+					{/* Vibrant Full-Color Smart List Cards (Mobile) + Classic Compact Bento (Desktop) */}
 					<div className="grid grid-cols-2 gap-3 @xl:gap-2.5 pt-1">
 						{smartTiles.map(tile => {
 							const Icon = tile.icon;
@@ -446,47 +303,68 @@ export function ReminderListSidebar({
 									style={
 										{
 											'--tile-accent': meta.badgeBg,
+											'--tile-gradient': meta.cardGradient,
 										} as CSSProperties
 									}
-									className={`group flex flex-col justify-between rounded-xl p-3 @xl:p-2.5 text-left transition-all duration-150 active:scale-[0.98] ${
+									className={`group relative overflow-hidden flex flex-col justify-between min-h-[72px] @xl:min-h-0 rounded-[18px] @xl:rounded-xl p-3 @xl:p-2.5 text-left transition-all duration-150 active:scale-[0.97] [background:var(--tile-gradient)] text-white shadow-[0_6px_18px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.28)] @xl:shadow-none ${
 										isSelected
-											? `${
-													darkMode
-														? 'bg-[#1c1c1e] text-[#f5f5f7]'
-														: 'bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
-												} @xl:bg-[var(--tile-accent)] @xl:text-white @xl:shadow-sm`
+											? '@xl:[background:var(--tile-accent)] @xl:text-white @xl:shadow-sm'
 											: darkMode
-												? 'bg-[#1c1c1e] @xl:bg-[#252528] hover:bg-[#2c2c30] text-[#f5f5f7]'
-												: 'bg-white hover:bg-black/[0.02] text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
+												? '@xl:[background:#252528] @xl:hover:[background:#2c2c30] @xl:text-[#f5f5f7]'
+												: '@xl:[background:#ffffff] @xl:hover:[background:rgba(0,0,0,0.02)] @xl:text-[#1d1d1f] @xl:shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
 									}`}
 								>
-									<div className="flex items-center justify-between w-full mb-2">
+									{/* Soft luminous top-left specular bloom on mobile colored cards */}
+									<span
+										aria-hidden="true"
+										className="@xl:hidden pointer-events-none absolute -top-6 -left-6 w-28 h-28 rounded-full bg-white/20 blur-xl"
+									/>
+									<div className="relative z-10 flex items-center justify-between w-full mb-1.5 @xl:mb-2">
+										{/* Mobile: direct crisp white glyph; Desktop: colored circular badge */}
 										<span
-											className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors bg-[var(--tile-accent)] text-white ${
+											className={`w-7 h-7 flex items-center justify-center shrink-0 transition-colors rounded-none bg-transparent text-white @xl:rounded-full @xl:bg-[var(--tile-accent)] @xl:text-white ${
 												isSelected ? '@xl:bg-white @xl:text-[var(--tile-accent)]' : ''
 											}`}
 										>
-											<Icon aria-hidden="true" size={14} strokeWidth={2.2} />
+											{tile.id === 'today' ? (
+												<span className="relative inline-flex items-center justify-center">
+													<Calendar
+														aria-hidden="true"
+														className="w-[22px] h-[22px] @xl:w-3.5 @xl:h-3.5"
+														strokeWidth={2}
+													/>
+													<span className="@xl:hidden absolute top-[7px] text-[8.5px] font-bold leading-none tabular-nums">
+														{todayDayNumber}
+													</span>
+												</span>
+											) : (
+												<Icon
+													aria-hidden="true"
+													className="w-[22px] h-[22px] @xl:w-3.5 @xl:h-3.5"
+													strokeWidth={2}
+													fill={tile.id === 'flagged' ? 'currentColor' : 'none'}
+												/>
+											)}
 										</span>
 										<span
-											className={`text-[24px] @xl:text-[21px] font-bold leading-none tabular-nums ${
+											className={`text-[26px] @xl:text-[21px] font-bold leading-none tabular-nums text-white ${
 												isSelected
-													? `${darkMode ? 'text-[#f5f5f7]' : 'text-[#1d1d1f]'} @xl:text-white`
+													? '@xl:text-white'
 													: darkMode
-														? 'text-[#f5f5f7]'
-														: 'text-[#1d1d1f]'
+														? '@xl:text-[#f5f5f7]'
+														: '@xl:text-[#1d1d1f]'
 											}`}
 										>
 											{tile.count}
 										</span>
 									</div>
 									<span
-										className={`text-[14px] @xl:text-xs font-semibold truncate ${
+										className={`relative z-10 text-[15px] @xl:text-xs font-semibold truncate text-white/95 ${
 											isSelected
-												? `${darkMode ? 'text-[#a1a1a6]' : 'text-[#6e6e73]'} @xl:text-white`
+												? '@xl:text-white'
 												: darkMode
-													? 'text-[#a1a1a6]'
-													: 'text-[#6e6e73]'
+													? '@xl:text-[#a1a1a6]'
+													: '@xl:text-[#6e6e73]'
 										}`}
 									>
 										{meta.label}
@@ -494,9 +372,34 @@ export function ReminderListSidebar({
 								</button>
 							);
 						})}
+
+						{/* Mobile 5th Smart Card (Completed) sits inside the 2-column grid */}
+						<button
+							type="button"
+							onClick={() => onOpenView({ type: 'smart', id: 'completed' })}
+							aria-pressed={isCompletedSelected}
+							style={{ background: completedMeta.cardGradient }}
+							className="@xl:hidden relative overflow-hidden flex flex-col justify-between min-h-[72px] rounded-[18px] p-3 text-left text-white shadow-[0_6px_18px_rgba(0,0,0,0.1),inset_0_1px_0_rgba(255,255,255,0.28)] transition-transform duration-150 active:scale-[0.97]"
+						>
+							<span
+								aria-hidden="true"
+								className="pointer-events-none absolute -top-6 -left-6 w-28 h-28 rounded-full bg-white/20 blur-xl"
+							/>
+							<div className="relative z-10 flex items-center justify-between w-full mb-1.5">
+								<span className="w-7 h-7 flex items-center justify-center shrink-0 text-white">
+									<Check aria-hidden="true" size={23} strokeWidth={2.5} />
+								</span>
+								<span className="text-[26px] font-bold leading-none tabular-nums text-white">
+									{smartCounts.completed}
+								</span>
+							</div>
+							<span className="relative z-10 text-[15px] font-semibold truncate text-white/95">
+								Completed
+							</span>
+						</button>
 					</div>
 
-					{/* Completed Tile Row */}
+					{/* Desktop macOS Completed Tile Row */}
 					<button
 						type="button"
 						onClick={() => onOpenView({ type: 'smart', id: 'completed' })}
@@ -506,30 +409,26 @@ export function ReminderListSidebar({
 								'--tile-accent': completedMeta.badgeBg,
 							} as CSSProperties
 						}
-						className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 @xl:px-2.5 @xl:py-2 transition-all duration-150 active:scale-[0.98] ${
+						className={`hidden @xl:flex w-full items-center justify-between rounded-xl px-2.5 py-2 transition-all duration-150 active:scale-[0.98] ${
 							isCompletedSelected
-								? `${
-										darkMode
-											? 'bg-[#1c1c1e] text-[#f5f5f7]'
-											: 'bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
-									} @xl:bg-[var(--tile-accent)] @xl:text-white @xl:shadow-sm`
+								? 'bg-[var(--tile-accent)] text-white shadow-sm'
 								: darkMode
-									? 'bg-[#1c1c1e] @xl:bg-[#252528] hover:bg-[#2c2c30] text-[#f5f5f7]'
+									? 'bg-[#252528] hover:bg-[#2c2c30] text-[#f5f5f7]'
 									: 'bg-white hover:bg-black/[0.02] text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
 						}`}
 					>
 						<div className="flex items-center gap-2.5 min-w-0">
 							<span
 								className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-[var(--tile-accent)] text-white ${
-									isCompletedSelected ? '@xl:bg-white @xl:text-[var(--tile-accent)]' : ''
+									isCompletedSelected ? 'bg-white text-[var(--tile-accent)]' : ''
 								}`}
 							>
 								<Check aria-hidden="true" size={14} strokeWidth={2.5} />
 							</span>
 							<span
-								className={`text-[15px] @xl:text-xs font-semibold truncate ${
+								className={`text-xs font-semibold truncate ${
 									isCompletedSelected
-										? `${darkMode ? 'text-[#a1a1a6]' : 'text-[#6e6e73]'} @xl:text-white`
+										? 'text-white'
 										: darkMode
 											? 'text-[#a1a1a6]'
 											: 'text-[#6e6e73]'
@@ -539,12 +438,8 @@ export function ReminderListSidebar({
 							</span>
 						</div>
 						<span
-							className={`text-[17px] @xl:text-[15px] font-bold tabular-nums ${
-								isCompletedSelected
-									? `${darkMode ? 'text-[#f5f5f7]' : 'text-[#1d1d1f]'} @xl:text-white`
-									: darkMode
-										? 'text-[#f5f5f7]'
-										: 'text-[#1d1d1f]'
+							className={`text-[15px] font-bold tabular-nums ${
+								isCompletedSelected ? 'text-white' : darkMode ? 'text-[#f5f5f7]' : 'text-[#1d1d1f]'
 							}`}
 						>
 							{smartCounts.completed}
@@ -553,9 +448,9 @@ export function ReminderListSidebar({
 
 					{/* MY LISTS Section */}
 					<div>
-						<div className="px-1.5 mb-2 @xl:mb-1.5 flex items-center justify-between">
+						<div className="px-1.5 mb-2.5 @xl:mb-1.5 flex items-center justify-between">
 							<h2
-								className={`text-[19px] font-bold tracking-tight @xl:text-[11px] @xl:font-semibold @xl:tracking-wider @xl:uppercase ${
+								className={`text-[20px] font-bold tracking-tight @xl:text-[11px] @xl:font-semibold @xl:tracking-wider @xl:uppercase ${
 									darkMode
 										? 'text-[#f5f5f7] @xl:text-[#8e8e93]'
 										: 'text-[#1d1d1f] @xl:text-[#6e6e73]'
@@ -566,8 +461,8 @@ export function ReminderListSidebar({
 						</div>
 						<ul
 							role="list"
-							className={`rounded-xl overflow-hidden @xl:rounded-none @xl:overflow-visible @xl:space-y-0.5 @xl:bg-transparent @xl:shadow-none ${
-								darkMode ? 'bg-[#1c1c1e]' : 'bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
+							className={`rounded-[22px] overflow-hidden @xl:rounded-none @xl:overflow-visible @xl:space-y-0.5 @xl:bg-transparent @xl:shadow-none ${
+								darkMode ? 'bg-[#1c1c1e]' : 'bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)]'
 							}`}
 						>
 							{lists.map((list, idx) => {
@@ -583,7 +478,7 @@ export function ReminderListSidebar({
 										{!isLastList && (
 											<span
 												aria-hidden="true"
-												className={`@xl:hidden pointer-events-none absolute bottom-0 right-0 left-[54px] h-px ${
+												className={`@xl:hidden pointer-events-none absolute bottom-0 right-0 left-[60px] h-px ${
 													darkMode ? 'bg-white/[0.08]' : 'bg-black/[0.08]'
 												}`}
 											/>
@@ -607,7 +502,7 @@ export function ReminderListSidebar({
 													'--list-accent': colorHex,
 												} as CSSProperties
 											}
-											className={`flex-1 flex items-center justify-between gap-2 px-3.5 py-2.5 @xl:rounded-lg @xl:px-2 @xl:py-1.5 text-left transition-colors active:opacity-70 @xl:active:opacity-100 @xl:active:scale-[0.98] min-w-0 ${
+											className={`flex-1 flex items-center justify-between gap-2 px-4 py-3.5 @xl:rounded-lg @xl:px-2 @xl:py-1.5 text-left transition-colors active:opacity-70 @xl:active:opacity-100 @xl:active:scale-[0.98] min-w-0 ${
 												isSelected
 													? darkMode
 														? 'text-[#f5f5f7] @xl:bg-[#0a84ff] @xl:text-white'
@@ -619,11 +514,15 @@ export function ReminderListSidebar({
 										>
 											<div className="flex items-center gap-3 @xl:gap-2.5 min-w-0">
 												<span
-													className={`w-7 h-7 @xl:w-6 @xl:h-6 rounded-full flex items-center justify-center shrink-0 bg-[var(--list-accent)] text-white ${
+													className={`w-8 h-8 @xl:w-6 @xl:h-6 rounded-full flex items-center justify-center shrink-0 bg-[var(--list-accent)] text-white ${
 														isSelected ? '@xl:bg-white @xl:text-[var(--list-accent)]' : ''
 													}`}
 												>
-													<List aria-hidden="true" size={14} strokeWidth={2.2} />
+													<List
+														aria-hidden="true"
+														className="w-4 h-4 @xl:w-3.5 @xl:h-3.5"
+														strokeWidth={2.2}
+													/>
 												</span>
 												<span className="text-[16px] @xl:text-[13px] font-normal @xl:font-medium truncate">
 													{list.name}
@@ -666,27 +565,16 @@ export function ReminderListSidebar({
 				</div>
 			</div>
 
-			{/* iOS 26/27 Liquid Glass Floating Lists Pill Bar */}
-			<div className="flex @xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe flex-col px-4 pt-1.5 select-none">
-				<div className="ios-glass-pill pointer-events-auto h-[52px] rounded-full flex items-center justify-between px-4 gap-3">
-					<button
-						type="button"
-						onClick={onMobileNewReminder}
-						className="inline-flex items-center gap-2 text-[17px] font-semibold text-ios-blue active:opacity-60 transition-opacity"
-					>
-						<span className="w-6 h-6 rounded-full bg-ios-blue text-white flex items-center justify-center">
-							<Plus aria-hidden="true" size={15} strokeWidth={2.7} />
-						</span>
-						<span>New Reminder</span>
-					</button>
-					<button
-						type="button"
-						onClick={() => onOpenAddList(true)}
-						className="text-[17px] font-normal text-ios-blue active:opacity-60 transition-opacity"
-					>
-						Add List
-					</button>
-				</div>
+			{/* Floating Bottom-Right Blue + FAB (New Reminder) */}
+			<div className="flex @xl:hidden absolute bottom-0 right-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe pr-5 pt-1.5 select-none">
+				<button
+					type="button"
+					onClick={onMobileNewReminder}
+					aria-label="New Reminder"
+					className="pointer-events-auto w-[54px] h-[54px] rounded-full bg-ios-blue text-white flex items-center justify-center shadow-[0_10px_26px_rgba(0,122,255,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] active:scale-90 transition-transform duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ios-blue"
+				>
+					<Plus aria-hidden="true" size={26} strokeWidth={2.5} />
+				</button>
 			</div>
 
 			{/* Desktop macOS Sidebar Footer */}
