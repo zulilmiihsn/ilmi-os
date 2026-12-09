@@ -28,6 +28,7 @@ import {
 	formatBackupFilename,
 	importOsBackup,
 } from '@/utils/osBackup';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { ListItem, Section, SETTINGS_THEME, Toggle } from './SettingsPrimitives';
@@ -384,6 +385,7 @@ export function TimeMachineResetSection({
 		needsReload?: boolean;
 	} | null>(null);
 	const [showEraseConfirm, setShowEraseConfirm] = useState(false);
+	const erasePresence = useAnimatedPresence(showEraseConfirm, 180);
 
 	useRestoreFocus(showEraseConfirm, eraseDialogRef);
 	useFocusTrap(showEraseConfirm, eraseDialogRef);
@@ -546,9 +548,13 @@ export function TimeMachineResetSection({
 				</div>
 			</Section>
 
-			{showEraseConfirm && (
+			{erasePresence.mounted && (
 				<div
-					className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+					className={`${
+						erasePresence.exiting
+							? 'motion-smooth-fade-out pointer-events-none'
+							: 'motion-smooth-fade'
+					} absolute inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4`}
 					onClick={() => setShowEraseConfirm(false)}
 				>
 					<div
@@ -561,7 +567,9 @@ export function TimeMachineResetSection({
 							if (e.key === 'Escape') setShowEraseConfirm(false);
 						}}
 						onClick={e => e.stopPropagation()}
-						className="w-full max-w-[320px] rounded-2xl bg-white dark:bg-[#1c1c1e] text-black dark:text-white border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden"
+						className={`${
+							erasePresence.exiting ? 'motion-alert-exit' : 'motion-alert-enter'
+						} w-full max-w-[320px] rounded-2xl bg-white dark:bg-[#1c1c1e] text-black dark:text-white border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden`}
 					>
 						<div className="px-5 py-5 text-center">
 							<div className="w-10 h-10 rounded-full bg-red-500/15 text-ios-red flex items-center justify-center mx-auto mb-3">

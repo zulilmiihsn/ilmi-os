@@ -748,7 +748,7 @@ export default function Reminders() {
 
 					{/* Reminder List & Inline Add Row */}
 					<div
-						className={`flex-1 overflow-y-auto px-5 py-2 select-text ${
+						className={`flex-1 overflow-y-auto overflow-x-hidden px-5 py-2 select-text ${
 							canAddReminders
 								? 'pb-24 @xl:pb-4'
 								: 'pb-[max(env(safe-area-inset-bottom),2rem)] @xl:pb-4'

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 
@@ -23,6 +24,7 @@ export default function ActionSheet({
 }: ActionSheetProps) {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const firstBtnRef = useRef<HTMLButtonElement>(null);
+	const { mounted, exiting } = useAnimatedPresence(isOpen, 190);
 	useRestoreFocus(isOpen, rootRef);
 	useFocusTrap(isOpen, rootRef);
 
@@ -31,33 +33,23 @@ export default function ActionSheet({
 		firstBtnRef.current?.focus();
 	}, [isOpen]);
 
+	if (!mounted) return null;
+
 	return (
 		<div
 			ref={rootRef}
-			aria-hidden={!isOpen}
+			aria-hidden={exiting || undefined}
 			onKeyDown={e => {
 				if (isOpen && e.key === 'Escape') onClose();
 			}}
-			style={{
-				opacity: isOpen ? 1 : 0,
-				visibility: isOpen ? 'visible' : 'hidden',
-				pointerEvents: isOpen ? 'auto' : 'none',
-				transition:
-					'opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
-					(isOpen ? '0s' : '260ms'),
-			}}
-			className="absolute inset-0 backdrop-blur-sm bg-black/35 flex items-end justify-center z-50 overflow-hidden px-3 ios-floating-dock-inset pb-safe"
+			className={`${exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 backdrop-blur-sm bg-black/35 flex items-end justify-center z-50 overflow-hidden px-3 ios-floating-dock-inset pb-safe`}
 			onClick={onClose}
 		>
 			<div
-				role={isOpen ? 'dialog' : undefined}
-				aria-modal={isOpen ? true : undefined}
-				aria-label={isOpen ? `Actions for ${itemName}` : undefined}
-				style={{
-					transform: isOpen ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)',
-					transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-				}}
-				className="w-full max-w-[min(26rem,100%)] space-y-2.5"
+				role="dialog"
+				aria-modal="true"
+				aria-label={`Actions for ${itemName}`}
+				className={`${exiting ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full max-w-[min(26rem,100%)] space-y-2.5`}
 				onClick={e => e.stopPropagation()}
 			>
 				<div
@@ -78,7 +70,7 @@ export default function ActionSheet({
 						<button
 							ref={firstBtnRef}
 							type="button"
-							tabIndex={isOpen ? 0 : -1}
+							tabIndex={exiting ? -1 : 0}
 							onClick={onRename}
 							className="w-full py-3.5 text-center text-[17px] text-ios-blue font-normal active:bg-black/5 dark:active:bg-white/10 transition-colors"
 						>
@@ -86,7 +78,7 @@ export default function ActionSheet({
 						</button>
 						<button
 							type="button"
-							tabIndex={isOpen ? 0 : -1}
+							tabIndex={exiting ? -1 : 0}
 							onClick={onDelete}
 							className="w-full py-3.5 text-center text-[17px] text-ios-red font-normal active:bg-black/5 dark:active:bg-white/10 transition-colors"
 						>
@@ -102,7 +94,7 @@ export default function ActionSheet({
 				>
 					<button
 						type="button"
-						tabIndex={isOpen ? 0 : -1}
+						tabIndex={exiting ? -1 : 0}
 						onClick={onClose}
 						className="w-full py-3.5 text-center text-[17px] text-ios-blue font-semibold active:bg-black/5 dark:active:bg-white/10 transition-colors"
 					>

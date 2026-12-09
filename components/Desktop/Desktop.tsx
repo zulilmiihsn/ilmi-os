@@ -377,7 +377,7 @@ function Desktop() {
 					/>
 				)}
 				<Dock />
-				<NotificationBanner />
+				<NotificationBanner variant="macos" />
 				{contextMenu && (
 					<ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={handleCloseContextMenu} />
 				)}

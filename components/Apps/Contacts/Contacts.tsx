@@ -504,23 +504,21 @@ export default function Contacts() {
 		</div>
 	);
 
-	const renderModal = () => {
-		if (!isModalOpen) return null;
-		return (
-			<ContactEditorSheet
-				isEditing={modalMode === 'edit'}
-				darkMode={darkMode}
-				dividerColor={dividerColor}
-				dialogRef={dialogRef}
-				firstNameInputRef={firstNameInputRef}
-				form={form}
-				setForm={setForm}
-				errorMessage={modalSaveError ?? formError}
-				onClose={closeModal}
-				onSubmit={handleFormSubmit}
-			/>
-		);
-	};
+	const renderModal = () => (
+		<ContactEditorSheet
+			isOpen={isModalOpen}
+			isEditing={modalMode === 'edit'}
+			darkMode={darkMode}
+			dividerColor={dividerColor}
+			dialogRef={dialogRef}
+			firstNameInputRef={firstNameInputRef}
+			form={form}
+			setForm={setForm}
+			errorMessage={modalSaveError ?? formError}
+			onClose={closeModal}
+			onSubmit={handleFormSubmit}
+		/>
+	);
 
 	if (!mounted) {
 		return (
@@ -543,15 +541,18 @@ export default function Contacts() {
 			className={`contacts-app @container relative w-full h-full flex flex-col overflow-hidden font-sans select-none ${bgCanvas}`}
 		>
 			{/* MOBILE (< @xl): Authentic iOS 26 Contacts */}
-			<div className="flex flex-col flex-1 min-h-0 @xl:hidden">
+			<div className="flex flex-col flex-1 min-h-0 overflow-x-hidden @xl:hidden">
 				{mobileView === 'detail' && selectedCloudUser ? (
-					<div key="cloud-detail" className="ios-push-right flex flex-col flex-1 min-h-0">
+					<div
+						key="cloud-detail"
+						className="ios-push-right flex flex-col flex-1 min-h-0 overflow-x-hidden"
+					>
 						{renderCloudUserDetail(selectedCloudUser, true)}
 					</div>
 				) : mobileView === 'detail' && selectedContact ? (
 					<div
 						key={`detail-${selectedContact.id}`}
-						className="ios-push-right flex flex-col flex-1 min-h-0"
+						className="ios-push-right flex flex-col flex-1 min-h-0 overflow-x-hidden"
 					>
 						{renderContactDetail(selectedContact, true)}
 					</div>

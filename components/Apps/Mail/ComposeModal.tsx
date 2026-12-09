@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, memo } from 'react';
 import { triggerHaptic } from '@/utils/haptic';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { formatIlmiAddress, type DirectoryUser } from '@/utils/ilmiCloud/protocol';
@@ -37,54 +38,30 @@ function ComposeModal({
 	const [body, setBody] = useState(initialBody);
 	const [sendError, setSendError] = useState<string | null>(null);
 	const [sending, setSending] = useState(false);
-	const [isClosing, setIsClosing] = useState(false);
+	const [open, setOpen] = useState(true);
+	const { mounted, exiting } = useAnimatedPresence(open, 190);
 	const modalRef = useRef<HTMLDivElement>(null);
 	const closedRef = useRef(false);
-	const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const onCloseRef = useRef(onClose);
 	onCloseRef.current = onClose;
-	// Mounted only while open: restores focus on send/close/unmount.
-	useRestoreFocus(true, modalRef);
-	useFocusTrap(true, modalRef);
-
-	const finishClose = () => {
-		if (closedRef.current) return;
-		closedRef.current = true;
-		if (closeTimerRef.current !== null) {
-			clearTimeout(closeTimerRef.current);
-			closeTimerRef.current = null;
-		}
-		onCloseRef.current();
-	};
+	useRestoreFocus(open, modalRef);
+	useFocusTrap(open, modalRef);
 
 	useEffect(() => {
-		return () => {
-			if (closeTimerRef.current !== null) {
-				clearTimeout(closeTimerRef.current);
-				closeTimerRef.current = null;
-			}
-		};
-	}, []);
+		if (!open && !mounted && !closedRef.current) {
+			closedRef.current = true;
+			onCloseRef.current();
+		}
+	}, [open, mounted]);
 
 	const handleClose = () => {
+		if (!open) return;
 		triggerHaptic('light');
-		if (
-			typeof window !== 'undefined' &&
-			typeof window.matchMedia === 'function' &&
-			window.matchMedia('(prefers-reduced-motion: reduce)').matches
-		) {
-			finishClose();
-			return;
-		}
-		setIsClosing(true);
-		if (closeTimerRef.current !== null) {
-			clearTimeout(closeTimerRef.current);
-		}
-		closeTimerRef.current = setTimeout(finishClose, 240);
+		setOpen(false);
 	};
 
 	const handleSend = async () => {
-		if (!to.trim() || sending) return;
+		if (!to.trim() || sending || !open) return;
 		triggerHaptic('medium');
 		setSending(true);
 		setSendError(null);
@@ -106,20 +83,21 @@ function ComposeModal({
 		}
 	};
 
-	const handleAnimationEnd = (e: React.AnimationEvent) => {
-		if (e.target === modalRef.current && isClosing) {
-			finishClose();
-		}
-	};
+	if (!mounted) return null;
 
 	const separatorClass = darkMode ? 'border-[#38383a]' : 'border-[#c6c6c8]';
 
 	return (
-		<div className="absolute inset-0 z-50 flex items-end @2xl:items-center justify-center @2xl:p-6 pointer-events-none">
+		<div
+			aria-hidden={exiting || undefined}
+			className="absolute inset-0 z-50 flex items-end @2xl:items-center justify-center @2xl:p-6 pointer-events-none"
+		>
 			{/* Backdrop */}
 			<div
-				className={`absolute inset-0 bg-black/40 backdrop-blur-xs pointer-events-auto ${
-					isClosing ? 'motion-smooth-fade-out' : 'motion-smooth-fade'
+				className={`absolute inset-0 bg-black/40 backdrop-blur-xs ${
+					exiting
+						? 'motion-smooth-fade-out pointer-events-none'
+						: 'motion-smooth-fade pointer-events-auto'
 				}`}
 				onClick={handleClose}
 			/>
@@ -131,16 +109,17 @@ function ComposeModal({
 				aria-modal="true"
 				aria-label="New Message"
 				onKeyDown={e => {
-					if (e.key === 'Escape') handleClose();
+					if (open && e.key === 'Escape') handleClose();
 				}}
-				className={`relative w-full h-[92%] rounded-t-[20px] @2xl:max-w-[540px] @2xl:h-auto @2xl:max-h-[85%] @2xl:rounded-2xl @2xl:border shadow-2xl flex flex-col overflow-hidden pointer-events-auto pb-[max(env(safe-area-inset-bottom),1.5rem)] @2xl:pb-0 ${
-					isClosing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'
+				className={`relative w-full h-[92%] rounded-t-[20px] @2xl:max-w-[540px] @2xl:h-auto @2xl:max-h-[85%] @2xl:rounded-2xl @2xl:border shadow-2xl flex flex-col overflow-hidden pb-[max(env(safe-area-inset-bottom),1.5rem)] @2xl:pb-0 ${
+					exiting
+						? 'motion-smooth-sheet-exit pointer-events-none'
+						: 'motion-smooth-sheet pointer-events-auto'
 				} ${
 					darkMode
 						? 'bg-[#1c1c1e] text-white @2xl:border-white/15'
 						: 'bg-white text-black @2xl:border-black/10'
 				}`}
-				onAnimationEnd={handleAnimationEnd}
 			>
 				{/* iOS Drag Grabber */}
 				<div aria-hidden="true" className="@2xl:hidden flex justify-center pt-2 pb-0.5 shrink-0">

@@ -2,7 +2,6 @@
 
 import {
 	useEffect,
-	useRef,
 	useState,
 	type Dispatch,
 	type FormEvent,
@@ -10,6 +9,7 @@ import {
 	type SetStateAction,
 } from 'react';
 import { AlertCircle, Check } from 'lucide-react';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import {
 	AVATAR_PALETTES,
 	DEFAULT_AVATAR_COLOR,
@@ -62,6 +62,7 @@ export function formStateFromContact(contact: Contact): ContactFormState {
 }
 
 export interface ContactEditorSheetProps {
+	isOpen?: boolean;
 	isEditing: boolean;
 	darkMode: boolean;
 	dividerColor: string;
@@ -75,6 +76,7 @@ export interface ContactEditorSheetProps {
 }
 
 export function ContactEditorSheet({
+	isOpen = true,
 	isEditing,
 	darkMode,
 	dividerColor,
@@ -86,23 +88,18 @@ export function ContactEditorSheet({
 	onClose,
 	onSubmit,
 }: ContactEditorSheetProps) {
-	const [closing, setClosing] = useState(false);
-	const closeTimerRef = useRef<number | null>(null);
+	const { mounted, exiting } = useAnimatedPresence(isOpen, 190);
+	const [lastIsEditing, setLastIsEditing] = useState(isEditing);
 
 	useEffect(() => {
-		return () => {
-			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
-		};
-	}, []);
+		if (isOpen) {
+			setLastIsEditing(isEditing);
+		}
+	}, [isOpen, isEditing]);
 
-	const requestClose = () => {
-		if (closing) return;
-		setClosing(true);
-		closeTimerRef.current = window.setTimeout(() => {
-			closeTimerRef.current = null;
-			onClose();
-		}, 190);
-	};
+	if (!mounted) return null;
+
+	const titleIsEditing = isOpen ? isEditing : lastIsEditing;
 
 	const inputClass = `w-full px-3.5 py-2.5 text-[17px] @xl:text-[15px] bg-transparent outline-none ${
 		darkMode ? 'text-white placeholder-[#636366]' : 'text-[#1c1c1e] placeholder-[#8e8e93]'
@@ -110,9 +107,10 @@ export function ContactEditorSheet({
 
 	return (
 		<div
-			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/50 backdrop-blur-xs p-0 @xl:p-4`}
+			aria-hidden={exiting || undefined}
+			className={`${exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/50 backdrop-blur-xs p-0 @xl:p-4`}
 			onMouseDown={e => {
-				if (e.target === e.currentTarget) requestClose();
+				if (e.target === e.currentTarget) onClose();
 			}}
 		>
 			<div
@@ -120,7 +118,7 @@ export function ContactEditorSheet({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="contact-dialog-title"
-				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:max-w-lg max-h-[90%] flex flex-col rounded-t-[26px] @xl:rounded-[16px] shadow-2xl overflow-hidden ${
+				className={`${exiting ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:max-w-lg max-h-[90%] flex flex-col rounded-t-[26px] @xl:rounded-[16px] shadow-2xl overflow-hidden ${
 					darkMode ? 'bg-[#1c1c1e] text-white' : 'bg-[#f2f2f7] text-[#1c1c1e]'
 				}`}
 			>
@@ -136,7 +134,7 @@ export function ContactEditorSheet({
 				>
 					<button
 						type="button"
-						onClick={requestClose}
+						onClick={onClose}
 						className="text-[17px] @xl:text-[15px] text-ios-blue hover:opacity-80 active:scale-[0.98] transition"
 					>
 						Cancel
@@ -145,7 +143,7 @@ export function ContactEditorSheet({
 						id="contact-dialog-title"
 						className="text-[17px] @xl:text-[15px] font-semibold tracking-tight"
 					>
-						{isEditing ? 'Edit Contact' : 'New Contact'}
+						{titleIsEditing ? 'Edit Contact' : 'New Contact'}
 					</h3>
 					<button
 						type="submit"

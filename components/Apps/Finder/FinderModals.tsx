@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { formatFileSize } from '@/utils/fileSystem';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { DialogState } from './types';
@@ -35,8 +36,16 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 }) => {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const dialogOpen = dialog.type !== null;
+	const { mounted, exiting } = useAnimatedPresence(dialogOpen, 170);
+	const [lastDialog, setLastDialog] = useState<DialogState>(dialog);
 	useRestoreFocus(dialogOpen, rootRef);
 	useFocusTrap(dialogOpen, rootRef);
+
+	useEffect(() => {
+		if (dialog.type !== null) {
+			setLastDialog(dialog);
+		}
+	}, [dialog]);
 
 	useEffect(() => {
 		if (!dialogOpen) return;
@@ -50,33 +59,39 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 		return () => document.removeEventListener('keydown', handleKeyDown);
 	}, [dialogOpen, setDialog]);
 
-	if (!dialog.type) return null;
+	const activeDialog = dialog.type !== null ? dialog : lastDialog;
+	if (!mounted || !activeDialog.type) return null;
 
 	const dialogLabel =
-		dialog.type === 'createFolder'
+		activeDialog.type === 'createFolder'
 			? 'New Folder'
-			: dialog.type === 'createFile'
+			: activeDialog.type === 'createFile'
 				? 'New File'
-				: dialog.type === 'rename'
+				: activeDialog.type === 'rename'
 					? 'Rename Item'
-					: dialog.type === 'delete'
+					: activeDialog.type === 'delete'
 						? isTrashView
 							? 'Delete Permanently'
 							: 'Move to Trash'
-						: dialog.type === 'emptyTrash'
+						: activeDialog.type === 'emptyTrash'
 							? 'Empty Trash'
-							: dialog.targetItem?.name || 'File Preview';
+							: activeDialog.targetItem?.name || 'File Preview';
 
 	return (
 		<div
 			ref={rootRef}
-			className="absolute inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs"
+			aria-hidden={exiting || undefined}
+			className={`${exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs`}
 		>
 			<div
-				role={dialog.type === 'delete' || dialog.type === 'emptyTrash' ? 'alertdialog' : 'dialog'}
+				role={
+					activeDialog.type === 'delete' || activeDialog.type === 'emptyTrash'
+						? 'alertdialog'
+						: 'dialog'
+				}
 				aria-modal="true"
 				aria-label={dialogLabel}
-				className="bg-white dark:bg-[#2A2A2A] rounded-xl shadow-2xl border border-black/10 dark:border-white/10 w-80 p-5 text-gray-800 dark:text-gray-200"
+				className={`${exiting ? 'motion-alert-exit' : 'motion-alert-enter'} bg-white dark:bg-[#2A2A2A] rounded-xl shadow-2xl border border-black/10 dark:border-white/10 w-80 p-5 text-gray-800 dark:text-gray-200`}
 			>
 				{dialogError && (
 					<div
@@ -86,7 +101,7 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 						{dialogError}
 					</div>
 				)}
-				{dialog.type === 'createFolder' && (
+				{activeDialog.type === 'createFolder' && (
 					<>
 						<h3 className="font-semibold text-sm mb-3">New Folder</h3>
 						<input
@@ -117,7 +132,7 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 					</>
 				)}
 
-				{dialog.type === 'createFile' && (
+				{activeDialog.type === 'createFile' && (
 					<>
 						<h3 className="font-semibold text-sm mb-3">New File</h3>
 						<input
@@ -148,7 +163,7 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 					</>
 				)}
 
-				{dialog.type === 'rename' && (
+				{activeDialog.type === 'rename' && (
 					<>
 						<h3 className="font-semibold text-sm mb-3">Rename Item</h3>
 						<input
@@ -179,15 +194,15 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 					</>
 				)}
 
-				{dialog.type === 'delete' && (
+				{activeDialog.type === 'delete' && (
 					<>
 						<h3 className="font-semibold text-sm mb-2 text-ios-red">
 							{isTrashView ? 'Delete Permanently?' : 'Move to Trash?'}
 						</h3>
 						<p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
 							{isTrashView
-								? `Are you sure you want to permanently delete "${dialog.targetItem?.name}"? You can't undo this action.`
-								: `Move "${dialog.targetItem?.name}" to the Trash? You can put it back later from Trash.`}
+								? `Are you sure you want to permanently delete "${activeDialog.targetItem?.name}"? You can't undo this action.`
+								: `Move "${activeDialog.targetItem?.name}" to the Trash? You can put it back later from Trash.`}
 						</p>
 						<div className="flex justify-end gap-2">
 							<button
@@ -209,7 +224,7 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 					</>
 				)}
 
-				{dialog.type === 'emptyTrash' && (
+				{activeDialog.type === 'emptyTrash' && (
 					<>
 						<h3 className="font-semibold text-sm mb-2 text-ios-red">Empty Trash?</h3>
 						<p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
@@ -236,10 +251,10 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 					</>
 				)}
 
-				{dialog.type === 'preview' && dialog.targetItem && (
+				{activeDialog.type === 'preview' && activeDialog.targetItem && (
 					<>
 						<div className="flex justify-between items-center mb-3">
-							<h3 className="font-semibold text-sm truncate">{dialog.targetItem.name}</h3>
+							<h3 className="font-semibold text-sm truncate">{activeDialog.targetItem.name}</h3>
 							<button
 								type="button"
 								autoFocus
@@ -251,10 +266,10 @@ export const FinderModals: React.FC<FinderModalsProps> = ({
 							</button>
 						</div>
 						<div className="bg-gray-50 dark:bg-black/40 rounded-md p-3 text-xs font-mono max-h-48 overflow-y-auto mb-3 whitespace-pre-wrap">
-							{dialog.targetItem.content || '(Empty file)'}
+							{activeDialog.targetItem.content || '(Empty file)'}
 						</div>
 						<div className="flex justify-between items-center text-[11px] text-gray-500 dark:text-gray-400">
-							<span>Size: {formatFileSize(dialog.targetItem.size || 0)}</span>
+							<span>Size: {formatFileSize(activeDialog.targetItem.size || 0)}</span>
 							<button
 								type="button"
 								onClick={() => setDialog({ type: null })}

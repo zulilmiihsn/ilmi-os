@@ -8,9 +8,14 @@ import { triggerHaptic } from '@/utils/haptic';
 
 interface NotificationBannerProps {
 	onOpenApp?: (appId: string) => void;
+	/** macOS banners enter/exit from the top-right; iOS banners drop down from the top edge. */
+	variant?: 'ios' | 'macos';
 }
 
-export default function NotificationBanner({ onOpenApp }: NotificationBannerProps) {
+export default function NotificationBanner({
+	onOpenApp,
+	variant = 'ios',
+}: NotificationBannerProps) {
 	const activeBanner = useNotificationsStore(state => state.activeBanner);
 	const dismissBanner = useNotificationsStore(state => state.dismissBanner);
 	const hydrateNotifications = useNotificationsStore(state => state.hydrateNotifications);
@@ -19,7 +24,8 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 	const draggedRef = useRef(false);
 	const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 	const [isDragging, setIsDragging] = useState(false);
-	const [exitDir, setExitDir] = useState<'up' | 'right' | 'left'>('up');
+	const defaultExitDir: 'up' | 'right' = variant === 'macos' ? 'right' : 'up';
+	const [exitDir, setExitDir] = useState<'up' | 'right' | 'left'>(defaultExitDir);
 	const [renderedBanner, setRenderedBanner] = useState<NotificationItem | null>(null);
 	const [visible, setVisible] = useState(false);
 
@@ -29,12 +35,21 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 
 	useEffect(() => {
 		if (activeBanner) {
-			setExitDir('up');
+			setExitDir(defaultExitDir);
 			setDragOffset({ x: 0, y: 0 });
 			setIsDragging(false);
+			setVisible(false);
 			setRenderedBanner(activeBanner);
-			const raf = requestAnimationFrame(() => setVisible(true));
-			return () => cancelAnimationFrame(raf);
+			// Double rAF guarantees the browser paints the off-screen hidden pose first
+			// before transitioning in with Apple spring drop-down / slide-in physics.
+			let raf2 = 0;
+			const raf1 = requestAnimationFrame(() => {
+				raf2 = requestAnimationFrame(() => setVisible(true));
+			});
+			return () => {
+				cancelAnimationFrame(raf1);
+				if (raf2) cancelAnimationFrame(raf2);
+			};
 		}
 		if (!renderedBanner) return;
 		setVisible(false);
@@ -43,7 +58,7 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 			setDragOffset({ x: 0, y: 0 });
 		}, 320);
 		return () => window.clearTimeout(timer);
-	}, [activeBanner, renderedBanner]);
+	}, [activeBanner, renderedBanner, defaultExitDir]);
 
 	if (!renderedBanner) return null;
 
@@ -121,16 +136,26 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 		setDragOffset({ x: 0, y: 0 });
 	};
 
-	const hiddenTransform =
-		exitDir === 'right'
-			? 'translate3d(calc(-50% + 140px), 0, 0) scale(0.95)'
+	const isMac = variant === 'macos';
+	const hiddenTransform = isMac
+		? exitDir === 'up'
+			? 'translate3d(0, calc(-100% - 48px), 0) scale(0.95)'
 			: exitDir === 'left'
-				? 'translate3d(calc(-50% - 140px), 0, 0) scale(0.95)'
-				: 'translate3d(-50%, -28px, 0) scale(0.95)';
+				? 'translate3d(calc(-100% - 28px), 0, 0) scale(0.95)'
+				: 'translate3d(calc(100% + 28px), 0, 0) scale(0.95)'
+		: exitDir === 'right'
+			? 'translate3d(calc(-50% + 115vw), 0, 0) scale(0.94)'
+			: exitDir === 'left'
+				? 'translate3d(calc(-50% - 115vw), 0, 0) scale(0.94)'
+				: 'translate3d(-50%, calc(-100% - 64px), 0) scale(0.92)';
 
-	const activeTransform = isDragging
-		? `translate3d(calc(-50% + ${dragOffset.x}px), ${dragOffset.y}px, 0) scale(1)`
-		: 'translate3d(-50%, 0, 0) scale(1)';
+	const activeTransform = isMac
+		? isDragging
+			? `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) scale(1)`
+			: 'translate3d(0, 0, 0) scale(1)'
+		: isDragging
+			? `translate3d(calc(-50% + ${dragOffset.x}px), ${dragOffset.y}px, 0) scale(1)`
+			: 'translate3d(-50%, 0, 0) scale(1)';
 
 	const dragFade = isDragging
 		? Math.max(0.25, 1 - Math.max(Math.abs(dragOffset.x) / 220, Math.max(0, -dragOffset.y) / 110))
@@ -146,9 +171,15 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 				pointerEvents: visible ? 'auto' : 'none',
 				transition: isDragging
 					? 'none'
-					: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+					: visible
+						? 'transform 420ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+						: 'transform 280ms cubic-bezier(0.4, 0, 1, 1), opacity 220ms ease-out',
 			}}
-			className="fixed top-[max(env(safe-area-inset-top),2.9rem)] left-1/2 w-[min(368px,calc(100vw-1.5rem))] z-[10050] touch-none select-none cursor-grab active:cursor-grabbing"
+			className={
+				isMac
+					? 'fixed top-10 right-4 w-[min(344px,calc(100vw-2rem))] z-[10050] touch-none select-none cursor-grab active:cursor-grabbing will-change-transform'
+					: 'fixed top-[max(env(safe-area-inset-top),2.9rem)] left-1/2 w-[min(368px,calc(100vw-1.5rem))] z-[10050] touch-none select-none cursor-grab active:cursor-grabbing will-change-transform'
+			}
 			onDragStart={e => e.preventDefault()}
 			onKeyDown={e => {
 				if (e.key === 'Escape') dismissBanner();

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { zoneOffsetHours } from './clockUtils';
@@ -24,16 +25,20 @@ export default function CityPickerModal({
 	const cityPickerRef = useRef<HTMLDivElement>(null);
 	const cancelBtnRef = useRef<HTMLButtonElement>(null);
 	const [query, setQuery] = useState('');
+	const { mounted, exiting } = useAnimatedPresence(isOpen, 190);
 	useRestoreFocus(isOpen, cityPickerRef);
 	useFocusTrap(isOpen, cityPickerRef);
 
 	useEffect(() => {
-		if (!isOpen) {
-			setQuery('');
-			return;
-		}
+		if (!isOpen) return;
 		cancelBtnRef.current?.focus();
 	}, [isOpen]);
+
+	useEffect(() => {
+		if (!mounted) {
+			setQuery('');
+		}
+	}, [mounted]);
 
 	const filteredChoices = query.trim()
 		? availableChoices.filter(c => c.city.toLowerCase().includes(query.trim().toLowerCase()))
@@ -51,33 +56,21 @@ export default function CityPickerModal({
 		return () => document.removeEventListener('keydown', handleKeyDown);
 	}, [isOpen, onClose]);
 
+	if (!mounted) return null;
+
 	return (
 		<div
-			aria-hidden={!isOpen}
-			style={{
-				opacity: isOpen ? 1 : 0,
-				visibility: isOpen ? 'visible' : 'hidden',
-				pointerEvents: isOpen ? 'auto' : 'none',
-				transition:
-					'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
-					(isOpen ? '0s' : '220ms'),
-			}}
-			className="absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/60 @xl:bg-black/35 backdrop-blur-xs"
+			aria-hidden={exiting || undefined}
+			className={`${exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/60 @xl:bg-black/35 backdrop-blur-xs`}
 			onClick={onClose}
 		>
 			<div
 				ref={cityPickerRef}
 				onClick={e => e.stopPropagation()}
-				role={isOpen ? 'dialog' : undefined}
-				aria-modal={isOpen ? true : undefined}
-				aria-label={isOpen ? 'Add city' : undefined}
-				style={{
-					transform: isOpen
-						? 'translate3d(0, 0, 0) scale(1)'
-						: 'translate3d(0, 18px, 0) scale(0.97)',
-					transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
-				}}
-				className={`w-full @xl:w-80 max-h-[82%] @xl:max-h-[70%] flex flex-col overflow-hidden rounded-t-[26px] @xl:rounded-2xl bg-[#1c1c1e]/95 backdrop-blur-2xl text-white border-t @xl:border border-white/15 shadow-2xl pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-0 ${
+				role="dialog"
+				aria-modal="true"
+				aria-label="Add city"
+				className={`${exiting ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:w-80 max-h-[82%] @xl:max-h-[70%] flex flex-col overflow-hidden rounded-t-[26px] @xl:rounded-2xl bg-[#1c1c1e]/95 backdrop-blur-2xl text-white border-t @xl:border border-white/15 shadow-2xl pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-0 ${
 					darkMode
 						? '@xl:bg-[#1c1c1e] @xl:text-white @xl:border-white/10'
 						: '@xl:bg-white @xl:text-black @xl:border-black/5'
@@ -96,7 +89,7 @@ export default function CityPickerModal({
 						<button
 							ref={cancelBtnRef}
 							type="button"
-							tabIndex={isOpen ? 0 : -1}
+							tabIndex={exiting ? -1 : 0}
 							onClick={onClose}
 							className="absolute right-0 text-[15px] text-[#ff9f0a] font-medium active:opacity-60 transition-opacity"
 						>
@@ -111,7 +104,7 @@ export default function CityPickerModal({
 						/>
 						<input
 							type="search"
-							tabIndex={isOpen ? 0 : -1}
+							tabIndex={exiting ? -1 : 0}
 							value={query}
 							onChange={e => setQuery(e.target.value)}
 							placeholder="Search"
@@ -132,7 +125,7 @@ export default function CityPickerModal({
 								<button
 									key={choice.timezone}
 									type="button"
-									tabIndex={isOpen ? 0 : -1}
+									tabIndex={exiting ? -1 : 0}
 									onClick={() => onAddCity(choice.timezone)}
 									className={`w-full px-4 py-3 flex items-center justify-between active:bg-white/10 transition-colors border-b last:border-b-0 border-white/12 ${
 										darkMode

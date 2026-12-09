@@ -45,6 +45,7 @@ export function PasscodeModal({
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const advanceTimerRef = useRef<number | null>(null);
 	const shakeTimerRef = useRef<number | null>(null);
+	const closeTimerRef = useRef<number | null>(null);
 	const mountedRef = useRef(true);
 
 	const [step, setStep] = useState<'enter' | 'confirm'>('enter');
@@ -53,6 +54,7 @@ export function PasscodeModal({
 	const [error, setError] = useState<string | null>(null);
 	const [shaking, setShaking] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [closing, setClosing] = useState(false);
 
 	useRestoreFocus(open, dialogRef);
 	useFocusTrap(open, dialogRef);
@@ -66,7 +68,20 @@ export function PasscodeModal({
 			window.clearTimeout(shakeTimerRef.current);
 			shakeTimerRef.current = null;
 		}
+		if (closeTimerRef.current !== null) {
+			window.clearTimeout(closeTimerRef.current);
+			closeTimerRef.current = null;
+		}
 	}, []);
+
+	const requestClose = useCallback(() => {
+		if (closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 180);
+	}, [closing, onClose]);
 
 	useEffect(() => {
 		mountedRef.current = true;
@@ -85,8 +100,10 @@ export function PasscodeModal({
 			setError(null);
 			setShaking(false);
 			setSaving(false);
+			setClosing(false);
 			return;
 		}
+		setClosing(false);
 		const frame = window.requestAnimationFrame(() => {
 			dialogRef.current?.focus({ preventScroll: true });
 		});
@@ -145,7 +162,7 @@ export function PasscodeModal({
 							await maybePromise;
 							if (!mountedRef.current) return;
 							triggerHaptic('medium');
-							onClose();
+							requestClose();
 						} catch (err) {
 							if (!mountedRef.current) return;
 							const msg = err instanceof Error ? err.message : 'Could not save passcode.';
@@ -157,13 +174,13 @@ export function PasscodeModal({
 					return;
 				}
 				triggerHaptic('medium');
-				onClose();
+				requestClose();
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : 'Could not save passcode.';
 				triggerMismatch(msg);
 			}
 		},
-		[digits, firstPin, onClose, onComplete, saving, shaking, step, triggerMismatch]
+		[digits, firstPin, onComplete, requestClose, saving, shaking, step, triggerMismatch]
 	);
 
 	const handleBackspace = useCallback(() => {
@@ -182,7 +199,7 @@ export function PasscodeModal({
 			if (e.key === 'Escape') {
 				e.preventDefault();
 				e.stopPropagation();
-				if (!saving) onClose();
+				if (!saving) requestClose();
 				return;
 			}
 			if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -198,7 +215,7 @@ export function PasscodeModal({
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [open, saving, onClose, handleDigit, handleBackspace]);
+	}, [open, saving, requestClose, handleDigit, handleBackspace]);
 
 	if (!open) return null;
 
@@ -216,9 +233,11 @@ export function PasscodeModal({
 
 	const modalContent = (
 		<div
-			className="motion-smooth-fade absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/45 backdrop-blur-md p-0 @xl:p-4"
+			className={`${
+				closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'
+			} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/45 backdrop-blur-md p-0 @xl:p-4`}
 			onClick={e => {
-				if (e.target === e.currentTarget && !saving) onClose();
+				if (e.target === e.currentTarget && !saving) requestClose();
 			}}
 		>
 			<div
@@ -227,7 +246,9 @@ export function PasscodeModal({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="passcode-modal-title"
-				className={`motion-smooth-sheet outline-none w-full @xl:max-w-[360px] rounded-t-[28px] @xl:rounded-[24px] overflow-hidden border shadow-2xl pb-[max(env(safe-area-inset-bottom),20px)] @xl:pb-6 transition-colors ${
+				className={`${
+					closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'
+				} outline-none w-full @xl:max-w-[360px] rounded-t-[28px] @xl:rounded-[24px] overflow-hidden border shadow-2xl pb-[max(env(safe-area-inset-bottom),20px)] @xl:pb-6 transition-colors ${
 					darkMode
 						? 'bg-[#1c1c1e]/96 border-white/[0.12] text-white'
 						: 'bg-[#f2f2f7]/96 border-black/[0.08] text-black'
@@ -242,10 +263,10 @@ export function PasscodeModal({
 				<div className="relative flex items-center justify-center h-12 px-4">
 					<button
 						type="button"
-						disabled={saving}
+						disabled={saving || closing}
 						onClick={() => {
 							triggerHaptic('light');
-							onClose();
+							requestClose();
 						}}
 						className="absolute left-3 inline-flex items-center justify-center h-8 px-3 rounded-full text-[15px] leading-none font-medium text-ios-blue active:opacity-55 transition-opacity disabled:opacity-40"
 					>

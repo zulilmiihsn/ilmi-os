@@ -14,7 +14,7 @@ export interface ForceQuitDialogProps {
 export function ForceQuitDialog({ process, dialogRef, onCancel, onConfirm }: ForceQuitDialogProps) {
 	return (
 		<div
-			className="absolute inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-[2px] p-4"
+			className="motion-smooth-fade absolute inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-[2px] p-4"
 			onClick={onCancel}
 		>
 			<div
@@ -30,7 +30,7 @@ export function ForceQuitDialog({ process, dialogRef, onCancel, onConfirm }: For
 						onCancel();
 					}
 				}}
-				className="w-full max-w-[320px] rounded-xl bg-white dark:bg-[#2a2a2d] text-gray-900 dark:text-white border border-black/10 dark:border-white/15 shadow-2xl p-5"
+				className="motion-alert-enter w-full max-w-[320px] rounded-xl bg-white dark:bg-[#2a2a2d] text-gray-900 dark:text-white border border-black/10 dark:border-white/15 shadow-2xl p-5"
 			>
 				<div className="flex items-start gap-3">
 					<div className="w-9 h-9 rounded-full bg-[#ff3b30]/12 dark:bg-[#ff453a]/18 text-[#ff3b30] dark:text-[#ff453a] flex items-center justify-center shrink-0">

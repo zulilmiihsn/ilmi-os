@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { triggerHaptic } from '@/utils/haptic';
@@ -33,8 +33,30 @@ function SheetFrame({
 	children,
 }: SheetFrameProps) {
 	const dialogRef = useRef<HTMLDivElement>(null);
+	const closeTimerRef = useRef<number | null>(null);
+	const [closing, setClosing] = useState(false);
+
 	useRestoreFocus(open, dialogRef);
 	useFocusTrap(open, dialogRef);
+
+	useEffect(() => {
+		if (open) setClosing(false);
+		return () => {
+			if (closeTimerRef.current !== null) {
+				window.clearTimeout(closeTimerRef.current);
+				closeTimerRef.current = null;
+			}
+		};
+	}, [open]);
+
+	const requestClose = useCallback(() => {
+		if (busy || closing) return;
+		setClosing(true);
+		closeTimerRef.current = window.setTimeout(() => {
+			closeTimerRef.current = null;
+			onClose();
+		}, 180);
+	}, [busy, closing, onClose]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -42,20 +64,22 @@ function SheetFrame({
 			if (e.key === 'Escape') {
 				e.preventDefault();
 				e.stopPropagation();
-				if (!busy) onClose();
+				requestClose();
 			}
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [open, busy, onClose]);
+	}, [open, requestClose]);
 
 	if (!open) return null;
 
 	const sheetContent = (
 		<div
-			className="motion-smooth-fade absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/45 backdrop-blur-md p-0 @xl:p-4"
+			className={`${
+				closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'
+			} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/45 backdrop-blur-md p-0 @xl:p-4`}
 			onClick={e => {
-				if (e.target === e.currentTarget && !busy) onClose();
+				if (e.target === e.currentTarget) requestClose();
 			}}
 		>
 			<div
@@ -63,7 +87,9 @@ function SheetFrame({
 				role="dialog"
 				aria-modal="true"
 				aria-label={title}
-				className={`motion-smooth-sheet w-full @xl:max-w-[420px] rounded-t-[28px] @xl:rounded-[22px] overflow-hidden border shadow-2xl pb-[max(env(safe-area-inset-bottom),24px)] @xl:pb-6 ${
+				className={`${
+					closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'
+				} w-full @xl:max-w-[420px] rounded-t-[28px] @xl:rounded-[22px] overflow-hidden border shadow-2xl pb-[max(env(safe-area-inset-bottom),24px)] @xl:pb-6 ${
 					darkMode
 						? 'bg-[#1c1c1e]/98 border-white/[0.12] text-white'
 						: 'bg-[#f2f2f7]/98 border-black/[0.08] text-black'
@@ -77,10 +103,10 @@ function SheetFrame({
 					<div className="relative flex items-center justify-center h-12 px-4">
 						<button
 							type="button"
-							disabled={busy}
+							disabled={busy || closing}
 							onClick={() => {
 								triggerHaptic('light');
-								onClose();
+								requestClose();
 							}}
 							className="absolute left-4 text-[15px] leading-none font-normal text-ios-blue active:opacity-55 transition-opacity py-2 pr-2 disabled:opacity-35"
 						>

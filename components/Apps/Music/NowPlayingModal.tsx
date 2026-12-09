@@ -21,6 +21,7 @@ import {
 	PauseFillIcon,
 	PlayFillIcon,
 } from '@/components/Mobile/ControlCenter/ControlCenterIcons';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import { useDarkStatusBar } from '@/utils/hooks/useDarkStatusBar';
@@ -70,29 +71,30 @@ export default function NowPlayingModal({
 	onCycleRepeat,
 }: NowPlayingModalProps) {
 	const modalRef = useRef<HTMLDivElement>(null);
-	const [closing, setClosing] = useState(false);
+	const [open, setOpen] = useState(true);
 	const [showQueue, setShowQueue] = useState(false);
-	const closeTimerRef = useRef<number | null>(null);
-	useRestoreFocus(true, modalRef);
-	useFocusTrap(true, modalRef);
-	useDarkStatusBar(true);
+	const { mounted, exiting } = useAnimatedPresence(open, 190);
+	const queuePresence = useAnimatedPresence(showQueue, 180);
+	const onCloseRef = useRef(onClose);
+	onCloseRef.current = onClose;
+	const closedRef = useRef(false);
+	useRestoreFocus(open, modalRef);
+	useFocusTrap(open, modalRef);
+	useDarkStatusBar(open);
 
 	useEffect(() => {
-		return () => {
-			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
-		};
-	}, []);
+		if (!open && !mounted && !closedRef.current) {
+			closedRef.current = true;
+			onCloseRef.current();
+		}
+	}, [open, mounted]);
 
 	const requestClose = useCallback(() => {
-		if (closing) return;
-		setClosing(true);
-		closeTimerRef.current = window.setTimeout(() => {
-			closeTimerRef.current = null;
-			onClose();
-		}, 210);
-	}, [closing, onClose]);
+		setOpen(false);
+	}, []);
 
 	useEffect(() => {
+		if (!open) return;
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
 				e.preventDefault();
@@ -102,7 +104,9 @@ export default function NowPlayingModal({
 		};
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, [requestClose]);
+	}, [open, requestClose]);
+
+	if (!mounted) return null;
 
 	return (
 		<div
@@ -110,7 +114,8 @@ export default function NowPlayingModal({
 			role="dialog"
 			aria-modal="true"
 			aria-label={`Now playing: ${current.title}`}
-			className={`${closing ? 'motion-smooth-sheet-exit pointer-events-none' : 'motion-smooth-sheet'} absolute inset-0 z-50 flex flex-col overflow-hidden text-white bg-[#121216]`}
+			aria-hidden={exiting || undefined}
+			className={`${exiting ? 'motion-smooth-sheet-exit pointer-events-none' : 'motion-smooth-sheet'} absolute inset-0 z-50 flex flex-col overflow-hidden text-white bg-[#121216]`}
 		>
 			{/* Dynamic blurred artwork / gradient mesh backdrop */}
 			<div
@@ -157,9 +162,12 @@ export default function NowPlayingModal({
 				</button>
 			</div>
 
-			<div className="relative z-10 flex-1 overflow-y-auto px-7 pt-3 pb-[max(env(safe-area-inset-bottom),2rem)] flex flex-col max-w-md w-full mx-auto">
-				{showQueue ? (
-					<div className="motion-fast-enter flex-1 min-h-0 flex flex-col">
+			<div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-7 pt-3 pb-[max(env(safe-area-inset-bottom),2rem)] flex flex-col max-w-md w-full mx-auto">
+				{queuePresence.mounted ? (
+					<div
+						aria-hidden={queuePresence.exiting || undefined}
+						className={`${queuePresence.exiting ? 'motion-smooth-sheet-exit pointer-events-none' : 'motion-smooth-sheet'} flex-1 min-h-0 flex flex-col`}
+					>
 						<div className="flex items-center gap-3 pb-4 border-b border-white/12 shrink-0">
 							<TrackArt track={current} className="w-12 h-12 rounded-[10px]" />
 							<div className="min-w-0 flex-1">
@@ -216,7 +224,7 @@ export default function NowPlayingModal({
 						</div>
 					</div>
 				) : (
-					<>
+					<div className="motion-pane-fade flex-1 flex flex-col">
 						<span
 							aria-hidden="true"
 							className={`relative overflow-hidden w-full max-w-[270px] mx-auto shrink-0 aspect-square rounded-[20px] text-white flex items-center justify-center shadow-2xl transition-transform duration-500 ${
@@ -324,7 +332,7 @@ export default function NowPlayingModal({
 							/>
 							<Volume2 aria-hidden="true" size={16} className="text-white/70 shrink-0" />
 						</div>
-					</>
+					</div>
 				)}
 
 				<div className="flex items-center justify-between mt-5 px-6 shrink-0">

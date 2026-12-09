@@ -64,6 +64,7 @@ export default function Settings() {
 
 	const [activePane, setActivePane] = useState<SettingsPane>('root');
 	const [parentPane, setParentPane] = useState<SettingsPane>('root');
+	const [navDir, setNavDir] = useState<'forward' | 'back' | 'none'>('none');
 	const [searchQuery, setSearchQuery] = useState('');
 	const [sidebarSearch, setSidebarSearch] = useState('');
 	const [showAbout, setShowAbout] = useState(false);
@@ -75,6 +76,7 @@ export default function Settings() {
 	);
 
 	const aboutRef = useRef<HTMLDivElement>(null);
+	const scrollContainerRef = useRef<HTMLDivElement>(null);
 	const wallpaperInputRef = useRef<HTMLInputElement>(null);
 	useRestoreFocus(showAbout, aboutRef);
 	useFocusTrap(showAbout, aboutRef);
@@ -186,16 +188,33 @@ export default function Settings() {
 	const handleSelectCategory = (id: SettingsPane, from: SettingsPane = 'root') => {
 		triggerHaptic('light');
 		if (id === 'storage') refreshStorage();
+		setNavDir('forward');
 		setParentPane(from);
 		setActivePane(id);
+		if (scrollContainerRef.current) {
+			scrollContainerRef.current.scrollTop = 0;
+			scrollContainerRef.current.scrollLeft = 0;
+		}
 	};
 
 	const handleMobileBack = () => {
 		triggerHaptic('light');
 		const target = parentPane;
+		setNavDir('back');
 		setActivePane(target);
 		setParentPane('root');
+		if (scrollContainerRef.current) {
+			scrollContainerRef.current.scrollTop = 0;
+			scrollContainerRef.current.scrollLeft = 0;
+		}
 	};
+
+	const paneMotionClass =
+		navDir === 'back'
+			? 'ios-push-left @xl:animate-none'
+			: navDir === 'forward'
+				? 'ios-push-right @xl:animate-none'
+				: '';
 
 	return (
 		<div className="settings-app @container w-full h-full overflow-hidden font-sans select-none">
@@ -462,23 +481,26 @@ export default function Settings() {
 						</div>
 					)}
 
-					{/* Scrollable Content */}
-					<div className="flex-1 overflow-y-auto pt-2 @xl:pt-1 @xl:px-6 pb-[max(env(safe-area-inset-bottom),4rem)] @xl:pb-6">
-						<div className="@xl:max-w-[680px] @xl:mx-auto w-full">
+					{/* Scrollable Content (overflow-x-hidden + touch-pan-y prevents iOS horizontal slide into blank area) */}
+					<div
+						ref={scrollContainerRef}
+						className="flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none touch-pan-y pt-2 @xl:pt-1 @xl:px-6 pb-[max(env(safe-area-inset-bottom),4rem)] @xl:pb-6"
+					>
+						<div className="@xl:max-w-[680px] @xl:mx-auto w-full overflow-x-hidden">
 							{activePane === 'notifications' && (
-								<div key="notifications" className="ios-push-right">
+								<div key="notifications" className={paneMotionClass || 'ios-push-right'}>
 									<NotificationsView darkMode={darkMode} />
 								</div>
 							)}
 
 							{activePane === 'focus' && (
-								<div key="focus" className="ios-push-right">
+								<div key="focus" className={paneMotionClass || 'ios-push-right'}>
 									<FocusView darkMode={darkMode} />
 								</div>
 							)}
 
 							{activePane === 'storage' && (
-								<div key="storage" className="ios-push-right">
+								<div key="storage" className={paneMotionClass || 'ios-push-right'}>
 									<StorageView
 										darkMode={darkMode}
 										breakdown={storageBreakdown}
@@ -489,7 +511,7 @@ export default function Settings() {
 							)}
 
 							{activePane === 'display' && (
-								<div key="display" className="ios-push-right">
+								<div key="display" className={paneMotionClass || 'ios-push-right'}>
 									<DisplayPaneView
 										darkMode={darkMode}
 										setDarkMode={setDarkMode}
@@ -500,7 +522,7 @@ export default function Settings() {
 							)}
 
 							{activePane === 'general' && (
-								<div key="general" className="ios-push-right">
+								<div key="general" className={paneMotionClass || 'ios-push-right'}>
 									<GeneralPaneView
 										darkMode={darkMode}
 										updateState={updateState}
@@ -514,7 +536,7 @@ export default function Settings() {
 							)}
 
 							{activePane === 'wallpaper' && (
-								<div key="wallpaper" className="ios-push-right">
+								<div key="wallpaper" className={paneMotionClass || 'ios-push-right'}>
 									<WallpaperPaneView
 										darkMode={darkMode}
 										wallpaper={wallpaper}
@@ -527,25 +549,25 @@ export default function Settings() {
 							)}
 
 							{activePane === 'wifi' && (
-								<div key="wifi" className="ios-push-right">
+								<div key="wifi" className={paneMotionClass || 'ios-push-right'}>
 									<WifiPaneView darkMode={darkMode} />
 								</div>
 							)}
 
 							{activePane === 'bluetooth' && (
-								<div key="bluetooth" className="ios-push-right">
+								<div key="bluetooth" className={paneMotionClass || 'ios-push-right'}>
 									<BluetoothPaneView darkMode={darkMode} />
 								</div>
 							)}
 
 							{activePane === 'battery' && (
-								<div key="battery" className="ios-push-right">
+								<div key="battery" className={paneMotionClass || 'ios-push-right'}>
 									<BatteryPaneView darkMode={darkMode} />
 								</div>
 							)}
 
 							{activePane === 'account' && (
-								<div key="account" className="ios-push-right">
+								<div key="account" className={paneMotionClass || 'ios-push-right'}>
 									<AccountPaneView
 										darkMode={darkMode}
 										userName={userName}
@@ -563,7 +585,7 @@ export default function Settings() {
 							)}
 
 							{activePane === 'about' && (
-								<div key="about" className="ios-push-right">
+								<div key="about" className={paneMotionClass || 'ios-push-right'}>
 									<AboutPaneView
 										darkMode={darkMode}
 										updateState={updateState}
@@ -575,7 +597,7 @@ export default function Settings() {
 							)}
 
 							{activePane === 'root' && (
-								<>
+								<div key="root" className={navDir === 'back' ? 'ios-push-left' : undefined}>
 									{/* Desktop-only Appearance toggle (keeps Dark Mode first .w-[51px].rounded-full switch in DOM on desktop) */}
 									<div className="hidden @xl:block">
 										<Section title="Appearance" darkMode={darkMode}>
@@ -753,7 +775,7 @@ export default function Settings() {
 											</>
 										)}
 									</div>
-								</>
+								</div>
 							)}
 						</div>
 					</div>

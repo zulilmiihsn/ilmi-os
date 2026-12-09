@@ -16,6 +16,7 @@ import {
 import { useCloudStore } from '@/stores/cloud';
 import { useSettingsStore } from '@/stores/settings';
 import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { shareOrDownloadDataUrl } from '@/utils/shareFile';
 import { renderFlappyScoreStoryCard } from './flappyShareCard';
 import {
@@ -414,6 +415,10 @@ export const Flappy: React.FC = () => {
 		return () => document.removeEventListener('keydown', onKeyDown);
 	}, [mobileBoardOpen]);
 
+	const pausedPresence = useAnimatedPresence(phase === 'paused', 170);
+	const gameOverPresence = useAnimatedPresence(phase === 'gameover', 170);
+	const mobileBoardPresence = useAnimatedPresence(mobileBoardOpen, 190);
+
 	const medal = getMedalForScore(score);
 	const displayBest = Math.max(
 		localBest,
@@ -529,15 +534,18 @@ export const Flappy: React.FC = () => {
 					)}
 
 					{/* Paused Overlay */}
-					{phase === 'paused' && (
+					{pausedPresence.mounted && (
 						<div
 							role="dialog"
 							aria-modal="true"
 							aria-label="Game paused"
+							aria-hidden={pausedPresence.exiting || undefined}
 							onPointerDown={e => e.stopPropagation()}
-							className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/48 backdrop-blur-xs p-5"
+							className={`${pausedPresence.exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-30 flex items-center justify-center bg-black/48 backdrop-blur-xs p-5`}
 						>
-							<div className="motion-smooth-sheet w-full max-w-[244px] rounded-[24px] bg-[#16171d]/86 backdrop-blur-2xl border border-white/16 shadow-[0_24px_60px_rgba(0,0,0,0.52)] p-5 text-center space-y-3">
+							<div
+								className={`${pausedPresence.exiting ? 'motion-alert-exit' : 'motion-alert-enter'} w-full max-w-[244px] rounded-[24px] bg-[#16171d]/86 backdrop-blur-2xl border border-white/16 shadow-[0_24px_60px_rgba(0,0,0,0.52)] p-5 text-center space-y-3`}
+							>
 								<h2 className="text-[18px] font-bold text-white">Paused</h2>
 								<button
 									type="button"
@@ -560,15 +568,18 @@ export const Flappy: React.FC = () => {
 					)}
 
 					{/* Game Over Overlay */}
-					{phase === 'gameover' && (
+					{gameOverPresence.mounted && (
 						<div
 							role="dialog"
 							aria-modal="true"
 							aria-label="Game over"
+							aria-hidden={gameOverPresence.exiting || undefined}
 							onPointerDown={e => e.stopPropagation()}
-							className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/48 backdrop-blur-xs p-4"
+							className={`${gameOverPresence.exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-30 flex items-center justify-center bg-black/48 backdrop-blur-xs p-4`}
 						>
-							<div className="motion-smooth-sheet w-full max-w-[274px] rounded-[26px] bg-[#16171d]/86 backdrop-blur-2xl border border-white/16 shadow-[0_24px_60px_rgba(0,0,0,0.52)] p-5 text-center space-y-3.5">
+							<div
+								className={`${gameOverPresence.exiting ? 'motion-alert-exit' : 'motion-alert-enter'} w-full max-w-[274px] rounded-[26px] bg-[#16171d]/86 backdrop-blur-2xl border border-white/16 shadow-[0_24px_60px_rgba(0,0,0,0.52)] p-5 text-center space-y-3.5`}
+							>
 								<div className="flex flex-col items-center gap-1">
 									<Image
 										src={
@@ -673,13 +684,14 @@ export const Flappy: React.FC = () => {
 				</div>
 
 				{/* Mobile / Narrow Live Leaderboard Sheet */}
-				{mobileBoardOpen && (
+				{mobileBoardPresence.mounted && (
 					<div
 						ref={mobileBoardRef}
 						role="dialog"
 						aria-modal="true"
 						aria-label="Live Leaderboard"
-						className="motion-smooth-sheet @xl:hidden absolute inset-0 z-40 flex flex-col bg-[#141416] text-white"
+						aria-hidden={mobileBoardPresence.exiting || undefined}
+						className={`${mobileBoardPresence.exiting ? 'motion-smooth-sheet-exit pointer-events-none' : 'motion-smooth-sheet'} @xl:hidden absolute inset-0 z-40 flex flex-col bg-[#141416] text-white`}
 					>
 						<div className="flex-1 min-h-0">
 							<FlappyLeaderboard

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 
 interface AddEventSheetProps {
 	sheetRef: React.RefObject<HTMLDivElement>;
@@ -21,44 +22,41 @@ export function AddEventSheet({
 	onClose,
 	onAdd,
 }: AddEventSheetProps) {
-	const [closing, setClosing] = useState(false);
-	const closeTimerRef = useRef<number | null>(null);
+	const [open, setOpen] = useState(true);
+	const { mounted, exiting } = useAnimatedPresence(open, 190);
+	const onCloseRef = useRef(onClose);
+	onCloseRef.current = onClose;
+	const closedRef = useRef(false);
 
 	useEffect(() => {
-		return () => {
-			if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
-		};
+		if (!open && !mounted && !closedRef.current) {
+			closedRef.current = true;
+			onCloseRef.current();
+		}
+	}, [open, mounted]);
+
+	const requestClose = useCallback(() => {
+		setOpen(false);
 	}, []);
 
-	const requestClose = () => {
-		if (closing) return;
-		setClosing(true);
-		closeTimerRef.current = window.setTimeout(() => {
-			closeTimerRef.current = null;
-			onClose();
-		}, 190);
-	};
-
 	useEffect(() => {
+		if (!open) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') {
 				event.stopPropagation();
-				if (!closing) {
-					setClosing(true);
-					closeTimerRef.current = window.setTimeout(() => {
-						closeTimerRef.current = null;
-						onClose();
-					}, 190);
-				}
+				requestClose();
 			}
 		};
 		document.addEventListener('keydown', handleKeyDown);
 		return () => document.removeEventListener('keydown', handleKeyDown);
-	}, [closing, onClose]);
+	}, [open, requestClose]);
+
+	if (!mounted) return null;
 
 	return (
 		<div
-			className={`${closing ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/40 @xl:bg-black/30 backdrop-blur-[2px]`}
+			aria-hidden={exiting || undefined}
+			className={`${exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'} absolute inset-0 z-50 flex items-end @xl:items-center justify-center bg-black/40 @xl:bg-black/30 backdrop-blur-[2px]`}
 			onClick={requestClose}
 		>
 			<div
@@ -70,7 +68,7 @@ export function AddEventSheet({
 				role="dialog"
 				aria-modal="true"
 				aria-label="Add event"
-				className={`${closing ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:w-72 rounded-t-[26px] @xl:rounded-2xl pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-0 bg-[#f2f2f7] dark:bg-[#1c1c1e] @xl:bg-white dark:@xl:bg-[#1c1c1e] border-t @xl:border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden`}
+				className={`${exiting ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'} w-full @xl:w-72 rounded-t-[26px] @xl:rounded-2xl pb-[max(env(safe-area-inset-bottom),1.5rem)] @xl:pb-0 bg-[#f2f2f7] dark:bg-[#1c1c1e] @xl:bg-white dark:@xl:bg-[#1c1c1e] border-t @xl:border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden`}
 			>
 				{/* Mobile grabber */}
 				<div

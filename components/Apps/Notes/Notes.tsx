@@ -220,9 +220,12 @@ export default function Notes() {
 				</div>
 			</div>
 
-			{showDeleteAlert && (
-				<DeleteAlert count={deleteCount} onCancel={cancelDelete} onDelete={confirmDelete} />
-			)}
+			<DeleteAlert
+				isOpen={showDeleteAlert}
+				count={deleteCount}
+				onCancel={cancelDelete}
+				onDelete={confirmDelete}
+			/>
 		</div>
 	);
 }

@@ -445,7 +445,7 @@ export function MemoListPane({
 			{mobileView === 'folders' && (
 				<div
 					key="folders"
-					className="ios-push-left flex-1 min-h-0 flex flex-col bg-[#f2f2f7] dark:bg-black @xl:hidden"
+					className="ios-push-left flex-1 min-h-0 flex flex-col overflow-x-hidden bg-[#f2f2f7] dark:bg-black @xl:hidden"
 				>
 					<header className="shrink-0 px-4 pt-3 pb-2.5">
 						<div className="min-h-[28px]" aria-hidden="true" />
@@ -454,7 +454,7 @@ export function MemoListPane({
 						</h1>
 					</header>
 
-					<div className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-[max(env(safe-area-inset-bottom),2rem)]">
+					<div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pt-2 pb-[max(env(safe-area-inset-bottom),2rem)]">
 						<nav
 							aria-label="Voice Memos folders"
 							className="rounded-[14px] bg-white dark:bg-[#1c1c1e] divide-y divide-[#c6c6c8]/55 dark:divide-[#38383a] overflow-hidden"
@@ -527,7 +527,7 @@ export function MemoListPane({
 			<div
 				className={`${
 					mobileView === 'folders' ? 'hidden @xl:flex' : 'ios-push-right flex'
-				} relative flex-1 min-h-0 flex-col @xl:flex-none @xl:w-[330px] @xl:border-r @xl:border-black/10 @xl:dark:border-white/12 bg-white dark:bg-black`}
+				} relative flex-1 min-h-0 flex-col overflow-x-hidden @xl:flex-none @xl:w-[330px] @xl:border-r @xl:border-black/10 @xl:dark:border-white/12 bg-white dark:bg-black`}
 			>
 				{/* Top Header */}
 				<header className="shrink-0 px-4 pt-3 pb-2.5">
@@ -618,7 +618,7 @@ export function MemoListPane({
 				{banners}
 
 				{/* Hairline List */}
-				<div className="flex-1 min-h-0 overflow-y-auto border-t border-black/10 dark:border-white/12 pb-36 @xl:pb-4">
+				<div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden border-t border-black/10 dark:border-white/12 pb-36 @xl:pb-4">
 					<div key={activeFolder} className="motion-fast-enter @xl:animate-none">
 						{renderListRows()}
 					</div>
