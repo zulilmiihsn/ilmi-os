@@ -27,7 +27,7 @@ const MAX_SCALE = 1.48; // Maximum scale factor (pure GPU transform)
 const INFLUENCE_RADIUS = 140; // Distance of effect in px
 
 const DOCK_TOOLTIP_CLASS =
-	'dock-tooltip pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md bg-white/90 dark:bg-[#1e1e20]/90 text-gray-900 dark:text-white border border-black/10 dark:border-white/15 backdrop-blur-md px-2.5 py-1 text-xs font-medium opacity-0 shadow-lg transition-[opacity,translate] duration-200 ease-out group-hover:opacity-100 group-hover:translate-y-0 group-hover:delay-150';
+	'dock-tooltip pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 translate-y-1 whitespace-nowrap rounded-md bg-white/92 dark:bg-[#232326]/94 text-gray-900 dark:text-white border border-black/10 dark:border-white/15 px-2.5 py-1 text-xs font-medium opacity-0 shadow-lg transition-[opacity,translate] duration-200 ease-out group-hover:opacity-100 group-hover:translate-y-0 group-hover:delay-150';
 
 const DOCK_DIVIDER_CLASS = 'w-[1px] h-9 bg-white/25 mx-0.5 self-center shrink-0';
 
@@ -469,7 +469,6 @@ function Dock() {
 			<div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50">
 				<div
 					ref={dockRef}
-					style={{ contain: 'layout style' }}
 					className="macos-dock macos-glass-dock h-[68px] flex items-end justify-center gap-3 px-4 py-3 rounded-[22px]"
 				>
 					{beforeLaunchpad.map(app => renderAppButton(app))}

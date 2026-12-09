@@ -101,9 +101,19 @@ export function useAppLauncher({
 		return () => window.removeEventListener('ilmi:open-app', onOpenAppEvent);
 	}, [handleAppClick]);
 
+	const clearAppLaunch = useCallback(() => {
+		if (openTimeoutRef.current) {
+			clearTimeout(openTimeoutRef.current);
+			openTimeoutRef.current = null;
+		}
+		setCurrentApp(null);
+		setAppToOpen(null);
+		setIsOpening(false);
+	}, []);
+
 	return {
 		currentApp,
-		setCurrentApp,
+		clearAppLaunch,
 		appToOpen,
 		isOpening,
 		appOpenOrigin,

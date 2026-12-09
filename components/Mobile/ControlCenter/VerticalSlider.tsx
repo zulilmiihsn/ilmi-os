@@ -3,7 +3,7 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { SpeakerVolumeIcon, SunMaxFillIcon } from './ControlCenterIcons';
 
-// Vertical Liquid Glass Capsule Slider (iOS 26 Style)
+// Vertical Liquid Glass capsule slider
 interface VerticalSliderProps {
 	value: number;
 	onChange: (val: number) => void;
@@ -20,6 +20,7 @@ export default function VerticalSlider({ value, onChange, icon, label }: Vertica
 		(clientY: number) => {
 			if (!sliderRef.current) return;
 			const rect = sliderRef.current.getBoundingClientRect();
+			if (rect.height <= 0) return;
 			const offsetY = clientY - rect.top;
 			if (offsetY < 0) {
 				setOverscroll(Math.max(-1, offsetY / 80));
@@ -87,7 +88,7 @@ export default function VerticalSlider({ value, onChange, icon, label }: Vertica
 		}
 	};
 
-	const iconColorClass = value >= 22 ? 'text-[#1c1c1e]' : 'text-white/90';
+	const iconColorClass = value >= 22 ? 'text-[#1c1c1e]' : 'text-white/95';
 	const stretchY = 1 + Math.abs(overscroll) * 0.055;
 	const squashX = 1 - Math.abs(overscroll) * 0.03;
 	const shiftY = overscroll * 6;
@@ -102,7 +103,7 @@ export default function VerticalSlider({ value, onChange, icon, label }: Vertica
 			aria-valuemin={0}
 			aria-valuemax={100}
 			aria-valuenow={Math.round(value)}
-			className="ios-vertical-slider relative w-full h-full min-h-[164px] bg-[#1c1c1e]/45 rounded-full overflow-hidden cursor-pointer touch-none select-none border border-white/15 shadow-[0_6px_20px_rgba(0,0,0,0.22)] flex flex-col justify-end focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+			className="ios-vertical-slider ios-glass-wallpaper relative w-full h-full min-h-[164px] rounded-full overflow-hidden cursor-pointer touch-none select-none flex flex-col justify-end focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
 			style={{
 				transform: `translate3d(0, ${shiftY}px, 0) scaleX(${squashX}) scaleY(${stretchY})`,
 				transition: isDragging
@@ -120,7 +121,7 @@ export default function VerticalSlider({ value, onChange, icon, label }: Vertica
 		>
 			{/* Liquid Fill Level */}
 			<div
-				className="w-full bg-white transition-[height] duration-75 ease-out rounded-b-full"
+				className="w-full bg-white/92 transition-[height] duration-75 ease-out rounded-b-full"
 				style={{ height: `${value}%` }}
 			/>
 

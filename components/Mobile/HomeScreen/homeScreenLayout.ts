@@ -69,7 +69,7 @@ export const getStatusBarColors = (appId: string | null, darkMode: boolean) => {
 };
 
 /**
- * iOS 18 free-placement grid sorting strategy (same-page AND cross-page):
+ * iOS free-placement grid sorting strategy (same-page AND cross-page):
  * - Hovering over an empty slot (`empty-*`) moves ZERO other icons.
  * - Hovering over an occupied app shifts ONLY the minimal contiguous run toward
  *   the nearest empty slot (both directions), matching `reorderIosApps` 1:1.

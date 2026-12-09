@@ -8,7 +8,8 @@ import {
 	LowPowerBatteryGlyph,
 	MoonFillIcon,
 	WifiIcon,
-} from '../../Mobile/ControlCenter/ControlCenterIcons';
+} from '@/components/Mobile/ControlCenter/ControlCenterIcons';
+import { DESKTOP_CC_CARD_CLASS } from './constants';
 
 interface ConnectivityGridProps {
 	wifiEnabled: boolean;
@@ -27,9 +28,6 @@ interface ConnectivityGridProps {
 
 const circleBtnBase =
 	'w-7 h-7 rounded-full shrink-0 flex items-center justify-center transition-[transform,background-color,filter] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:brightness-110 active:scale-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue';
-
-const bentoCardBase =
-	'rounded-2xl bg-white/55 dark:bg-white/[0.09] border border-black/8 dark:border-white/12 shadow-[0_1px_2px_rgba(0,0,0,0.06)]';
 
 const inactiveCircle = 'bg-black/8 text-gray-700 dark:bg-white/15 dark:text-white/65';
 
@@ -56,7 +54,7 @@ export default function ConnectivityGrid({
 	return (
 		<div className="grid grid-cols-2 gap-2.5 mb-2.5">
 			{/* Left Bento Card: 3-Row Connectivity List (Wi-Fi, Bluetooth, AirDrop) */}
-			<div className={`${bentoCardBase} p-2.5 flex flex-col justify-between gap-2`}>
+			<div className={`${DESKTOP_CC_CARD_CLASS} p-2.5 flex flex-col justify-between gap-2`}>
 				{/* Wi-Fi Row */}
 				<div className="relative flex items-center gap-2.5 group">
 					<button
@@ -136,7 +134,7 @@ export default function ConnectivityGrid({
 			{/* Right Bento Column: Focus Pill + 2 Compact Quick Tiles */}
 			<div className="flex flex-col gap-2.5">
 				{/* Focus Pill Card */}
-				<div className={`relative ${bentoCardBase} p-2.5 flex items-center gap-2.5`}>
+				<div className={`relative ${DESKTOP_CC_CARD_CLASS} p-2.5 flex items-center gap-2.5`}>
 					<button
 						id={focusId}
 						type="button"
@@ -162,7 +160,7 @@ export default function ConnectivityGrid({
 					</label>
 				</div>
 
-				{/* Bottom 2 Mini Tiles: Dark Mode & Low Power (macOS Sequoia icon-only glass tiles) */}
+				{/* Bottom 2 Mini Tiles: Dark Mode & Low Power (compact glass tiles) */}
 				<div className="grid grid-cols-2 gap-2.5 flex-1">
 					<button
 						type="button"

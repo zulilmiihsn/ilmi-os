@@ -6,7 +6,8 @@ import {
 	AirPlayAudioIcon,
 	SpeakerVolumeIcon,
 	SunMaxFillIcon,
-} from '../../Mobile/ControlCenter/ControlCenterIcons';
+} from '@/components/Mobile/ControlCenter/ControlCenterIcons';
+import { DESKTOP_CC_CARD_CLASS } from './constants';
 
 export interface SmoothSliderProps {
 	value: number;
@@ -31,9 +32,10 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 	const handleStart = useCallback(
 		(clientX: number) => {
 			if (!containerRef.current) return;
+			const rect = containerRef.current.getBoundingClientRect();
+			if (rect.width <= 0) return;
 			setIsDragging(true);
 
-			const rect = containerRef.current.getBoundingClientRect();
 			const offsetX = Math.max(0, Math.min(rect.width, clientX - rect.left));
 			const percentage = Math.round((offsetX / rect.width) * 100);
 
@@ -50,6 +52,7 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 		(clientX: number) => {
 			if (!containerRef.current || !fillRef.current) return;
 			const rect = containerRef.current.getBoundingClientRect();
+			if (rect.width <= 0) return;
 			const offsetX = Math.max(0, Math.min(rect.width, clientX - rect.left));
 			const percentage = Math.round((offsetX / rect.width) * 100);
 
@@ -116,7 +119,7 @@ export default function SmoothSlider({ value, onChange, icon, label, endIcon }: 
 	const endIconOnFill = clampedValue >= 90;
 
 	return (
-		<div className="rounded-2xl bg-white/55 dark:bg-white/[0.09] border border-black/8 dark:border-white/12 p-2.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+		<div className={`${DESKTOP_CC_CARD_CLASS} p-2.5`}>
 			<div className="flex items-center justify-between mb-2 px-0.5">
 				<span className="text-[11.5px] font-medium tracking-[-0.012em] text-gray-900 dark:text-white/95 leading-none">
 					{label}

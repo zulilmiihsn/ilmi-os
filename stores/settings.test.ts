@@ -252,7 +252,12 @@ describe('settings store actions', () => {
 		expect(clearVars['--lg-blur']).toBe('14px');
 		expect(balancedVars['--lg-blur']).toBe('26px');
 		expect(tintedVars['--lg-blur']).toBe('38px');
-		expect(balancedVars['--lg-pill-light-top']).toBe('rgba(255, 255, 255, 0.78)');
+		expect(clearVars['--lg-pill-light-top']).toBe('rgba(255, 255, 255, 0.42)');
+		expect(balancedVars['--lg-pill-light-top']).toBe('rgba(255, 255, 255, 0.62)');
+		expect(tintedVars['--lg-pill-light-top']).toBe('rgba(255, 255, 255, 0.82)');
+		expect(balancedVars['--lg-pill-dark-top']).toBe('rgba(24, 26, 32, 0.28)');
+		expect(balancedVars['--lg-ios-dock-light-top']).toBe('rgba(255, 255, 255, 0.22)');
+		expect(balancedVars['--lg-mac-dock-dark-top']).toBe('rgba(24, 26, 32, 0.32)');
 		expect(balancedVars['--lg-menubar-light-top']).toBe('rgba(255, 255, 255, 0.36)');
 	});
 });

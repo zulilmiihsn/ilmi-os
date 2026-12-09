@@ -183,7 +183,7 @@ export default function DesktopNotificationCenter({
 				</div>
 
 				{notifications.length === 0 ? (
-					<div className="rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 p-5 text-center text-gray-600 dark:text-gray-300 text-xs shadow-[0_8px_24px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.08)] animate-in fade-in zoom-in-95 duration-200">
+					<div className="ios-glass-notification rounded-[20px] p-5 text-center text-gray-700 dark:text-white/75 text-xs animate-in fade-in zoom-in-95 duration-200">
 						No New Notifications
 					</div>
 				) : (
@@ -220,7 +220,11 @@ export default function DesktopNotificationCenter({
 													y: e.clientY,
 													locked: null,
 												};
-												e.currentTarget.setPointerCapture(e.pointerId);
+												try {
+													e.currentTarget.setPointerCapture(e.pointerId);
+												} catch {
+													// Ignore capture errors from synthetic or cancelled pointers
+												}
 											}}
 											onPointerMove={e => {
 												const start = dragStartRef.current;
@@ -267,7 +271,7 @@ export default function DesktopNotificationCenter({
 													: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)',
 												transitionDelay: isDraggingThis ? '0ms' : `${staggerDelayMs}ms`,
 											}}
-											className="relative rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 text-gray-900 dark:text-white shadow-[0_8px_24px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.08)] hover:bg-white/82 dark:hover:bg-[#2a2a2e]/82 transition-colors touch-pan-y cursor-grab active:cursor-grabbing"
+											className="ios-glass-notification relative rounded-[20px] text-gray-950 dark:text-white transition-transform touch-pan-y cursor-grab active:cursor-grabbing"
 										>
 											<button
 												type="button"
@@ -329,7 +333,7 @@ export default function DesktopNotificationCenter({
 					type="button"
 					tabIndex={isOpen ? 0 : -1}
 					onClick={() => openApp('calendar')}
-					className="text-left rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 p-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.08)] flex flex-col justify-between h-[132px] hover:scale-[1.01] transition-transform"
+					className="ios-glass-notification text-left rounded-[20px] p-3.5 flex flex-col justify-between h-[132px] hover:scale-[1.01] transition-transform"
 				>
 					<div>
 						<div className="text-[11px] font-bold tracking-wider text-ios-red">{today.month}</div>
@@ -347,7 +351,7 @@ export default function DesktopNotificationCenter({
 					type="button"
 					tabIndex={isOpen ? 0 : -1}
 					onClick={() => openApp('settings')}
-					className="text-left rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 backdrop-blur-2xl saturate-150 border border-black/10 dark:border-white/15 p-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.14),0_1px_3px_rgba(0,0,0,0.08)] flex flex-col justify-between h-[132px] hover:scale-[1.01] transition-transform"
+					className="ios-glass-notification text-left rounded-[20px] p-3.5 flex flex-col justify-between h-[132px] hover:scale-[1.01] transition-transform"
 				>
 					<div className="flex items-center justify-between">
 						<div className="relative w-12 h-12 flex items-center justify-center">

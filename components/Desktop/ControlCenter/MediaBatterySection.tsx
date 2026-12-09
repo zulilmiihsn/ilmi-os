@@ -8,7 +8,8 @@ import {
 	ForwardFillIcon,
 	PauseFillIcon,
 	PlayFillIcon,
-} from '../../Mobile/ControlCenter/ControlCenterIcons';
+} from '@/components/Mobile/ControlCenter/ControlCenterIcons';
+import { DESKTOP_CC_CARD_CLASS } from './constants';
 
 interface MediaBatterySectionProps {
 	isPlaying: boolean;
@@ -47,7 +48,7 @@ export default function MediaBatterySection({
 	return (
 		<div className="space-y-2.5">
 			{/* Authentic macOS Compact Horizontal Now Playing Module */}
-			<div className="p-2.5 rounded-2xl bg-white/55 dark:bg-white/[0.09] border border-black/8 dark:border-white/12 shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center gap-2.5">
+			<div className={`p-2.5 ${DESKTOP_CC_CARD_CLASS} flex items-center gap-2.5`}>
 				{/* Album Artwork */}
 				<div
 					className="relative w-10 h-10 rounded-[10px] bg-linear-to-br from-[#fa2d48] to-[#c91c36] shrink-0 flex items-center justify-center shadow-inner ring-1 ring-black/10 dark:ring-white/15 overflow-hidden"
@@ -100,7 +101,7 @@ export default function MediaBatterySection({
 			</div>
 
 			{/* Compact Battery Module — matches macOS Menu Bar SVG battery */}
-			<div className="px-3 py-2 rounded-2xl bg-white/55 dark:bg-white/[0.09] border border-black/8 dark:border-white/12 shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center justify-between">
+			<div className={`px-3 py-2 ${DESKTOP_CC_CARD_CLASS} flex items-center justify-between`}>
 				<span className="text-[12px] font-medium tracking-[-0.012em] text-gray-900 dark:text-white/95">
 					Battery
 				</span>

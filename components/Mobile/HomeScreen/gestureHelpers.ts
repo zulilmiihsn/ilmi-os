@@ -27,6 +27,7 @@ export function snapAppContainerOpen(
 	isAnimatingCloseRef: { current: boolean },
 	transition = 'transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s ease'
 ): void {
+	if (isAnimatingCloseRef.current) return;
 	cancelSnapAppContainer(container);
 	container.style.transition = transition;
 	container.style.transform = 'translate3d(0, 0, 0) scale(1)';
@@ -57,8 +58,8 @@ function setBackdropProgress(el: HTMLElement, progress: number): void {
 	const clamped = Math.max(0, Math.min(1, progress));
 	const style = el.style as CSSStyleDeclaration & { webkitBackdropFilter?: string };
 	if (clamped > 0.01 && (!style.backdropFilter || style.backdropFilter === 'none')) {
-		style.backdropFilter = 'blur(32px) saturate(180%)';
-		style.webkitBackdropFilter = 'blur(32px) saturate(180%)';
+		style.webkitBackdropFilter = 'blur(22px) saturate(200%)';
+		style.backdropFilter = 'blur(22px) saturate(200%)';
 	}
 	style.opacity = clamped.toFixed(3);
 }
@@ -69,8 +70,8 @@ function clearBackdropInline(el: HTMLElement): void {
 	style.opacity = '';
 	style.visibility = '';
 	style.pointerEvents = '';
-	style.backdropFilter = '';
 	style.webkitBackdropFilter = '';
+	style.backdropFilter = '';
 	style.backgroundColor = '';
 }
 
@@ -221,6 +222,7 @@ export function resetAppContainerStyles(container: HTMLDivElement): void {
 	container.style.transform = '';
 	container.style.transformOrigin = '';
 	container.style.opacity = '';
+	container.style.visibility = '';
 	container.style.pointerEvents = '';
 	container.style.borderRadius = '';
 	container.style.willChange = '';

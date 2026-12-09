@@ -18,12 +18,13 @@ interface UseHomeScreenGesturesProps {
 	/** Synchronous drag mirror: guards touch handlers against stale React state. */
 	isDraggingRef?: { current: boolean };
 	isEditing?: boolean;
+	isOpening?: boolean;
 	currentApp: string | null;
 	appToOpen: string | null;
 	currentPage: number;
 	setCurrentPage: (page: number) => void;
 	closeApp: () => void;
-	setCurrentApp: (app: string | null) => void;
+	clearAppLaunch: () => void;
 	appContainerRef: React.RefObject<HTMLDivElement | null>;
 	pagesSliderRef?: React.RefObject<HTMLDivElement | null>;
 	wallpaperRef?: React.RefObject<HTMLDivElement | null>;
@@ -41,12 +42,13 @@ export function useHomeScreenGestures({
 	isDragging,
 	isDraggingRef,
 	isEditing = false,
+	isOpening = false,
 	currentApp,
 	appToOpen,
 	currentPage,
 	setCurrentPage,
 	closeApp,
-	setCurrentApp,
+	clearAppLaunch,
 	appContainerRef,
 	pagesSliderRef,
 	wallpaperRef,
@@ -62,6 +64,8 @@ export function useHomeScreenGestures({
 	const isAnimatingCloseRef = useRef(false);
 	const bottomPointerStartRef = useRef<{ y: number; time: number } | null>(null);
 	const closeAnimationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+	const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const lastSnappedContainerRef = useRef<HTMLDivElement | null>(null);
 	const pageDragRafRef = useRef<number | null>(null);
 	const pendingPageXRef = useRef<number | null>(null);
 	const isNotificationCenterOpenRef = useRef(Boolean(isNotificationCenterOpen));
@@ -72,6 +76,7 @@ export function useHomeScreenGestures({
 	const latestRef = useRef({
 		isDragging,
 		isEditing,
+		isOpening,
 		currentApp,
 		appToOpen,
 		currentPage,
@@ -84,6 +89,7 @@ export function useHomeScreenGestures({
 	latestRef.current = {
 		isDragging,
 		isEditing,
+		isOpening,
 		currentApp,
 		appToOpen,
 		currentPage,
@@ -138,26 +144,36 @@ export function useHomeScreenGestures({
 	useEffect(() => {
 		const nc = notificationCenterRef?.current;
 		const cc = controlCenterRef?.current;
-		const appContainer = appContainerRef.current;
 		return () => {
 			if (pageDragRafRef.current !== null) cancelAnimationFrame(pageDragRafRef.current);
 			if (closeAnimationTimeoutRef.current) {
 				clearTimeout(closeAnimationTimeoutRef.current);
 				closeAnimationTimeoutRef.current = null;
 			}
+			if (suppressClickTimerRef.current) {
+				clearTimeout(suppressClickTimerRef.current);
+				suppressClickTimerRef.current = null;
+			}
 			cancelTopPanelRelease(nc);
 			cancelTopPanelRelease(cc);
-			cancelSnapAppContainer(appContainer);
+			cancelSnapAppContainer(lastSnappedContainerRef.current);
+			lastSnappedContainerRef.current = null;
 		};
-	}, [notificationCenterRef, controlCenterRef, appContainerRef]);
+	}, [notificationCenterRef, controlCenterRef]);
 
 	const cancelPendingClose = useCallback(() => {
+		const hadPendingClose = Boolean(
+			closeAnimationTimeoutRef.current || isAnimatingCloseRef.current
+		);
 		if (closeAnimationTimeoutRef.current) {
 			clearTimeout(closeAnimationTimeoutRef.current);
 			closeAnimationTimeoutRef.current = null;
 		}
 		isAnimatingCloseRef.current = false;
-	}, []);
+		if (hadPendingClose && appContainerRef.current) {
+			resetAppContainerStyles(appContainerRef.current);
+		}
+	}, [appContainerRef]);
 
 	// Direct Close Animation Function with local state reset
 	const triggerCloseApp = useCallback(() => {
@@ -165,7 +181,7 @@ export function useHomeScreenGestures({
 		const container = appContainerRef.current;
 		if (!container) {
 			closeApp();
-			setCurrentApp(null);
+			clearAppLaunch();
 			return;
 		}
 
@@ -175,19 +191,23 @@ export function useHomeScreenGestures({
 		animateAppCloseToIcon(container, currentApp || appToOpen);
 
 		closeAnimationTimeoutRef.current = setTimeout(() => {
+			closeAnimationTimeoutRef.current = null;
+			// Keep the closing node hidden until React unmounts it; clearing inline
+			// transform/opacity synchronously before commit causes a 1-frame flash.
+			container.style.visibility = 'hidden';
 			closeApp();
-			setCurrentApp(null);
-			if (container) resetAppContainerStyles(container);
+			clearAppLaunch();
 			isAnimatingCloseRef.current = false;
 		}, 350);
-	}, [closeApp, setCurrentApp, cancelPendingClose, appContainerRef, currentApp, appToOpen]);
+	}, [closeApp, clearAppLaunch, cancelPendingClose, appContainerRef, currentApp, appToOpen]);
 
 	const triggerCloseAppRef = useRef(triggerCloseApp);
 	triggerCloseAppRef.current = triggerCloseApp;
 
-	// Bottom pointer handlers for Home Indicator
+	// Bottom pointer handlers for Home Indicator (touch uses touch handlers below)
 	const handleBottomPointerDown = useCallback(
 		(e: React.PointerEvent) => {
+			if (e.pointerType === 'touch') return;
 			if (isAnimatingCloseRef.current) return;
 			if (!(currentApp || appToOpen)) return;
 
@@ -206,6 +226,7 @@ export function useHomeScreenGestures({
 
 	const handleBottomPointerMove = useCallback(
 		(e: React.PointerEvent) => {
+			if (e.pointerType === 'touch') return;
 			if (!bottomPointerStartRef.current || isAnimatingCloseRef.current) return;
 			if (!(currentApp || appToOpen) || !appContainerRef.current) return;
 
@@ -219,6 +240,7 @@ export function useHomeScreenGestures({
 
 	const handleBottomPointerUp = useCallback(
 		(e: React.PointerEvent) => {
+			if (e.pointerType === 'touch') return;
 			if (!bottomPointerStartRef.current || isAnimatingCloseRef.current) {
 				bottomPointerStartRef.current = null;
 				return;
@@ -236,6 +258,7 @@ export function useHomeScreenGestures({
 			if (deltaY > 25) {
 				triggerCloseApp();
 			} else if (deltaY > 0 && appContainerRef.current) {
+				lastSnappedContainerRef.current = appContainerRef.current;
 				snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef);
 			} else if (appContainerRef.current) {
 				appContainerRef.current.style.transition = '';
@@ -244,12 +267,17 @@ export function useHomeScreenGestures({
 		[triggerCloseApp, appContainerRef]
 	);
 
-	const handleBottomPointerCancel = useCallback(() => {
-		bottomPointerStartRef.current = null;
-		if (appContainerRef.current && !isAnimatingCloseRef.current) {
-			snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef, 'transform 0.3s ease');
-		}
-	}, [appContainerRef]);
+	const handleBottomPointerCancel = useCallback(
+		(e: React.PointerEvent) => {
+			if (e.pointerType === 'touch') return;
+			bottomPointerStartRef.current = null;
+			if (appContainerRef.current && !isAnimatingCloseRef.current) {
+				lastSnappedContainerRef.current = appContainerRef.current;
+				snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef, 'transform 0.3s ease');
+			}
+		},
+		[appContainerRef]
+	);
 
 	// Touch event refs
 	const touchStartRef = useRef<{
@@ -285,8 +313,14 @@ export function useHomeScreenGestures({
 			const isInteractiveButton = Boolean(target?.closest?.('button, [data-app-id]'));
 			const isTopSwipe = isStatusBarTouch || (touch.clientY <= 90 && !isInteractiveButton);
 			const isTopRight = touch.clientX > window.innerWidth * 0.58;
-			const { currentApp: activeCurrentApp, appToOpen: activeAppToOpen } = latestRef.current;
-			const isBottomSwipe = Boolean((activeCurrentApp || activeAppToOpen) && isBottom);
+			const {
+				currentApp: activeCurrentApp,
+				appToOpen: activeAppToOpen,
+				isOpening: activeOpening,
+			} = latestRef.current;
+			const isBottomSwipe = Boolean(
+				(activeCurrentApp || activeAppToOpen) && !activeOpening && isBottom
+			);
 
 			if (isTopSwipe) {
 				cancelTopPanelRelease(
@@ -314,7 +348,7 @@ export function useHomeScreenGestures({
 
 	const handleTouchMove = useCallback(
 		(e: React.TouchEvent) => {
-			if (isDraggingActive() || !touchStartRef.current) return;
+			if (isAnimatingCloseRef.current || isDraggingActive() || !touchStartRef.current) return;
 
 			const touch = touchStartRef.current;
 			const moveTouch = e.touches[0];
@@ -404,7 +438,7 @@ export function useHomeScreenGestures({
 			if (isDraggingActive() || !touchStartRef.current || isAnimatingCloseRef.current) {
 				if (pagesSliderRef?.current) {
 					pagesSliderRef.current.style.transition = '';
-					pagesSliderRef.current.style.transform = `translateX(-${activePage * 100}vw)`;
+					pagesSliderRef.current.style.transform = `translate3d(-${activePage * 100}vw, 0, 0)`;
 				}
 				snapWallpaperToPage(activePage);
 				touchStartRef.current = null;
@@ -477,7 +511,7 @@ export function useHomeScreenGestures({
 				}
 				if (pagesSliderRef?.current) {
 					pagesSliderRef.current.style.transition = '';
-					pagesSliderRef.current.style.transform = `translateX(-${nextPage * 100}vw)`;
+					pagesSliderRef.current.style.transform = `translate3d(-${nextPage * 100}vw, 0, 0)`;
 				}
 				snapWallpaperToPage(nextPage);
 				if (nextPage !== activePage) {
@@ -487,11 +521,17 @@ export function useHomeScreenGestures({
 
 			// Close App Swipe Logic (Swiping UP from bottom)
 			const activeApp = activeCurrentApp || activeAppToOpen;
-			if (touch.isBottomSwipe && activeApp && appContainerRef.current) {
+			if (
+				!isAnimatingCloseRef.current &&
+				touch.isBottomSwipe &&
+				activeApp &&
+				appContainerRef.current
+			) {
 				const swipeUpDistance = touch.y - endTouch.clientY; // Positive when swiped UP
 				if (swipeUpDistance > 25) {
 					triggerCloseAppRef.current();
 				} else {
+					lastSnappedContainerRef.current = appContainerRef.current;
 					snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef);
 				}
 			}
@@ -563,11 +603,15 @@ export function useHomeScreenGestures({
 
 		if (pagesSliderRef?.current) {
 			pagesSliderRef.current.style.transition = '';
-			pagesSliderRef.current.style.transform = `translateX(-${nextPage * 100}vw)`;
+			pagesSliderRef.current.style.transform = `translate3d(-${nextPage * 100}vw, 0, 0)`;
 		}
 		snapWallpaperToPage(nextPage);
 		if (nextPage !== currentPage) setCurrentPage(nextPage);
-		setTimeout(() => {
+		if (suppressClickTimerRef.current) {
+			clearTimeout(suppressClickTimerRef.current);
+		}
+		suppressClickTimerRef.current = setTimeout(() => {
+			suppressClickTimerRef.current = null;
 			suppressClickRef.current = false;
 		}, 60);
 	};
@@ -611,11 +655,12 @@ export function useHomeScreenGestures({
 			}
 		}
 		if (prevTouch?.isBottomSwipe && appContainerRef.current && !isAnimatingCloseRef.current) {
+			lastSnappedContainerRef.current = appContainerRef.current;
 			snapAppContainerOpen(appContainerRef.current, isAnimatingCloseRef, 'transform 0.3s ease');
 		}
 		if (pagesSliderRef?.current) {
 			pagesSliderRef.current.style.transition = '';
-			pagesSliderRef.current.style.transform = `translateX(-${currentPage * 100}vw)`;
+			pagesSliderRef.current.style.transform = `translate3d(-${currentPage * 100}vw, 0, 0)`;
 		}
 		snapWallpaperToPage(currentPage);
 	}, [

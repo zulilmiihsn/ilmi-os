@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, forwardRef, memo, useImperativeHandle } from 'react';
+import React, { useState, useEffect, useRef, useCallback, forwardRef, memo } from 'react';
 import Image from 'next/image';
 import { useNotificationsStore } from '@/stores/notifications';
 import { useControlCenterStore } from '@/stores/controlCenter';
@@ -17,10 +17,31 @@ interface NotificationCenterProps {
 
 const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 	function NotificationCenter({ isOpen, onClose, onOpenApp }, ref) {
-		const internalRef = useRef<HTMLDivElement>(null);
-		useImperativeHandle(ref, () => internalRef.current as HTMLDivElement);
+		const internalRef = useRef<HTMLDivElement | null>(null);
+		const setPanelRef = useCallback(
+			(node: HTMLDivElement | null) => {
+				internalRef.current = node;
+				if (typeof ref === 'function') {
+					ref(node);
+				} else if (ref) {
+					ref.current = node;
+				}
+			},
+			[ref]
+		);
 		useRestoreFocus(isOpen, internalRef);
 		useFocusTrap(isOpen, internalRef);
+
+		const [isTransitioning, setIsTransitioning] = useState(false);
+		const prevIsOpenRef = useRef(isOpen);
+
+		useEffect(() => {
+			if (prevIsOpenRef.current === isOpen) return;
+			prevIsOpenRef.current = isOpen;
+			setIsTransitioning(true);
+			const timer = setTimeout(() => setIsTransitioning(false), 420);
+			return () => clearTimeout(timer);
+		}, [isOpen]);
 
 		useEffect(() => {
 			if (!isOpen) return;
@@ -97,6 +118,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 				pendingYRef.current = null;
 				if (latestY === null || !touchStartRef.current?.active || !internalRef.current) return;
 				const deltaY = touchStartRef.current.y - latestY;
+				internalRef.current.style.willChange = 'transform';
 				internalRef.current.style.transition = 'none';
 				if (deltaY > 0) {
 					const translateY = Math.min(deltaY, window.innerHeight);
@@ -132,6 +154,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			// Reset inline transform override
 			internalRef.current.style.transition = '';
 			internalRef.current.style.transform = '';
+			internalRef.current.style.willChange = '';
 			if (!touch) return;
 
 			const deltaY = start.y - touch.clientY;
@@ -150,6 +173,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			if (internalRef.current) {
 				internalRef.current.style.transition = '';
 				internalRef.current.style.transform = '';
+				internalRef.current.style.willChange = '';
 			}
 		};
 
@@ -179,6 +203,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			touchStartRef.current = null;
 			internalRef.current.style.transition = '';
 			internalRef.current.style.transform = '';
+			internalRef.current.style.willChange = '';
 			const deltaY = start.y - e.clientY;
 			const velocity = deltaY / Math.max(1, Date.now() - start.startTime);
 			if (deltaY > 60 || (deltaY > 30 && velocity > 0.3)) {
@@ -194,7 +219,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 
 		return (
 			<div
-				ref={internalRef}
+				ref={setPanelRef}
 				tabIndex={-1}
 				role={isOpen ? 'dialog' : undefined}
 				aria-modal={isOpen ? true : undefined}
@@ -202,7 +227,6 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 				aria-hidden={!isOpen}
 				className="ios-cover-sheet fixed inset-0 z-80 flex flex-col justify-between select-none overflow-hidden focus:outline-none"
 				style={{
-					contain: 'layout style',
 					transform: isOpen ? 'translate3d(0, 0%, 0)' : 'translate3d(0, -100%, 0)',
 					opacity: isOpen ? 1 : 0,
 					pointerEvents: isOpen ? 'auto' : 'none',
@@ -212,7 +236,12 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 					transition:
 						'transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.12s ease, visibility 0s linear ' +
 						(isOpen ? '0s' : '0.38s'),
-					willChange: isOpen ? 'transform, opacity' : 'auto',
+					willChange: isTransitioning ? 'transform, opacity' : 'auto',
+				}}
+				onTransitionEnd={e => {
+					if (e.target === e.currentTarget && e.propertyName === 'transform') {
+						setIsTransitioning(false);
+					}
 				}}
 				onTouchStart={handleTouchStart}
 				onTouchMove={handleTouchMove}
@@ -261,7 +290,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 						{dateString}
 					</div>
 
-					{/* Time - Authentic iOS 18 Vibrancy Display Clock with circular colon */}
+					{/* Time - iOS vibrancy display clock with circular colon */}
 					<div
 						className="font-bold text-[92px] tracking-[-0.04em] leading-none tabular-nums flex items-center justify-center"
 						style={{
@@ -322,7 +351,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 							className={`w-14 h-14 rounded-full flex items-center justify-center active:scale-90 transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue ${
 								flashlight
 									? 'bg-white text-black border border-white shadow-[0_0_25px_rgba(255,255,255,0.85)]'
-									: 'ios-glass-circle-dark text-white hover:brightness-110'
+									: 'ios-glass-wallpaper text-white hover:brightness-110'
 							}`}
 							aria-label="Toggle Flashlight"
 							aria-pressed={flashlight}
@@ -348,7 +377,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 								onClose();
 								if (onOpenApp) onOpenApp('camera');
 							}}
-							className="ios-glass-circle-dark w-14 h-14 rounded-full text-white flex items-center justify-center hover:brightness-110 active:scale-90 transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
+							className="ios-glass-wallpaper w-14 h-14 rounded-full text-white flex items-center justify-center hover:brightness-110 active:scale-90 transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
 							aria-label="Open Camera"
 						>
 							<svg

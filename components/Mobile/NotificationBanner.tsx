@@ -71,7 +71,11 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 		dragStartRef.current = { x: e.clientX, y: e.clientY };
 		draggedRef.current = false;
 		setIsDragging(true);
-		e.currentTarget.setPointerCapture(e.pointerId);
+		try {
+			e.currentTarget.setPointerCapture(e.pointerId);
+		} catch {
+			// Ignore capture errors from synthetic or cancelled pointers
+		}
 	};
 
 	const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -154,14 +158,14 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 			onPointerUp={e => finishDrag(e)}
 			onPointerCancel={() => finishDrag()}
 		>
-			<div className="flex flex-col items-center px-3.5 pt-3 pb-2 rounded-[22px] bg-white/95 dark:bg-[#242426]/95 backdrop-blur-2xl border border-black/10 dark:border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.22)]">
+			<div className="ios-glass-notification flex flex-col items-center px-3.5 pt-3 pb-2 rounded-[24px]">
 				<button
 					type="button"
 					onClick={handleOpen}
 					aria-label={`Open ${renderedBanner.appName}: ${renderedBanner.title}`}
-					className="w-full min-w-0 flex items-center gap-3 text-left bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue rounded-[14px]"
+					className="w-full min-w-0 flex items-center gap-3 text-left bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue rounded-[16px]"
 				>
-					<div className="w-[38px] h-[38px] relative rounded-[9px] overflow-hidden bg-black/10 dark:bg-white/15 flex items-center justify-center shrink-0">
+					<div className="w-[38px] h-[38px] relative rounded-[10px] overflow-hidden bg-black/10 dark:bg-white/12 ring-1 ring-black/5 dark:ring-white/15 flex items-center justify-center shrink-0">
 						{hasSafeAppIcon ? (
 							<Image
 								src={renderedBanner.appIcon}
@@ -173,27 +177,27 @@ export default function NotificationBanner({ onOpenApp }: NotificationBannerProp
 								unoptimized
 							/>
 						) : (
-							<Bell aria-hidden="true" size={18} className="text-gray-800 dark:text-white" />
+							<Bell aria-hidden="true" size={18} className="text-gray-900 dark:text-white" />
 						)}
 					</div>
 					<div className="flex-1 min-w-0">
 						<div className="flex items-center justify-between gap-2">
-							<span className="text-[14px] font-semibold text-gray-900 dark:text-white truncate">
+							<span className="text-[14px] font-semibold text-gray-950 dark:text-white truncate">
 								{renderedBanner.title}
 							</span>
-							<span className="text-[11px] text-black/45 dark:text-white/50 shrink-0">
+							<span className="text-[11px] font-medium text-black/50 dark:text-white/60 shrink-0">
 								{renderedBanner.time}
 							</span>
 						</div>
-						<p className="text-[13px] text-black/80 dark:text-white/85 leading-snug line-clamp-2">
+						<p className="text-[13px] text-black/80 dark:text-white/88 leading-snug line-clamp-2">
 							{renderedBanner.message}
 						</p>
 					</div>
 				</button>
-				{/* Subtle iOS banner swipe grabber pill */}
+				{/* Subtle iOS Liquid Glass banner swipe grabber pill */}
 				<span
 					aria-hidden="true"
-					className="mt-1.5 h-[3px] w-9 rounded-full bg-black/15 dark:bg-white/20"
+					className="mt-1.5 h-[3px] w-9 rounded-full bg-black/18 dark:bg-white/28"
 				/>
 			</div>
 		</div>

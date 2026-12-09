@@ -103,7 +103,7 @@ function HomeScreenPages({
 				}}
 			>
 				{/* Page 0 */}
-				<div style={{ contain: 'layout style' }} className="ios-app-grid-page w-screen h-full px-4">
+				<div className="ios-app-grid-page w-screen h-full px-4">
 					<SortableContext items={page0Items} strategy={page0Strategy}>
 						<div className="grid grid-cols-4 gap-5">
 							<div className="col-span-2 row-span-2 pointer-events-none">
@@ -119,7 +119,7 @@ function HomeScreenPages({
 				</div>
 
 				{/* Page 1 */}
-				<div style={{ contain: 'layout style' }} className="ios-app-grid-page w-screen h-full px-4">
+				<div className="ios-app-grid-page w-screen h-full px-4">
 					<SortableContext items={page1Items} strategy={page1Strategy}>
 						<div className="grid grid-cols-4 gap-5">
 							{page1Items.map(id => (

@@ -23,8 +23,10 @@ interface ControlCenterQuickGridProps {
 	onOpenApp?: (appId: string) => void;
 }
 
-const glassTileClass =
-	'w-full aspect-square rounded-full bg-[#1c1c1e]/45 border border-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.2)] text-white flex items-center justify-center active:scale-[0.88] transition-[transform,background-color,border-color] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]';
+const baseTileClass =
+	'w-full aspect-square rounded-full flex items-center justify-center active:scale-[0.88] transition-[transform,background-color,border-color,filter] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]';
+
+const glassTileClass = `${baseTileClass} ios-glass-wallpaper text-white hover:brightness-110`;
 
 export default function ControlCenterQuickGrid({
 	flashlight,
@@ -62,10 +64,10 @@ export default function ControlCenterQuickGrid({
 					triggerHaptic('medium');
 					onToggleFlashlight();
 				}}
-				className={`w-full aspect-square rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.2)] flex items-center justify-center transition-all active:scale-90 border ${
+				className={`${baseTileClass} ${
 					flashlight
-						? 'bg-white text-[#1c1c1e] border-transparent'
-						: 'bg-[#1c1c1e]/45 text-white border-white/15'
+						? 'bg-white text-[#1c1c1e] border border-transparent shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
+						: 'ios-glass-wallpaper text-white hover:brightness-110'
 				}`}
 				aria-label="Toggle Flashlight"
 				aria-pressed={flashlight}
@@ -80,10 +82,10 @@ export default function ControlCenterQuickGrid({
 					triggerHaptic('light');
 					toggleLowPowerMode();
 				}}
-				className={`w-full aspect-square rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.2)] flex items-center justify-center transition-all active:scale-90 border ${
+				className={`${baseTileClass} ${
 					lowPowerMode
-						? 'bg-ios-yellow text-[#1c1c1e] border-transparent'
-						: 'bg-[#1c1c1e]/45 text-white border-white/15'
+						? 'bg-ios-yellow text-[#1c1c1e] border border-transparent shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
+						: 'ios-glass-wallpaper text-white hover:brightness-110'
 				}`}
 				aria-label="Low Power Mode"
 				aria-pressed={lowPowerMode}
@@ -108,10 +110,10 @@ export default function ControlCenterQuickGrid({
 					triggerHaptic('light');
 					onToggleDarkMode();
 				}}
-				className={`w-full aspect-square rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.2)] flex items-center justify-center transition-all active:scale-90 border ${
+				className={`${baseTileClass} ${
 					darkMode
-						? 'bg-white text-[#1c1c1e] border-transparent'
-						: 'bg-[#1c1c1e]/45 text-white border-white/15'
+						? 'bg-white text-[#1c1c1e] border border-transparent shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
+						: 'ios-glass-wallpaper text-white hover:brightness-110'
 				}`}
 				aria-label="Toggle Dark Mode"
 				aria-pressed={darkMode}

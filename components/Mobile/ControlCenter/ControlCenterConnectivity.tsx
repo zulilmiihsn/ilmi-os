@@ -17,7 +17,8 @@ interface ControlCenterConnectivityProps {
 
 const activeBtnClass = 'bg-ios-blue text-white border-transparent shadow-sm';
 const activeAirplaneBtnClass = 'bg-ios-orange text-white border-transparent shadow-sm';
-const inactiveBtnClass = 'bg-white/15 text-white/90 border-white/10';
+const inactiveBtnClass =
+	'bg-white/16 text-white border-white/25 dark:bg-white/12 dark:border-white/18';
 const baseBtnClass =
 	'w-16 h-16 sm:w-[72px] sm:h-[72px] max-w-full aspect-square rounded-full flex items-center justify-center transition-[transform,background-color,border-color] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-[0.88] border';
 
@@ -32,7 +33,7 @@ export default function ControlCenterConnectivity({
 	onToggleBluetooth,
 }: ControlCenterConnectivityProps) {
 	return (
-		<div className="bg-[#1c1c1e]/45 p-3 rounded-[36px] border border-white/15 flex items-center justify-center aspect-square shadow-[0_8px_24px_rgba(0,0,0,0.22)]">
+		<div className="ios-glass-wallpaper p-3 rounded-[36px] flex items-center justify-center aspect-square">
 			{/* 4 Big Circular Buttons inside Connectivity */}
 			<div className="grid grid-cols-2 place-items-center gap-2 w-full">
 				{/* 1. Airplane Mode (Top-Left: Bold Horizontal Plane) */}

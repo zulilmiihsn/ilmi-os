@@ -76,7 +76,7 @@ function Widget({ type = 'battery' }: WidgetProps) {
 
 	const clampedBattery = Math.max(0, Math.min(100, batteryLevel));
 	const strokeOffset = RING_CIRCUMFERENCE * (1 - clampedBattery / 100);
-	// Match StatusBar iOS 18 priority: Low Power Mode yellow (even while charging) > charging green > low-battery red > normal green
+	// Match StatusBar battery color priority: Low Power Mode yellow (even while charging) > charging green > low-battery red > normal green
 	const ringColor = lowPowerMode
 		? '#ffcc00'
 		: batteryCharging
@@ -89,8 +89,8 @@ function Widget({ type = 'battery' }: WidgetProps) {
 		<div className="ios-widget w-full h-full flex flex-col">
 			{type === 'battery' && (
 				<>
-					{/* Widget Box (Translucent Liquid Glass Batteries Widget) */}
-					<div className="w-full flex-1 p-3.5 rounded-[22px] bg-white/22 dark:bg-black/32 backdrop-blur-md saturate-[150%] border border-white/30 dark:border-white/15 text-white shadow-[0_10px_28px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.35)] flex flex-col justify-between transition-colors">
+					{/* Widget Box (Consistent Liquid Glass Batteries Widget across Light & Dark modes) */}
+					<div className="ios-glass-notification-dark w-full flex-1 p-3.5 rounded-[22px] text-white flex flex-col justify-between transition-colors">
 						{/* Top Row: Progress Ring Top-Left */}
 						<div className="flex items-start justify-between">
 							<div className="relative w-[58px] h-[58px] flex items-center justify-center">
@@ -142,7 +142,7 @@ function Widget({ type = 'battery' }: WidgetProps) {
 								{batteryCharging && (
 									<div
 										aria-hidden="true"
-										className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center shadow-xs"
+										className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#1c1c1e]/88 flex items-center justify-center shadow-xs"
 									>
 										<svg
 											viewBox="0 0 16 20"
@@ -156,7 +156,7 @@ function Widget({ type = 'battery' }: WidgetProps) {
 							</div>
 						</div>
 
-						{/* Bottom Left: Authentic iOS 18 Batteries Percentage */}
+						{/* Bottom Left: iOS Batteries Percentage */}
 						<div
 							style={{ fontSize: '38px', fontWeight: 500, letterSpacing: '-0.03em', lineHeight: 1 }}
 							className="text-white drop-shadow-sm tabular-nums"

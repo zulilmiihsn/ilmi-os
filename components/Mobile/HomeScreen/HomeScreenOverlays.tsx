@@ -28,7 +28,7 @@ interface HomeScreenOverlaysProps {
 	onBottomPointerDown: (e: React.PointerEvent) => void;
 	onBottomPointerMove: (e: React.PointerEvent) => void;
 	onBottomPointerUp: (e: React.PointerEvent) => void;
-	onBottomPointerCancel: () => void;
+	onBottomPointerCancel: (e: React.PointerEvent) => void;
 	onCloseApp: () => void;
 	onOpenNotificationCenter: () => void;
 	onOpenControlCenter: () => void;

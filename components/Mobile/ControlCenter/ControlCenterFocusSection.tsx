@@ -58,9 +58,9 @@ const getFocusInfo = (activeFocus: string | null) => {
 	return {
 		label: 'Focus',
 		icon: 'moon',
-		bg: 'bg-[#1c1c1e]/45',
-		shadow: 'shadow-[0_6px_18px_rgba(0,0,0,0.22)]',
-		border: 'border-white/15',
+		bg: 'ios-glass-wallpaper',
+		shadow: '',
+		border: '',
 	};
 };
 
@@ -107,17 +107,17 @@ export default function ControlCenterFocusSection({
 		<div className="flex flex-col justify-between gap-3">
 			{/* Top Row: 2 Big Circular Solid-White / Red Buttons aligned with 4-col grid */}
 			<div className="grid grid-cols-2 gap-3">
-				{/* Orientation Lock (Dynamic Active White/Red vs Inactive Smoky Glass) */}
+				{/* Orientation Lock (Dynamic Active White/Red vs Inactive Liquid Glass) */}
 				<button
 					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						onToggleOrientationLock();
 					}}
-					className={`w-full aspect-square rounded-full border flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
+					className={`w-full aspect-square rounded-full flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
 						orientationLock
-							? 'bg-white text-ios-red border-transparent shadow-[0_4px_16px_rgba(0,0,0,0.2)]'
-							: 'bg-[#1c1c1e]/45 text-white border-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
+							? 'bg-white text-ios-red border border-transparent shadow-[0_4px_16px_rgba(0,0,0,0.2)]'
+							: 'ios-glass-wallpaper text-white'
 					}`}
 					aria-label="Orientation Lock"
 					aria-pressed={orientationLock}
@@ -125,17 +125,17 @@ export default function ControlCenterFocusSection({
 					<OrientationLockIcon size={30} />
 				</button>
 
-				{/* Silent Mode / Bell (Dynamic Active White/Red vs Inactive Smoky Glass) */}
+				{/* Silent Mode / Bell (Dynamic Active White/Red vs Inactive Liquid Glass) */}
 				<button
 					type="button"
 					onClick={() => {
 						triggerHaptic('light');
 						onToggleSilentMode();
 					}}
-					className={`w-full aspect-square rounded-full border flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
+					className={`w-full aspect-square rounded-full flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] active:scale-90 ${
 						silentMode
-							? 'bg-white text-ios-red border-transparent shadow-[0_4px_16px_rgba(0,0,0,0.2)]'
-							: 'bg-[#1c1c1e]/45 text-white border-white/15 shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
+							? 'bg-white text-ios-red border border-transparent shadow-[0_4px_16px_rgba(0,0,0,0.2)]'
+							: 'ios-glass-wallpaper text-white'
 					}`}
 					aria-label="Silent Mode"
 					aria-pressed={silentMode}
@@ -149,11 +149,11 @@ export default function ControlCenterFocusSection({
 				<button
 					type="button"
 					onClick={handleFocusCycle}
-					className={`w-full h-[76px] rounded-full border flex items-center justify-between px-3.5 select-none transition-all duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${focusInfo.bg} ${focusInfo.border} ${focusInfo.shadow} text-white active:scale-[0.95]`}
+					className={`w-full h-[76px] rounded-full flex items-center justify-between px-3.5 select-none transition-all duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${activeFocus ? 'border' : ''} ${focusInfo.bg} ${focusInfo.border} ${focusInfo.shadow} text-white active:scale-[0.95]`}
 					aria-label="Cycle Focus Mode"
 				>
 					<div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
-						<div className="w-10 h-10 rounded-full bg-white/15 border border-white/10 flex items-center justify-center flex-shrink-0">
+						<div className="w-10 h-10 rounded-full bg-white/18 dark:bg-white/12 border border-white/25 dark:border-white/18 flex items-center justify-center flex-shrink-0">
 							<FocusIcon size={20} />
 						</div>
 						{/* Text container with gradient fade-out mask */}
@@ -164,7 +164,7 @@ export default function ControlCenterFocusSection({
 								WebkitMaskImage: 'linear-gradient(to right, black 75%, transparent 100%)',
 							}}
 						>
-							<span className="text-[14px] font-semibold tracking-tight text-white block">
+							<span className="text-[14px] font-semibold tracking-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.2)] block">
 								{focusInfo.label}
 							</span>
 						</div>
@@ -179,7 +179,7 @@ export default function ControlCenterFocusSection({
 						strokeWidth="2.2"
 						strokeLinecap="round"
 						strokeLinejoin="round"
-						className="text-white/60 flex-shrink-0 ml-1"
+						className="text-white/70 flex-shrink-0 ml-1"
 					>
 						<polyline points="7 15 12 20 17 15" />
 						<polyline points="7 9 12 4 17 9" />

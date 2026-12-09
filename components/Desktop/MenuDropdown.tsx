@@ -14,6 +14,7 @@ export interface MenuItem {
 interface MenuDropdownProps {
 	items: MenuItem[];
 	isOpen: boolean;
+	anchorLeft: number;
 	onClose: () => void;
 	onRestoreFocus?: () => void;
 }
@@ -21,6 +22,7 @@ interface MenuDropdownProps {
 export default function MenuDropdown({
 	items,
 	isOpen,
+	anchorLeft,
 	onClose,
 	onRestoreFocus,
 }: MenuDropdownProps) {
@@ -39,9 +41,11 @@ export default function MenuDropdown({
 		previousFocusRef.current = document.activeElement;
 
 		function handleClickOutside(event: MouseEvent) {
-			if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-				onCloseRef.current();
-			}
+			const target = event.target as Node | null;
+			if (!target) return;
+			if (menuRef.current?.contains(target)) return;
+			if (target instanceof Element && target.closest('.macos-menubar button')) return;
+			onCloseRef.current();
 		}
 
 		function handleKeyDown(event: KeyboardEvent) {
@@ -87,12 +91,14 @@ export default function MenuDropdown({
 	return (
 		<div
 			ref={menuRef}
+			data-menubar-popover="true"
 			role={isOpen ? 'menu' : undefined}
 			aria-hidden={!isOpen}
-			className={`absolute top-full left-0 mt-1 min-w-[220px] py-1.5 z-50 rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] overflow-hidden origin-top-left ${
+			className={`fixed top-[32px] min-w-[220px] py-1.5 z-[9999] rounded-xl bg-white/72 dark:bg-[#1e1e20]/74 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] overflow-hidden origin-top-left select-none ${
 				isOpen ? 'animate-in fade-in zoom-in-95 duration-150' : ''
 			}`}
 			style={{
+				left: `${anchorLeft}px`,
 				opacity: isOpen ? 1 : 0,
 				transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -4px, 0) scale(0.96)',
 				visibility: isOpen ? 'visible' : 'hidden',

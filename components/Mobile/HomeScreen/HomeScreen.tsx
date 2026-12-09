@@ -3,8 +3,8 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { DndContext, DragOverlay, MeasuringStrategy } from '@dnd-kit/core';
 
-import { ErrorBoundary } from '../../ErrorBoundary';
-import LockScreen, { consumeBootAutoLock } from '../../Desktop/LockScreen';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import LockScreen, { consumeBootAutoLock } from '@/components/Desktop/LockScreen';
 import { useAppsStore } from '@/stores/apps';
 import { isIosApp } from '@/types';
 import { useSettingsStore } from '@/stores/settings';
@@ -145,7 +145,7 @@ function HomeScreen() {
 	}, []);
 
 	const cancelPendingCloseRef = useRef<() => void>(() => {});
-	const { currentApp, setCurrentApp, appToOpen, isOpening, appOpenOrigin, handleAppClick } =
+	const { currentApp, clearAppLaunch, appToOpen, isOpening, appOpenOrigin, handleAppClick } =
 		useAppLauncher({
 			isDragging,
 			launchApp,
@@ -154,8 +154,9 @@ function HomeScreen() {
 		});
 
 	const handleCloseApp = useCallback(() => {
-		if (currentApp) closeApp(currentApp);
-	}, [closeApp, currentApp]);
+		const active = currentApp || appToOpen;
+		if (active) closeApp(active);
+	}, [closeApp, currentApp, appToOpen]);
 
 	const {
 		handleTouchStart,
@@ -177,12 +178,13 @@ function HomeScreen() {
 		isDragging,
 		isDraggingRef: dragActiveRef,
 		isEditing,
+		isOpening,
 		currentApp,
 		appToOpen,
 		currentPage,
 		setCurrentPage,
 		closeApp: handleCloseApp,
-		setCurrentApp,
+		clearAppLaunch,
 		appContainerRef,
 		pagesSliderRef,
 		wallpaperRef,
@@ -279,8 +281,8 @@ function HomeScreen() {
 					onOpenControlCenter={handleOpenControlCenter}
 				/>
 
-				{/* Keep HomeScreen free of opacity/scale backdrop roots so Dock & Battery widget backdrop-filter stays rock-steady */}
-				<div style={{ contain: 'layout style' }} className="relative z-10 w-full h-full">
+				{/* Keep HomeScreen free of contain:layout / opacity / scale backdrop roots so Dock & widgets blur live wallpaper */}
+				<div className="relative z-10 w-full h-full">
 					<DndContext
 						sensors={sensors}
 						collisionDetection={pageAwareCollisionDetection}

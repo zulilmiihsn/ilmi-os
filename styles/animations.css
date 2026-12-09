@@ -262,15 +262,6 @@
 	}
 }
 
-/* Dedicated iOS Sheet classes */
-.sheet-open {
-	animation: slideInFromBottomFull 0.5s cubic-bezier(0.19, 1, 0.22, 1) forwards !important;
-}
-
-.sheet-close {
-	animation: slideOutToBottomFull 0.4s cubic-bezier(0.19, 1, 0.22, 1) forwards !important;
-}
-
 /* ============================================================================
  * Two-Tier Apple Motion System (GPU-only transform + opacity)
  * Tier 1 (Fast): 170-200ms snappy micro-interactions, tabs, trays, controls

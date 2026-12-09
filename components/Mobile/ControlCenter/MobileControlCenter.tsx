@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useEffect, forwardRef, memo, useImperativeHandle } from 'react';
+import React, { useRef, useEffect, useCallback, forwardRef, memo } from 'react';
 import { useControlCenterStore } from '@/stores/controlCenter';
 import { useSettingsStore } from '@/stores/settings';
 import { triggerHaptic } from '@/utils/haptic';
@@ -19,9 +19,19 @@ interface MobileControlCenterProps {
 
 const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>(
 	function MobileControlCenter({ isOpen, onClose, onOpenApp }, ref) {
-		const internalRef = useRef<HTMLDivElement>(null);
+		const internalRef = useRef<HTMLDivElement | null>(null);
 		const backdropRef = useRef<HTMLDivElement>(null);
-		useImperativeHandle(ref, () => internalRef.current as HTMLDivElement);
+		const setPanelRef = useCallback(
+			(node: HTMLDivElement | null) => {
+				internalRef.current = node;
+				if (typeof ref === 'function') {
+					ref(node);
+				} else if (ref) {
+					ref.current = node;
+				}
+			},
+			[ref]
+		);
 		useRestoreFocus(isOpen, internalRef);
 		useFocusTrap(isOpen, internalRef);
 
@@ -139,13 +149,6 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 			if (backdropRef.current) {
 				backdropRef.current.style.transition = '';
 				backdropRef.current.style.opacity = '';
-				backdropRef.current.style.backdropFilter = '';
-				(
-					backdropRef.current.style as CSSStyleDeclaration & {
-						webkitBackdropFilter?: string;
-					}
-				).webkitBackdropFilter = '';
-				backdropRef.current.style.backgroundColor = '';
 			}
 		};
 
@@ -227,7 +230,7 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 				/>
 
 				<div
-					ref={internalRef}
+					ref={setPanelRef}
 					tabIndex={-1}
 					role={isOpen ? 'dialog' : undefined}
 					aria-modal={isOpen ? true : undefined}

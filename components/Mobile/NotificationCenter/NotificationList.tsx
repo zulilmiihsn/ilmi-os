@@ -146,7 +146,7 @@ export default function NotificationList({
 					tabIndex={isOpen ? 0 : -1}
 					aria-label="Clear All"
 					onClick={handleAnimatedClearAll}
-					className="bg-white/72 hover:bg-white/84 active:bg-white/90 text-gray-900 border-white/55 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.65),0_2px_10px_rgba(0,0,0,0.12)] dark:bg-[#1e1e20]/58 dark:hover:bg-[#1e1e20]/72 dark:active:bg-[#1e1e20]/80 dark:text-white/95 dark:border-white/18 dark:shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.22),0_2px_10px_rgba(0,0,0,0.24)] backdrop-blur-xl backdrop-saturate-150 border text-[13px] font-medium active:scale-[0.96] px-3.5 py-1.5 rounded-full transition-[transform,background-color] duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
+					className="ios-glass-wallpaper inline-flex items-center justify-center h-[30px] px-3.5 rounded-full text-[13px] leading-none font-medium text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.2)] active:scale-[0.96] transition-transform duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
 				>
 					Clear
 				</button>
@@ -211,7 +211,11 @@ export default function NotificationList({
 											y: e.clientY,
 											locked: null,
 										};
-										e.currentTarget.setPointerCapture(e.pointerId);
+										try {
+											e.currentTarget.setPointerCapture(e.pointerId);
+										} catch {
+											// Ignore capture errors from synthetic or cancelled pointers
+										}
 									}}
 									onPointerMove={e => {
 										const start = pointerStartRef.current;
@@ -241,7 +245,7 @@ export default function NotificationList({
 										pointerStartRef.current = null;
 										setDragState(null);
 									}}
-									className="relative bg-white/70 dark:bg-[#1e1e20]/62 backdrop-blur-xl backdrop-saturate-150 border border-white/45 dark:border-white/16 text-gray-900 dark:text-white rounded-[22px] shadow-[0_6px_22px_rgba(0,0,0,0.16)] touch-pan-y select-none"
+									className="ios-glass-wallpaper relative text-white rounded-[24px] touch-pan-y select-none"
 									style={{
 										transition: cardTransition,
 										transform: cardTransform,
@@ -259,10 +263,10 @@ export default function NotificationList({
 												handleAnimatedDismiss(item.id, 'left');
 											}
 										}}
-										className="w-full flex items-center gap-3 px-3.5 py-3 text-left bg-transparent border-0 cursor-pointer rounded-[22px] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
+										className="w-full flex items-center gap-3 px-3.5 py-3 text-left bg-transparent border-0 cursor-pointer rounded-[24px] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue"
 									>
 										{/* Modern iOS Left-Aligned Squircle App Icon */}
-										<div className="w-[38px] h-[38px] relative rounded-[9px] overflow-hidden bg-black/10 dark:bg-white/15 flex items-center justify-center shrink-0 shadow-xs">
+										<div className="w-[38px] h-[38px] relative rounded-[10px] overflow-hidden bg-white/15 ring-1 ring-white/20 flex items-center justify-center shrink-0 shadow-xs">
 											{isSafeLocalIcon(item.appIcon) ? (
 												<Image
 													src={item.appIcon}
@@ -274,24 +278,20 @@ export default function NotificationList({
 													unoptimized
 												/>
 											) : (
-												<Bell
-													aria-hidden="true"
-													size={18}
-													className="text-gray-800 dark:text-white"
-												/>
+												<Bell aria-hidden="true" size={18} className="text-white" />
 											)}
 										</div>
 
-										<div className="flex-1 min-w-0">
+										<div className="flex-1 min-w-0 [text-shadow:0_1px_2px_rgba(0,0,0,0.22)]">
 											<div className="flex items-center justify-between gap-2 mb-0.5">
-												<div className="text-[14px] font-semibold text-gray-900 dark:text-white leading-tight truncate">
+												<div className="text-[14px] font-semibold text-white leading-tight truncate">
 													{item.title}
 												</div>
-												<span className="text-[12px] text-black/50 dark:text-white/50 font-normal shrink-0">
+												<span className="text-[12px] text-white/75 font-normal shrink-0">
 													{item.time}
 												</span>
 											</div>
-											<div className="text-[13px] text-black/80 dark:text-white/85 leading-snug line-clamp-2">
+											<div className="text-[13px] text-white/92 leading-snug line-clamp-2">
 												{item.message}
 											</div>
 										</div>

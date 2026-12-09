@@ -8,6 +8,7 @@ import { useWindowsStore } from '@/stores/windows';
 import MenuDropdown, { type MenuItem } from './MenuDropdown';
 import Spotlight from './Spotlight';
 import SystemTray, { type TrayPopover } from './MenuBar/SystemTray';
+import { BatteryPopover, WifiPopover } from './MenuBar/SystemTrayPopovers';
 import DesktopNotificationCenter from './MenuBar/DesktopNotificationCenter';
 import { buildMenus } from './MenuBar/menuData';
 import { useSystemStatus } from './MenuBar/useSystemStatus';
@@ -25,8 +26,38 @@ export default function MenuBar() {
 
 	// Menu State
 	const [activeMenu, setActiveMenu] = useState<string | null>(null);
+	const [menuAnchorLeft, setMenuAnchorLeft] = useState(8);
+	const [trayAnchorRight, setTrayAnchorRight] = useState(16);
 	const menuBarRef = useRef<HTMLDivElement>(null);
 	const menuButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+	const batteryButtonRef = useRef<HTMLButtonElement>(null);
+	const wifiButtonRef = useRef<HTMLButtonElement>(null);
+	const lastActiveMenuRef = useRef<string | null>(null);
+
+	const computeMenuAnchorLeft = useCallback((menuKey: string): number => {
+		const btn = menuButtonRefs.current[menuKey];
+		if (!btn) return 8;
+		const rect = btn.getBoundingClientRect();
+		return Math.max(4, Math.min(Math.round(rect.left), window.innerWidth - 228));
+	}, []);
+
+	const computeTrayAnchorRight = useCallback((popover: Exclude<TrayPopover, null>): number => {
+		const btn = popover === 'battery' ? batteryButtonRef.current : wifiButtonRef.current;
+		if (!btn) return 16;
+		const rect = btn.getBoundingClientRect();
+		return Math.max(8, Math.round(window.innerWidth - rect.right));
+	}, []);
+
+	const selectActiveMenu = useCallback(
+		(menuKey: string | null) => {
+			if (menuKey) {
+				lastActiveMenuRef.current = menuKey;
+				setMenuAnchorLeft(computeMenuAnchorLeft(menuKey));
+			}
+			setActiveMenu(menuKey);
+		},
+		[computeMenuAnchorLeft]
+	);
 
 	const windows = useWindowsStore(state => state.windows);
 	const closeWindow = useWindowsStore(state => state.closeWindow);
@@ -44,16 +75,28 @@ export default function MenuBar() {
 
 	useEffect(() => {
 		function handleClickOutside(event: MouseEvent) {
-			if (menuBarRef.current && !menuBarRef.current.contains(event.target as Node)) {
-				setActiveMenu(null);
-				setActiveTrayPopover(null);
-			}
+			const target = event.target as Node | null;
+			if (!target) return;
+			if (menuBarRef.current?.contains(target)) return;
+			if (target instanceof Element && target.closest('[data-menubar-popover]')) return;
+			setActiveMenu(null);
+			setActiveTrayPopover(null);
 		}
 		document.addEventListener('mousedown', handleClickOutside);
 		return () => {
 			document.removeEventListener('mousedown', handleClickOutside);
 		};
 	}, []);
+
+	useEffect(() => {
+		if (!activeMenu && !activeTrayPopover) return;
+		const syncAnchor = () => {
+			if (activeMenu) setMenuAnchorLeft(computeMenuAnchorLeft(activeMenu));
+			if (activeTrayPopover) setTrayAnchorRight(computeTrayAnchorRight(activeTrayPopover));
+		};
+		window.addEventListener('resize', syncAnchor);
+		return () => window.removeEventListener('resize', syncAnchor);
+	}, [activeMenu, activeTrayPopover, computeMenuAnchorLeft, computeTrayAnchorRight]);
 
 	// Authentic macOS ArrowLeft / ArrowRight switching while a top menu is open
 	useEffect(() => {
@@ -68,11 +111,11 @@ export default function MenuBar() {
 					? (idx + 1) % MENU_ORDER.length
 					: (idx - 1 + MENU_ORDER.length) % MENU_ORDER.length;
 			const nextKey = MENU_ORDER[nextIdx];
-			if (nextKey) setActiveMenu(nextKey);
+			if (nextKey) selectActiveMenu(nextKey);
 		}
 		window.addEventListener('keydown', handleKeyDown);
 		return () => window.removeEventListener('keydown', handleKeyDown);
-	}, [activeMenu]);
+	}, [activeMenu, selectActiveMenu]);
 
 	const handleToggleSpotlight = useCallback(() => {
 		setActiveMenu(null);
@@ -108,7 +151,11 @@ export default function MenuBar() {
 		setIsNotificationCenterOpen(false);
 		setIsSpotlightOpen(false);
 		closeControlCenter();
-		setActiveTrayPopover(prev => (prev === popover ? null : popover));
+		setActiveTrayPopover(prev => {
+			const next = prev === popover ? null : popover;
+			if (next) setTrayAnchorRight(computeTrayAnchorRight(next));
+			return next;
+		});
 	}
 
 	function handleToggleNotificationCenter() {
@@ -136,14 +183,25 @@ export default function MenuBar() {
 		setActiveTrayPopover(null);
 		setIsNotificationCenterOpen(false);
 		closeControlCenter();
-		setActiveMenu(activeMenu === menuId ? null : menuId);
+		selectActiveMenu(activeMenu === menuId ? null : menuId);
 	};
 
 	const handleMenuHover = (menuId: string) => {
 		if (activeMenu) {
-			setActiveMenu(menuId);
+			selectActiveMenu(menuId);
 		}
 	};
+
+	const handleRestoreMenuFocus = useCallback(() => {
+		const key = lastActiveMenuRef.current;
+		if (key) {
+			menuButtonRefs.current[key]?.focus({ preventScroll: true });
+		}
+	}, []);
+
+	const activeMenuItems = activeMenu
+		? (menus[activeMenu]?.getItems() ?? EMPTY_MENU_ITEMS)
+		: EMPTY_MENU_ITEMS;
 
 	return (
 		<>
@@ -175,16 +233,6 @@ export default function MenuBar() {
 								<path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
 							</svg>
 						</button>
-						<MenuDropdown
-							items={
-								activeMenu === 'apple'
-									? (menus.apple?.getItems() ?? EMPTY_MENU_ITEMS)
-									: EMPTY_MENU_ITEMS
-							}
-							isOpen={activeMenu === 'apple'}
-							onClose={handleCloseMenu}
-							onRestoreFocus={() => menuButtonRefs.current.apple?.focus({ preventScroll: true })}
-						/>
 					</div>
 
 					{/* Standard Menus */}
@@ -210,14 +258,6 @@ export default function MenuBar() {
 									>
 										{menu.label}
 									</button>
-									<MenuDropdown
-										items={activeMenu === key ? menu.getItems() : EMPTY_MENU_ITEMS}
-										isOpen={activeMenu === key}
-										onClose={handleCloseMenu}
-										onRestoreFocus={() =>
-											menuButtonRefs.current[key]?.focus({ preventScroll: true })
-										}
-									/>
 								</div>
 							);
 						})}
@@ -231,13 +271,35 @@ export default function MenuBar() {
 					onToggleNotificationCenter={handleToggleNotificationCenter}
 					activeTrayPopover={activeTrayPopover}
 					onToggleTrayPopover={handleToggleTrayPopover}
-					onCloseTrayPopover={handleCloseTrayPopover}
+					batteryButtonRef={batteryButtonRef}
+					wifiButtonRef={wifiButtonRef}
 					batteryCharging={batteryCharging}
 					batteryColor={batteryColor}
 					batteryFillWidth={batteryFillWidth}
 					onToggleControlCenter={handleToggleControlCenter}
 				/>
 			</div>
+
+			{/* Hoisted outside .macos-menubar so backdrop-filter blurs the live desktop instead of the bar's backdrop root */}
+			<MenuDropdown
+				items={activeMenuItems}
+				isOpen={activeMenu !== null}
+				anchorLeft={menuAnchorLeft}
+				onClose={handleCloseMenu}
+				onRestoreFocus={handleRestoreMenuFocus}
+			/>
+			<BatteryPopover
+				isOpen={activeTrayPopover === 'battery'}
+				anchorRight={trayAnchorRight}
+				batteryLevel={batteryFillWidth}
+				batteryCharging={batteryCharging}
+				onClose={handleCloseTrayPopover}
+			/>
+			<WifiPopover
+				isOpen={activeTrayPopover === 'wifi'}
+				anchorRight={trayAnchorRight}
+				onClose={handleCloseTrayPopover}
+			/>
 
 			<ControlCenter />
 			<DesktopNotificationCenter

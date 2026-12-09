@@ -1,11 +1,4 @@
 /* iOS Colors and Styles */
-.ios-card {
-	border-radius: 14px;
-	box-shadow:
-		0 4px 16px rgba(0, 0, 0, 0.15),
-		0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
 .ios-icon {
 	border-radius: 22px;
 	-webkit-tap-highlight-color: transparent;
@@ -132,14 +125,6 @@
 	border-radius: 20px;
 }
 
-.ios-widget-box {
-	background: rgba(255, 255, 255, 0.15);
-	-webkit-backdrop-filter: blur(12px) saturate(150%);
-	backdrop-filter: blur(12px) saturate(150%);
-	border-radius: 20px;
-	border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
 /* iOS Search Bar */
 .ios-searchbar {
 	border-radius: 20px;
@@ -234,5 +219,11 @@
 	.ios-eq-bar {
 		animation: none;
 		height: 8px;
+	}
+
+	.ios-app-opening,
+	.ios-tap-animation,
+	.ios-stagger-item {
+		animation: none;
 	}
 }

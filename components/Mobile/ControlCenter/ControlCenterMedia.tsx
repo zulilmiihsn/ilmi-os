@@ -23,12 +23,12 @@ export default function ControlCenterMedia() {
 		: undefined;
 
 	return (
-		<div className="bg-[#1c1c1e]/45 p-3.5 rounded-[36px] border border-white/15 flex flex-col justify-between aspect-square shadow-[0_8px_24px_rgba(0,0,0,0.22)]">
+		<div className="ios-glass-wallpaper p-3.5 rounded-[36px] flex flex-col justify-between aspect-square">
 			{/* Top header row: Glass Artwork Squircle & AirPlay Icon */}
 			<div className="flex items-start justify-between">
 				{/* Album Artwork or Frosted Placeholder */}
 				<div
-					className="relative w-14 h-14 rounded-[18px] bg-white/15 border border-white/15 overflow-hidden flex items-center justify-center shrink-0"
+					className="relative w-14 h-14 rounded-[18px] bg-white/18 dark:bg-white/12 border border-white/28 dark:border-white/18 overflow-hidden flex items-center justify-center shrink-0"
 					style={hueGradient ? { background: hueGradient } : undefined}
 				>
 					{currentTrack?.artworkUrl ? (
@@ -42,7 +42,7 @@ export default function ControlCenterMedia() {
 					) : (
 						<Music
 							aria-hidden="true"
-							className={currentTrack ? 'w-6 h-6 text-white/90' : 'w-6 h-6 text-white/45'}
+							className={currentTrack ? 'w-6 h-6 text-white/90' : 'w-6 h-6 text-white/60'}
 						/>
 					)}
 				</div>
@@ -51,7 +51,7 @@ export default function ControlCenterMedia() {
 				<button
 					type="button"
 					onClick={() => triggerHaptic('light')}
-					className="w-10 h-10 rounded-full bg-white/15 border border-white/15 flex items-center justify-center text-white/90 active:scale-90 transition-transform"
+					className="w-10 h-10 rounded-full bg-white/18 dark:bg-white/12 border border-white/28 dark:border-white/18 flex items-center justify-center text-white active:scale-90 transition-transform"
 					aria-label="AirPlay"
 				>
 					<AirPlayAudioIcon size={20} />
@@ -59,12 +59,12 @@ export default function ControlCenterMedia() {
 			</div>
 
 			{/* Track Title & Artist */}
-			<div className="px-1 min-w-0">
-				<div className="text-[13px] font-semibold text-white/95 tracking-tight drop-shadow-sm truncate">
+			<div className="px-1 min-w-0 [text-shadow:0_1px_2px_rgba(0,0,0,0.22)]">
+				<div className="text-[13px] font-semibold text-white tracking-tight truncate">
 					{currentTrack ? currentTrack.title : 'Not Playing'}
 				</div>
 				{currentTrack && (
-					<div className="text-[11px] text-white/65 truncate">{currentTrack.artist}</div>
+					<div className="text-[11px] text-white/75 truncate">{currentTrack.artist}</div>
 				)}
 			</div>
 
@@ -77,7 +77,7 @@ export default function ControlCenterMedia() {
 						triggerHaptic('light');
 						dispatchControl('prev');
 					}}
-					className="w-10 h-10 flex items-center justify-center text-white/65 hover:text-white active:scale-90 transition-transform"
+					className="w-10 h-10 flex items-center justify-center text-white/75 hover:text-white active:scale-90 transition-transform"
 					aria-label="Previous Track"
 				>
 					<BackwardFillIcon size={22} />
@@ -103,7 +103,7 @@ export default function ControlCenterMedia() {
 						triggerHaptic('light');
 						dispatchControl('next');
 					}}
-					className="w-10 h-10 flex items-center justify-center text-white/65 hover:text-white active:scale-90 transition-transform"
+					className="w-10 h-10 flex items-center justify-center text-white/75 hover:text-white active:scale-90 transition-transform"
 					aria-label="Next Track"
 				>
 					<ForwardFillIcon size={22} />

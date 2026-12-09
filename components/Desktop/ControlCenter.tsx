@@ -96,10 +96,8 @@ export default function ControlCenter() {
 			<div
 				ref={panelRef}
 				tabIndex={isOpen ? -1 : undefined}
-				className={`control-center fixed top-8 right-6 w-80 z-[9991] p-3.5 rounded-2xl border border-black/10 dark:border-white/15 bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-white shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] origin-top-right focus:outline-none ${
-					isOpen
-						? 'backdrop-blur-2xl saturate-150 will-change-transform pointer-events-auto'
-						: 'pointer-events-none'
+				className={`control-center ios-glass-notification fixed top-8 right-6 w-80 z-[9991] p-3.5 rounded-[22px] text-gray-900 dark:text-white origin-top-right focus:outline-none ${
+					isOpen ? 'will-change-transform pointer-events-auto' : 'pointer-events-none'
 				}`}
 				style={{
 					opacity: isOpen ? 1 : 0,

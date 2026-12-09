@@ -6,6 +6,7 @@ import { useControlCenterStore } from '@/stores/controlCenter';
 
 interface BatteryPopoverProps {
 	isOpen: boolean;
+	anchorRight: number;
 	batteryLevel: number;
 	batteryCharging: boolean;
 	onClose: () => void;
@@ -13,6 +14,7 @@ interface BatteryPopoverProps {
 
 export function BatteryPopover({
 	isOpen,
+	anchorRight,
 	batteryLevel,
 	batteryCharging,
 	onClose,
@@ -36,11 +38,13 @@ export function BatteryPopover({
 
 	return (
 		<div
+			data-menubar-popover="true"
 			role={isOpen ? 'dialog' : undefined}
 			aria-label={isOpen ? 'Battery' : undefined}
 			aria-hidden={!isOpen}
 			onMouseDown={e => e.stopPropagation()}
 			style={{
+				right: `${anchorRight}px`,
 				opacity: isOpen ? 1 : 0,
 				transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -6px, 0) scale(0.95)',
 				visibility: isOpen ? 'visible' : 'hidden',
@@ -49,7 +53,7 @@ export function BatteryPopover({
 					'opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
 					(isOpen ? '0s' : '200ms'),
 			}}
-			className="absolute top-full right-0 mt-1.5 w-[270px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-50 origin-top-right"
+			className="fixed top-[34px] w-[270px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-[9999] origin-top-right select-none"
 		>
 			<div className="flex items-center justify-between">
 				<span className="text-[13px] font-semibold">Battery</span>
@@ -102,10 +106,11 @@ const OTHER_NETWORKS = ['CoffeeShop_5G', 'Studio_Guest'] as const;
 
 interface WifiPopoverProps {
 	isOpen: boolean;
+	anchorRight: number;
 	onClose: () => void;
 }
 
-export function WifiPopover({ isOpen, onClose }: WifiPopoverProps) {
+export function WifiPopover({ isOpen, anchorRight, onClose }: WifiPopoverProps) {
 	const wifiEnabled = useControlCenterStore(state => state.wifi);
 	const toggleWifi = useControlCenterStore(state => state.toggleWifi);
 	const [activeNetwork, setActiveNetwork] = useState<string>('iLmi Home 5G');
@@ -128,11 +133,13 @@ export function WifiPopover({ isOpen, onClose }: WifiPopoverProps) {
 
 	return (
 		<div
+			data-menubar-popover="true"
 			role={isOpen ? 'dialog' : undefined}
 			aria-label={isOpen ? 'Wi-Fi' : undefined}
 			aria-hidden={!isOpen}
 			onMouseDown={e => e.stopPropagation()}
 			style={{
+				right: `${anchorRight}px`,
 				opacity: isOpen ? 1 : 0,
 				transform: isOpen ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -6px, 0) scale(0.95)',
 				visibility: isOpen ? 'visible' : 'hidden',
@@ -141,7 +148,7 @@ export function WifiPopover({ isOpen, onClose }: WifiPopoverProps) {
 					'opacity 170ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
 					(isOpen ? '0s' : '200ms'),
 			}}
-			className="absolute top-full right-0 mt-1.5 w-[280px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-50 origin-top-right"
+			className="fixed top-[34px] w-[280px] rounded-2xl bg-white/70 dark:bg-[#1e1e20]/72 text-gray-900 dark:text-gray-100 border border-black/10 dark:border-white/15 backdrop-blur-2xl saturate-150 shadow-[0_18px_48px_rgba(0,0,0,0.24)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.45)] p-3 z-[9999] origin-top-right select-none"
 		>
 			<div className="flex items-center justify-between">
 				<span className="text-[13px] font-semibold">Wi-Fi</span>

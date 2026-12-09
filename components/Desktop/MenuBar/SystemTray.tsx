@@ -5,7 +5,6 @@ import type React from 'react';
 import { Search } from 'lucide-react';
 import { useControlCenterStore } from '@/stores/controlCenter';
 import DesktopClock from '../DesktopClock';
-import { BatteryPopover, WifiPopover } from './SystemTrayPopovers';
 
 export type TrayPopover = 'battery' | 'wifi' | null;
 
@@ -16,7 +15,8 @@ interface SystemTrayProps {
 	onToggleNotificationCenter: () => void;
 	activeTrayPopover: TrayPopover;
 	onToggleTrayPopover: (popover: Exclude<TrayPopover, null>) => void;
-	onCloseTrayPopover: () => void;
+	batteryButtonRef: React.RefObject<HTMLButtonElement>;
+	wifiButtonRef: React.RefObject<HTMLButtonElement>;
 	batteryCharging: boolean;
 	batteryColor: string;
 	batteryFillWidth: number;
@@ -30,7 +30,8 @@ export default function SystemTray({
 	onToggleNotificationCenter,
 	activeTrayPopover,
 	onToggleTrayPopover,
-	onCloseTrayPopover,
+	batteryButtonRef,
+	wifiButtonRef,
 	batteryCharging,
 	batteryColor,
 	batteryFillWidth,
@@ -50,6 +51,7 @@ export default function SystemTray({
 			{/* 1. Battery */}
 			<div className="relative flex items-center">
 				<button
+					ref={batteryButtonRef}
 					type="button"
 					aria-label="Battery"
 					aria-expanded={activeTrayPopover === 'battery'}
@@ -128,17 +130,12 @@ export default function SystemTray({
 						)}
 					</svg>
 				</button>
-				<BatteryPopover
-					isOpen={activeTrayPopover === 'battery'}
-					batteryLevel={batteryFillWidth}
-					batteryCharging={batteryCharging}
-					onClose={onCloseTrayPopover}
-				/>
 			</div>
 
 			{/* 2. Wi-Fi */}
 			<div className="relative flex items-center">
 				<button
+					ref={wifiButtonRef}
 					type="button"
 					className={`h-[22px] px-1.5 flex items-center justify-center rounded-[4px] transition-colors cursor-default focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue ${
 						activeTrayPopover === 'wifi' ? 'bg-black/10 dark:bg-white/15' : ''
@@ -171,7 +168,6 @@ export default function SystemTray({
 						<circle cx="9" cy="10.55" r="1.85" fill="currentColor" />
 					</svg>
 				</button>
-				<WifiPopover isOpen={activeTrayPopover === 'wifi'} onClose={onCloseTrayPopover} />
 			</div>
 
 			{/* 3. Spotlight Search */}

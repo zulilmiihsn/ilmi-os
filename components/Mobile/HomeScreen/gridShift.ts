@@ -4,7 +4,7 @@ export interface SlotShift {
 }
 
 /**
- * Compute minimal iOS 18 free-placement displacement when placing an app onto `toIndex`
+ * Compute minimal iOS free-placement displacement when placing an app onto `toIndex`
  * inside a page `[base, limit)`.
  *
  * - Empty target cell: zero other apps move.

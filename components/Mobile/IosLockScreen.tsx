@@ -50,7 +50,6 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 	const [shakeCount, setShakeCount] = useState(0);
 
 	const dialogRef = useRef<HTMLDivElement>(null);
-	const unlockButtonRef = useRef<HTMLButtonElement>(null);
 	const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const clearErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const swipeStartYRef = useRef<number | null>(null);
@@ -319,7 +318,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 			/>
 
 			{iosPasscodeStep && hasPasscode ? (
-				/* Stage 2: Authentic iOS 18 Passcode Screen (clean, spacious, no giant clock) */
+				/* Stage 2: iOS Passcode Screen (clean, spacious, no giant clock) */
 				<div
 					className="w-full h-full flex flex-col items-center justify-between pt-[max(env(safe-area-inset-top),4.25rem)] pb-[max(env(safe-area-inset-bottom),2.25rem)] px-6 animate-in fade-in zoom-in-95 duration-200"
 					onClick={e => e.stopPropagation()}
@@ -423,7 +422,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 					</div>
 				</div>
 			) : (
-				/* Stage 1: Authentic iPhone iOS 18 Lock Screen (Clock + Flashlight/Camera + Swipe up to unlock) */
+				/* Stage 1: iPhone Lock Screen (Clock + Flashlight/Camera + Swipe up to unlock) */
 				<div
 					className="w-full h-full flex flex-col items-center justify-between pt-[max(env(safe-area-inset-top),3.5rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] px-8"
 					style={{
@@ -432,7 +431,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 							iosSwipeOffset === 0 ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
 					}}
 				>
-					{/* Top Lock Icon + Date + Authentic iOS 18 Vibrancy Clock */}
+					{/* Top Lock Icon + Date + iOS Vibrancy Clock */}
 					<LockScreenClock now={now} variant="ios" showLockIcon={true} />
 
 					{/* Bottom iOS Lock Screen Controls: Flashlight + Camera Pods + Swipe up cue + Home Bar */}
@@ -449,10 +448,10 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 								aria-label="Toggle Flashlight"
 								aria-pressed={flashlight}
 								style={{ width: 50, height: 50 }}
-								className={`rounded-full flex items-center justify-center backdrop-blur-2xl border active:scale-90 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
+								className={`rounded-full flex items-center justify-center active:scale-90 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
 									flashlight
-										? 'bg-white text-black border-white'
-										: 'bg-black/35 text-white border-white/15 hover:bg-black/45'
+										? 'bg-white text-black border border-white'
+										: 'ios-glass-wallpaper text-white hover:brightness-110'
 								}`}
 							>
 								<svg
@@ -475,14 +474,13 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 								}}
 								aria-label="Camera"
 								style={{ width: 50, height: 50 }}
-								className="rounded-full bg-black/35 text-white border border-white/15 hover:bg-black/45 flex items-center justify-center backdrop-blur-2xl active:scale-90 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+								className="ios-glass-wallpaper rounded-full text-white hover:brightness-110 flex items-center justify-center active:scale-90 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
 							>
 								<Camera aria-hidden="true" size={22} strokeWidth={2} />
 							</button>
 						</div>
 
 						<button
-							ref={unlockButtonRef}
 							type="button"
 							onClick={handleIosSwipeAction}
 							className="flex flex-col items-center gap-2.5 pb-1 px-6 bg-transparent border-0 cursor-pointer active:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-xl"
