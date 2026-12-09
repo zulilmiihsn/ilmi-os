@@ -5,6 +5,7 @@ import { useControlCenterStore } from '@/stores/controlCenter';
 import { useSettingsStore } from '@/stores/settings';
 import { useNowPlayingStore } from '@/stores/nowPlaying';
 import { getBatteryInfo } from '@/utils/deviceInfo';
+import { useFullscreen } from '@/utils/fullscreen';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import ConnectivityGrid from './ControlCenter/ConnectivityGrid';
@@ -36,6 +37,7 @@ export default function ControlCenter() {
 	const setSoundVolume = useControlCenterStore(state => state.setVolume);
 	const darkMode = useSettingsStore(state => state.darkMode);
 	const toggleDarkMode = useSettingsStore(state => state.toggleDarkMode);
+	const { isFullscreen, toggleFullscreen } = useFullscreen();
 
 	// Synced Music player
 	const nowPlayingTrack = useNowPlayingStore(state => state.currentTrack);
@@ -166,6 +168,8 @@ export default function ControlCenter() {
 						batteryLevel={batteryLevel}
 						batteryCharging={batteryCharging}
 						lowPowerMode={lowPowerMode}
+						isFullscreen={isFullscreen}
+						onToggleFullscreen={() => void toggleFullscreen()}
 					/>
 				</div>
 			</div>

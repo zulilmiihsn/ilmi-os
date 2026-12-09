@@ -650,3 +650,41 @@ export function CameraGlyph({ size = 25, className }: IconProps) {
 		</svg>
 	);
 }
+
+/** Apple SF Symbol: arrow.up.left.and.arrow.down.right / arrow.down.right.and.arrow.up.left */
+export function FullscreenGlyph({
+	size = 24,
+	active = false,
+	className,
+}: IconProps & { active?: boolean }) {
+	return (
+		<svg
+			aria-hidden="true"
+			width={size}
+			height={size}
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2.1"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			className={className}
+		>
+			{active ? (
+				<>
+					<path d="M9.5 4.5v5h-5" />
+					<path d="M4.5 4.5 9.5 9.5" />
+					<path d="M14.5 19.5v-5h5" />
+					<path d="M19.5 19.5 14.5 14.5" />
+				</>
+			) : (
+				<>
+					<path d="M4.5 9.5v-5h5" />
+					<path d="M4.5 4.5 10 10" />
+					<path d="M19.5 14.5v5h-5" />
+					<path d="M19.5 19.5 14 14" />
+				</>
+			)}
+		</svg>
+	);
+}

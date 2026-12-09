@@ -2,12 +2,14 @@
 
 import React from 'react';
 import { useControlCenterStore } from '@/stores/controlCenter';
+import { useFullscreen } from '@/utils/fullscreen';
 import { triggerHaptic } from '@/utils/haptic';
 import {
 	CalculatorGlyph,
 	CameraGlyph,
 	DarkModeGlyph,
 	FlashlightGlyph,
+	FullscreenGlyph,
 	LowPowerBatteryGlyph,
 	NotesGlyph,
 	PhotosGlyph,
@@ -38,6 +40,7 @@ export default function ControlCenterQuickGrid({
 }: ControlCenterQuickGridProps) {
 	const lowPowerMode = useControlCenterStore(state => state.lowPowerMode);
 	const toggleLowPowerMode = useControlCenterStore(state => state.toggleLowPowerMode);
+	const { isFullscreen, toggleFullscreen } = useFullscreen();
 
 	const openQuickApp = (appId: string) => {
 		triggerHaptic('light');
@@ -149,6 +152,24 @@ export default function ControlCenterQuickGrid({
 				aria-label="Open Camera"
 			>
 				<CameraGlyph size={29} />
+			</button>
+
+			{/* 9. Full Screen Toggle */}
+			<button
+				type="button"
+				onClick={() => {
+					triggerHaptic('light');
+					void toggleFullscreen();
+				}}
+				className={`${baseTileClass} ${
+					isFullscreen
+						? 'bg-white text-[#1c1c1e] border border-transparent shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
+						: 'ios-glass-wallpaper text-white hover:brightness-110'
+				}`}
+				aria-label={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
+				aria-pressed={isFullscreen}
+			>
+				<FullscreenGlyph size={26} active={isFullscreen} />
 			</button>
 		</div>
 	);
