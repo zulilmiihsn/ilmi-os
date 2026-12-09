@@ -582,9 +582,37 @@ export function useMusicPlayer() {
 		);
 	}, [searchQuery, libraryTracks]);
 
+	const upNextTracks = useMemo(() => {
+		const byId = new Map(allTracks.map(t => [t.id, t]));
+		const orderedIds = queue.length > 1 ? queue.slice(qi + 1) : [];
+		return orderedIds.map(id => byId.get(id)).filter((t): t is DemoTrack => Boolean(t));
+	}, [allTracks, queue, qi]);
+
+	const playQueueTrack = (id: string) => {
+		const idx = queue.indexOf(id);
+		if (idx >= 0) {
+			triggerHaptic('light');
+			void playAt(idx, queue, 0);
+			return;
+		}
+		playTrackId(id, activePoolRef.current.length > 0 ? activePoolRef.current : libraryTracks);
+	};
+
+	const playShuffled = (pool: DemoTrack[]) => {
+		if (pool.length === 0) return;
+		const pick = pool[Math.floor(Math.random() * pool.length)] ?? pool[0];
+		if (!pick) return;
+		triggerHaptic('light');
+		setShuffle(true);
+		activePoolRef.current = pool;
+		const q = buildQueue(pool, pick.id, true);
+		void playAt(0, q, 0);
+	};
+
 	return {
 		libraryTracks,
 		favoriteTracks,
+		upNextTracks,
 		catalogTracks,
 		catalogLoading,
 		catalogError,
@@ -614,6 +642,8 @@ export function useMusicPlayer() {
 		playNext,
 		playPrev,
 		playTrackId,
+		playQueueTrack,
+		playShuffled,
 		toggleShuffle,
 		cycleRepeat,
 		toggleLike,

@@ -24,7 +24,7 @@ export const CameraModeSelector: React.FC<CameraModeSelectorProps> = ({ mode, se
 			<div
 				role="tablist"
 				aria-label="Camera modes"
-				className="ios-glass-pill-dark max-w-full overflow-x-auto no-scrollbar snap-x snap-mandatory rounded-full p-1 flex items-center gap-0.5"
+				className="ios-glass-pill-dark max-w-full overflow-x-auto no-scrollbar snap-x snap-mandatory h-[38px] rounded-full p-1 flex items-center gap-0.5"
 			>
 				{CAMERA_MODES.map(m => (
 					<button
@@ -37,7 +37,7 @@ export const CameraModeSelector: React.FC<CameraModeSelectorProps> = ({ mode, se
 							triggerHaptic('light');
 							setMode(m);
 						}}
-						className={`shrink-0 snap-center whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] uppercase tracking-[0.07em] transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
+						className={`shrink-0 snap-center whitespace-nowrap h-full px-3 inline-flex items-center justify-center rounded-full text-[11px] leading-none uppercase tracking-[0.06em] transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
 							mode === m
 								? 'ios-glass-tab-active-dark text-[#ffd60a] font-semibold'
 								: 'text-white/75 font-medium hover:text-white'

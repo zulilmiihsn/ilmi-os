@@ -20,7 +20,7 @@ import {
 	PauseFillIcon,
 	PlayFillIcon,
 	SpeakerVolumeIcon,
-} from '../../Mobile/ControlCenter/ControlCenterIcons';
+} from '@/components/Mobile/ControlCenter/ControlCenterIcons';
 import { TrackArt } from './TrackArt';
 import { LibraryTab, SearchTab } from './MusicTabs';
 import NowPlayingModal from './NowPlayingModal';
@@ -475,55 +475,29 @@ export default function Music() {
 						<LibraryTab
 							title="Library"
 							tracks={player.libraryTracks}
+							favoriteTracks={favoriteTracks}
 							rowCard={rowCard}
 							liked={player.liked}
 							currentTrackId={player.current?.id ?? null}
 							isPlaying={player.isPlaying}
 							onPlayTrack={player.playTrackId}
+							onPlayShuffled={player.playShuffled}
 							onToggleLike={player.toggleLike}
 							onImportFiles={player.importLocalFiles}
+							onOpenFavorites={() => selectTab('favorites')}
 							onContentScroll={handleContentScroll}
+							sharePlayJoined={player.sharePlayJoined}
+							sharePlayLabel={
+								player.sharePlaySession
+									? `Join @${player.sharePlaySession.hostHandle}`
+									: 'Start SharePlay'
+							}
+							onToggleSharePlay={
+								player.sharePlayJoined ? player.leaveSharePlay : player.joinSharePlay
+							}
 							emptyLabel="No songs in your library yet. Search Apple Music or import local audio files."
 							emptyActionLabel="Search Apple Music"
 							onEmptyAction={() => selectTab('search')}
-							mobileSubHeader={
-								<div className="@xl:hidden px-4 pb-2.5 flex items-center justify-between gap-2">
-									<div className="flex items-center gap-1.5 min-w-0 text-xs text-gray-500 dark:text-gray-400">
-										<Radio
-											aria-hidden="true"
-											size={13}
-											className={`text-[#fa2d48] shrink-0 ${player.sharePlayJoined ? 'animate-pulse' : ''}`}
-										/>
-										<span className="truncate">
-											{player.sharePlayJoined
-												? player.sharePlaySession
-													? `SharePlay · ${player.sharePlaySession.track.title}`
-													: 'SharePlay Live · Pick a song'
-												: player.sharePlaySession
-													? `@${player.sharePlaySession.hostHandle} playing ${player.sharePlaySession.track.title}`
-													: 'SharePlay Listening Party'}
-										</span>
-									</div>
-									{player.sharePlayJoined ? (
-										<button
-											type="button"
-											onClick={player.leaveSharePlay}
-											className="px-2.5 py-1 rounded-full bg-[#fa2d48]/15 text-[#fa2d48] text-[11px] font-semibold shrink-0 active:scale-95"
-										>
-											Leave
-										</button>
-									) : (
-										<button
-											type="button"
-											onClick={player.joinSharePlay}
-											aria-label="Join SharePlay"
-											className="px-2.5 py-1 rounded-full bg-[#fa2d48] text-white text-[11px] font-semibold shrink-0 active:scale-95"
-										>
-											{player.sharePlaySession ? 'Join' : 'Start'}
-										</button>
-									)}
-								</div>
-							}
 						/>
 					)}
 
@@ -536,6 +510,7 @@ export default function Music() {
 							currentTrackId={player.current?.id ?? null}
 							isPlaying={player.isPlaying}
 							onPlayTrack={player.playTrackId}
+							onPlayShuffled={player.playShuffled}
 							onToggleLike={player.toggleLike}
 							onImportFiles={player.importLocalFiles}
 							onContentScroll={handleContentScroll}
@@ -564,10 +539,10 @@ export default function Music() {
 						/>
 					)}
 
-					{/* Floating iOS 26 Liquid Glass Overlay: MiniPlayer + Tab Bar */}
-					<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-2 flex flex-col gap-2">
-						{/* Authentic iOS 26 Liquid Glass MiniPlayer Capsule */}
-						<div className="ios-glass-pill pointer-events-auto rounded-full flex items-center gap-1 pl-2 pr-1.5 py-1.5 shadow-lg">
+					{/* Floating Glass Overlay: MiniPlayer + Tab Bar */}
+					<div className="@xl:hidden absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 flex flex-col gap-2">
+						{/* Floating Glass MiniPlayer Capsule (rounded-square artwork + live progress hairline) */}
+						<div className="ios-glass-pill relative overflow-hidden pointer-events-auto rounded-full h-[54px] flex items-center gap-1 pl-2.5 pr-1.5">
 							{player.current ? (
 								<>
 									<button
@@ -577,14 +552,14 @@ export default function Music() {
 											player.setFullPlayer(true);
 										}}
 										aria-label={`Open now playing: ${player.current.title}`}
-										className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity py-0.5"
+										className="flex-1 flex items-center gap-3 text-left min-w-0 active:opacity-60 transition-opacity"
 									>
-										<TrackArt track={player.current} className="w-10 h-10 rounded-full!" />
-										<span className="flex-1 min-w-0">
-											<span className="block text-sm font-medium truncate">
+										<TrackArt track={player.current} className="w-9 h-9 rounded-[8px]" />
+										<span className="flex-1 min-w-0 leading-tight">
+											<span className="block text-[13.5px] font-semibold truncate">
 												{player.current.title}
 											</span>
-											<span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+											<span className="block text-[11.5px] text-gray-600 dark:text-white/65 truncate">
 												{player.current.artist}
 											</span>
 										</span>
@@ -605,14 +580,20 @@ export default function Music() {
 									>
 										<ForwardFillIcon size={18} />
 									</button>
+									<div className="absolute bottom-0 left-5 right-5 h-[2px] bg-black/8 dark:bg-white/10 pointer-events-none">
+										<div
+											className="h-full bg-[#fa2d48] rounded-full transition-[width] duration-200"
+											style={{ width: `${progressPct}%` }}
+										/>
+									</div>
 								</>
 							) : (
 								<>
-									<div className="flex-1 flex items-center gap-3 min-w-0 py-0.5">
-										<div className="w-10 h-10 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center text-gray-400 shrink-0">
-											<MusicIcon aria-hidden="true" size={18} />
+									<div className="flex-1 flex items-center gap-3 min-w-0">
+										<div className="w-9 h-9 rounded-[8px] bg-black/6 dark:bg-white/12 flex items-center justify-center text-gray-400 shrink-0">
+											<MusicIcon aria-hidden="true" size={17} />
 										</div>
-										<span className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+										<span className="text-[13.5px] font-medium text-gray-500 dark:text-white/60 truncate">
 											Not Playing
 										</span>
 									</div>
@@ -640,7 +621,7 @@ export default function Music() {
 							)}
 						</div>
 
-						{/* iOS 26/27 Liquid Glass Floating Pill Tab Bar + detached circular Search role */}
+						{/* Floating Glass Pill Tab Bar + detached circular Search role */}
 						<div
 							role="tablist"
 							aria-label="Music sections"
@@ -678,14 +659,14 @@ export default function Music() {
 												triggerHaptic('light');
 												selectTab(id);
 											}}
-											className={`relative z-10 h-full rounded-full flex flex-col items-center justify-center gap-[2px] transition-colors duration-200 active:scale-95 ${
-												isActive ? 'text-[#fa2d48]' : 'text-ios-gray'
-											}`}
+											className={`relative z-10 h-full rounded-full flex flex-col items-center justify-center transition-[color,gap] duration-200 active:scale-95 ${
+												tabBarCollapsed ? 'gap-0' : 'gap-[2px]'
+											} ${isActive ? 'text-[#fa2d48]' : 'text-ios-gray'}`}
 										>
 											<MusicTabIcon id={id} isActive={isActive} />
 											<span
-												className={`text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
-													tabBarCollapsed ? 'max-h-0 opacity-0' : 'max-h-[14px] opacity-100'
+												className={`block text-[10px] font-medium leading-[12px] tracking-tight overflow-hidden transition-[max-height,opacity] duration-200 ${
+													tabBarCollapsed ? 'max-h-0 opacity-0' : 'max-h-[12px] opacity-100'
 												}`}
 											>
 												{label}
@@ -725,6 +706,8 @@ export default function Music() {
 					volume={player.volume}
 					shuffle={player.shuffle}
 					repeat={player.repeat}
+					upNextTracks={player.upNextTracks}
+					onSelectQueueTrack={player.playQueueTrack}
 					onClose={() => player.setFullPlayer(false)}
 					onToggleLike={id => player.toggleLike(id, player.current ?? undefined)}
 					onSeek={player.seek}

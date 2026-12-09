@@ -206,6 +206,7 @@ export default function Photos() {
 
 	const showingEmptyActions =
 		!showAlbumsOverview && currentDisplayPhotos.length === 0 && emptyCopy.showActions;
+	const mobileViewIndex = MOBILE_VIEW_MODES.findIndex(m => m.id === viewMode);
 
 	return (
 		<div className="photos @container w-full h-full relative overflow-hidden">
@@ -270,7 +271,7 @@ export default function Photos() {
 							</div>
 
 							<div className="flex items-center gap-2 shrink-0">
-								{/* Mobile iOS 26 top-right circular Liquid Glass action buttons */}
+								{/* Mobile top-right circular glass action buttons */}
 								{!mobileSearchOpen && selectedAlbum === null && (
 									<button
 										type="button"
@@ -347,8 +348,20 @@ export default function Photos() {
 								<div
 									role="tablist"
 									aria-label="Library grouping"
-									className="inline-flex items-center p-0.5 rounded-full bg-black/5 dark:bg-white/10"
+									className="relative inline-grid grid-cols-4 items-center h-[30px] p-[3px] rounded-full bg-black/[0.06] dark:bg-white/[0.1]"
 								>
+									<span
+										aria-hidden="true"
+										className="pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] w-[calc((100%-6px)/4)] rounded-full bg-white dark:bg-[#2c2c2e] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+										style={{
+											transform: `translate3d(${
+												Math.max(
+													0,
+													VIEW_MODES.findIndex(m => m.id === viewMode)
+												) * 100
+											}%, 0, 0)`,
+										}}
+									/>
 									{VIEW_MODES.map(m => {
 										const isActive = viewMode === m.id;
 										return (
@@ -361,9 +374,9 @@ export default function Photos() {
 													triggerHaptic('light');
 													setViewMode(m.id);
 												}}
-												className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
+												className={`relative z-10 h-full px-3 flex items-center justify-center rounded-full text-xs leading-none font-medium whitespace-nowrap transition-colors duration-200 active:scale-[0.98] ${
 													isActive
-														? 'bg-white dark:bg-[#2c2c2e] text-black dark:text-white shadow-xs'
+														? 'text-black dark:text-white'
 														: 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
 												}`}
 											>
@@ -425,7 +438,7 @@ export default function Photos() {
 						)}
 					</div>
 
-					{/* Single-Page Unified Scroll Area (iOS 26/27 Library Grid + Collections below on mobile) */}
+					{/* Single-Page Unified Scroll Area (Library Grid + Collections below on mobile) */}
 					<div
 						ref={scrollContainerRef}
 						onScroll={e => handleLibraryScroll(e.currentTarget.scrollTop)}
@@ -463,7 +476,7 @@ export default function Photos() {
 										showEmptyActions={emptyCopy.showActions}
 									/>
 
-									{/* Authentic iOS 18 Collections stacked directly below the photo grid on mobile */}
+									{/* Collections stacked directly below the photo grid on mobile */}
 									{activeTab === 'library' && selectedAlbum === null && !mobileSearchOpen && (
 										<section
 											ref={collectionsRef}
@@ -567,31 +580,27 @@ export default function Photos() {
 						</div>
 					</div>
 
-					{/* Authentic iOS 26 Floating Liquid Glass Pill (shown on mobile Library only, hides when viewing Collections) */}
+					{/* Floating Glass Pill (shown on mobile Library only, hides when viewing Collections) */}
 					{activeTab === 'library' &&
 						selectedAlbum === null &&
 						!mobileSearchOpen &&
 						!viewingCollections &&
 						currentDisplayPhotos.length > 0 && (
-							<div className="@xl:hidden pointer-events-none absolute bottom-0 left-0 right-0 z-30 flex justify-center px-4 pb-safe ios-floating-dock-inset">
+							<div className="@xl:hidden pointer-events-none absolute bottom-0 left-0 right-0 z-30 flex justify-center px-3.5 pt-1.5 pb-safe ios-floating-dock-inset">
 								<div
 									role="tablist"
 									aria-label="Library grouping"
 									data-collapsed={pillCollapsed ? 'true' : 'false'}
-									className={`ios-glass-pill pointer-events-auto relative inline-grid grid-cols-3 items-center p-1 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+									className={`ios-glass-pill pointer-events-auto relative inline-grid grid-cols-3 items-center h-[46px] p-1 rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
 										pillCollapsed ? 'scale-[0.9] opacity-80' : 'scale-100 opacity-100'
 									}`}
 								>
 									<span
 										aria-hidden="true"
-										className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+										className="ios-glass-tab-active pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
 										style={{
-											transform: `translate3d(${
-												Math.max(
-													0,
-													MOBILE_VIEW_MODES.findIndex(m => m.id === viewMode)
-												) * 100
-											}%, 0, 0)`,
+											transform: `translate3d(${Math.max(0, mobileViewIndex) * 100}%, 0, 0)`,
+											opacity: mobileViewIndex < 0 ? 0 : 1,
 										}}
 									/>
 									{MOBILE_VIEW_MODES.map(m => {
@@ -606,8 +615,7 @@ export default function Photos() {
 													triggerHaptic('light');
 													setViewMode(m.id);
 												}}
-												style={{ height: '36px', paddingLeft: '16px', paddingRight: '16px' }}
-												className={`relative z-10 rounded-full text-[13px] font-semibold tracking-[-0.01em] transition-colors duration-200 active:scale-[0.96] ${
+												className={`relative z-10 h-full px-4 flex items-center justify-center rounded-full text-[13px] leading-none font-semibold tracking-[-0.01em] whitespace-nowrap transition-colors duration-200 active:scale-[0.96] ${
 													isActive
 														? 'text-black dark:text-white'
 														: 'text-[#3c3c43]/85 dark:text-white/75'

@@ -5,7 +5,7 @@ import { MIN_PEAK, clampPeak, formatRecordTimer } from './memosStorage';
 import { LIVE_VISIBLE_BARS, type RecordingMode, type RecordingState } from './useVoiceRecorder';
 import type { FolderKey } from './MemoListPane';
 
-export interface RecordDockProps {
+interface RecordDockProps {
 	isMobile: boolean;
 	activeFolder: FolderKey;
 	isEditingList: boolean;
@@ -51,16 +51,17 @@ export function RecordDock({
 	onStopAndSaveRecording,
 }: RecordDockProps) {
 	const isActionPill = activeFolder === 'deleted' || isEditingList;
+	const isMobileIdleFab = isMobile && !isRecordingActive && !isActionPill;
 	const wrapperClass = isMobile
-		? 'absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-4 flex justify-center'
+		? 'absolute bottom-0 inset-x-0 z-20 pointer-events-none ios-floating-dock-inset pb-safe px-3.5 pt-1.5 flex justify-center'
 		: 'shrink-0 border-t border-black/8 dark:border-white/12 bg-[#f2f2f7]/92 dark:bg-[#1c1c1e]/92 backdrop-blur-2xl py-3 px-5';
 
 	const innerClass = isMobile
 		? isRecordingActive
-			? 'motion-smooth-sheet ios-glass-pill pointer-events-auto w-full max-w-md rounded-[28px] px-5 py-4 shadow-xl'
+			? 'motion-smooth-sheet ios-glass-pill pointer-events-auto w-full max-w-md rounded-[28px] px-5 py-4'
 			: isActionPill
 				? 'ios-glass-pill pointer-events-auto w-full max-w-md rounded-full px-5 h-[52px] flex items-center'
-				: 'ios-glass-circle pointer-events-auto w-[74px] h-[74px] flex items-center justify-center rounded-full shadow-xl'
+				: 'ios-glass-circle pointer-events-auto w-[68px] h-[68px] flex items-center justify-center rounded-full'
 		: 'w-full';
 
 	return (
@@ -107,7 +108,7 @@ export function RecordDock({
 						</button>
 					</div>
 				) : (
-					<div>
+					<div className={isMobileIdleFab ? 'w-full h-full' : undefined}>
 						{/* Expanded live recording sheet */}
 						{isRecordingActive && (
 							<div className="mb-4 flex flex-col items-center">
@@ -172,10 +173,10 @@ export function RecordDock({
 							</div>
 						)}
 
-						{/* Iconic iOS 26 Record / Stop outer ring + morphing red button (74x74 -> 62x62 -> 50x50) */}
+						{/* Iconic iOS 26 Record / Stop button (single clean glass pod when idle on mobile; ringed button when recording or desktop) */}
 						<div
 							className={`flex items-center justify-center relative ${
-								isRecordingActive ? 'min-h-[66px]' : ''
+								isMobileIdleFab ? 'w-full h-full' : isRecordingActive ? 'min-h-[66px]' : ''
 							}`}
 						>
 							{isRecordingActive && (
@@ -210,7 +211,11 @@ export function RecordDock({
 								}}
 								disabled={isFinalizingRecording}
 								aria-label={isRecordingActive ? 'Stop recording' : 'Start recording'}
-								className="w-[62px] h-[62px] shrink-0 rounded-full border-[3px] border-[#8e8e93] dark:border-white/75 p-[3px] flex items-center justify-center active:scale-[0.95] transition-transform disabled:opacity-50"
+								className={
+									isMobileIdleFab
+										? 'w-full h-full rounded-full p-[6px] flex items-center justify-center active:scale-[0.94] transition-transform disabled:opacity-50'
+										: 'w-[62px] h-[62px] shrink-0 rounded-full border-[3px] border-[#8e8e93] dark:border-white/75 p-[3px] flex items-center justify-center active:scale-[0.95] transition-transform disabled:opacity-50'
+								}
 							>
 								<span
 									aria-hidden="true"

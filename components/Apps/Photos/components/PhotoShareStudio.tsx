@@ -19,7 +19,6 @@ import { appendPhoto } from '@/utils/photoStorage';
 import { generateId } from '@/utils/id';
 import { shareOrDownloadDataUrl } from '@/utils/shareFile';
 import {
-	LOCK_CLOCK_COLORS,
 	LOCK_HEIGHT,
 	LOCK_WIDTH,
 	STORY_HEIGHT,
@@ -32,8 +31,12 @@ import {
 	type LockNotifApp,
 	type StickerEffect,
 	type StickerShape,
+	type StoryBackgroundMode,
 	type StoryFrameStyle,
 } from '../socialStudioUtils';
+import { LockScreenControls } from './LockScreenControls';
+import { StoryControls } from './StoryControls';
+import { StickerControls } from './StickerControls';
 
 type StudioTab = 'lockscreen' | 'story' | 'sticker';
 
@@ -42,76 +45,6 @@ interface PhotoShareStudioProps {
 	photoTitle?: string;
 	onClose: () => void;
 	onSavedToLibrary?: (message: string) => void;
-}
-
-const CLOCK_FONTS: { id: LockClockFont; label: string }[] = [
-	{ id: 'classic', label: 'Classic' },
-	{ id: 'bold', label: 'Bold' },
-	{ id: 'editorial', label: 'Serif' },
-	{ id: 'mono', label: 'Mono' },
-];
-
-const NOTIF_APPS: { id: LockNotifApp; icon: string }[] = [
-	{ id: 'Messages', icon: '/media/Message.webp' },
-	{ id: 'Mail', icon: '/media/Mail.webp' },
-	{ id: 'Calendar', icon: '/media/Calendar.webp' },
-	{ id: 'Flappy iLmi', icon: '/media/Flappy.svg?v=2' },
-];
-
-const STORY_STYLES: { id: StoryFrameStyle; label: string }[] = [
-	{ id: 'iphone', label: 'iPhone Frame' },
-	{ id: 'story', label: 'IG Story' },
-	{ id: 'polaroid', label: 'Polaroid' },
-	{ id: 'receipt', label: 'Receipt' },
-];
-
-const STICKER_SHAPES: { id: StickerShape; label: string }[] = [
-	{ id: 'rounded', label: 'Squircle' },
-	{ id: 'circle', label: 'Circle' },
-	{ id: 'heart', label: 'Heart' },
-	{ id: 'star', label: 'Star' },
-	{ id: 'stamp', label: 'Stamp' },
-];
-
-const STICKER_EFFECTS: { id: StickerEffect; label: string }[] = [
-	{ id: 'classic', label: 'Original' },
-	{ id: 'puffy', label: 'Puffy' },
-	{ id: 'foil', label: 'Shiny' },
-	{ id: 'outline', label: 'Outline' },
-];
-
-/** Authentic Apple iOS UISwitch control (replaces browser-native checkbox). */
-function IosSwitch({
-	checked,
-	onChange,
-	label,
-}: {
-	checked: boolean;
-	onChange: (next: boolean) => void;
-	label: string;
-}) {
-	return (
-		<button
-			type="button"
-			role="switch"
-			aria-checked={checked}
-			aria-label={label}
-			onClick={() => {
-				triggerHaptic('light');
-				onChange(!checked);
-			}}
-			className={`relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-ios-blue ${
-				checked ? 'bg-ios-green' : 'bg-white/20'
-			}`}
-		>
-			<span
-				aria-hidden="true"
-				className={`inline-block h-[22px] w-[22px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.3)] transition-transform duration-200 ${
-					checked ? 'translate-x-[20px]' : 'translate-x-[2px]'
-				}`}
-			/>
-		</button>
-	);
 }
 
 export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
@@ -126,7 +59,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 	useFocusTrap(true, rootRef);
 	useDarkStatusBar(true);
 
-	const initialClock = formatDefaultLockTime();
+	const [initialClock] = useState(() => formatDefaultLockTime());
 	const [tab, setTab] = useState<StudioTab>('lockscreen');
 
 	// Lock Screen options
@@ -141,7 +74,9 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 	const [notifTime, setNotifTime] = useState<string>('now');
 
 	// Story & iPhone Mockup options
-	const [storyStyle, setStoryStyle] = useState<StoryFrameStyle>('iphone');
+	const [storyStyle, setStoryStyle] = useState<StoryFrameStyle>('story');
+	const [storyBackground, setStoryBackground] = useState<StoryBackgroundMode>('blur');
+	const [storySubjectScale, setStorySubjectScale] = useState<number>(1);
 	const [storyCaption, setStoryCaption] = useState<string>('');
 	const [showDate, setShowDate] = useState<boolean>(true);
 	const [showWatermark, setShowWatermark] = useState<boolean>(true);
@@ -216,6 +151,8 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 					: tab === 'story'
 						? renderStoryMockupCard(sourceUrl, {
 								style: storyStyle,
+								background: storyBackground,
+								subjectScale: storySubjectScale,
 								caption: storyCaption,
 								showDate,
 								showWatermark,
@@ -257,6 +194,8 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 		notifBody,
 		notifTime,
 		storyStyle,
+		storyBackground,
+		storySubjectScale,
 		storyCaption,
 		showDate,
 		showWatermark,
@@ -265,7 +204,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 		stickerLabel,
 	]);
 
-	const exportFilename =
+	const buildExportFilename = () =>
 		tab === 'lockscreen'
 			? `ilmi-lockscreen-${Date.now()}.png`
 			: tab === 'story'
@@ -280,7 +219,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 			triggerHaptic('medium');
 			const outcome = await shareOrDownloadDataUrl(
 				previewUrl,
-				exportFilename,
+				buildExportFilename(),
 				photoTitle || 'Created on iLmi OS'
 			);
 			if (outcome === 'shared') {
@@ -288,6 +227,8 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 			} else if (outcome === 'downloaded') {
 				setToast('Saved PNG to device.');
 			}
+		} catch {
+			setToast('Could not share or export PNG.');
 		} finally {
 			setActionBusy(false);
 		}
@@ -298,7 +239,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 		triggerHaptic('light');
 		const link = document.createElement('a');
 		link.href = previewUrl;
-		link.download = exportFilename;
+		link.download = buildExportFilename();
 		link.click();
 		setToast('Downloaded high-res PNG.');
 	};
@@ -334,6 +275,11 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 		}
 	};
 
+	// Proportional CSS preview geometry: width, height, and corner radius scale together at every viewport
+	const lockPreviewW = `min(100cqw, calc(min(100cqh, 560px) * ${LOCK_WIDTH} / ${LOCK_HEIGHT}))`;
+	const storyPreviewW = `min(100cqw, calc(min(100cqh, 540px) * ${STORY_WIDTH} / ${STORY_HEIGHT}))`;
+	const stickerPreviewSize = 'min(100cqw, 100cqh, 300px)';
+
 	return (
 		<div
 			ref={rootRef}
@@ -341,9 +287,9 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 			aria-modal="true"
 			aria-label="iOS Share Studio"
 			onClick={e => e.stopPropagation()}
-			className={`@container ${closing ? 'motion-smooth-sheet-exit pointer-events-none' : 'motion-smooth-sheet'} absolute inset-0 z-60 flex flex-col bg-[#000000]/92 backdrop-blur-2xl text-white overflow-hidden font-sans`}
+			className={`@container ${closing ? 'motion-smooth-sheet-exit pointer-events-none' : 'motion-smooth-sheet'} absolute inset-0 z-60 flex flex-col bg-[#0d0d0f]/92 backdrop-blur-2xl text-white overflow-hidden font-sans`}
 		>
-			{/* Authentic macOS / iOS Sheet Toolbar (2-row on mobile/narrow, single-row on desktop) */}
+			{/* macOS / iOS Sheet Toolbar (2-row on mobile/narrow, single-row on desktop) */}
 			<div className="px-3.5 py-2.5 bg-[#1c1c1e]/90 border-b border-white/10 shrink-0 flex flex-col gap-2 @[640px]:flex-row @[640px]:items-center @[640px]:justify-between">
 				<div className="flex items-center justify-between gap-2 @[640px]:contents">
 					<div className="flex items-center gap-2 min-w-0 @[640px]:order-1">
@@ -370,7 +316,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 				<div
 					role="tablist"
 					aria-label="Share studio mode"
-					className="grid grid-cols-3 @[640px]:inline-flex items-center p-[2px] rounded-[9px] bg-white/[0.08] border border-white/[0.08] text-[11.5px] font-medium @[640px]:order-2"
+					className="grid grid-cols-3 @[640px]:inline-flex items-center p-[3px] rounded-[10px] bg-white/[0.08] border border-white/[0.08] text-[11.5px] font-medium @[640px]:order-2"
 				>
 					<button
 						type="button"
@@ -380,7 +326,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 							triggerHaptic('light');
 							setTab('lockscreen');
 						}}
-						className={`inline-flex items-center justify-center gap-1.5 px-2.5 @[640px]:px-3 py-1.5 @[640px]:py-1 rounded-[7px] whitespace-nowrap transition-all ${
+						className={`inline-flex items-center justify-center gap-1.5 h-[30px] @[640px]:h-[26px] px-2.5 @[640px]:px-3 rounded-[7px] leading-none whitespace-nowrap transition-all ${
 							tab === 'lockscreen'
 								? 'bg-[#3a3a3c] text-white shadow-sm'
 								: 'text-white/65 hover:text-white/90'
@@ -397,7 +343,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 							triggerHaptic('light');
 							setTab('story');
 						}}
-						className={`inline-flex items-center justify-center gap-1.5 px-2.5 @[640px]:px-3 py-1.5 @[640px]:py-1 rounded-[7px] whitespace-nowrap transition-all ${
+						className={`inline-flex items-center justify-center gap-1.5 h-[30px] @[640px]:h-[26px] px-2.5 @[640px]:px-3 rounded-[7px] leading-none whitespace-nowrap transition-all ${
 							tab === 'story'
 								? 'bg-[#3a3a3c] text-white shadow-sm'
 								: 'text-white/65 hover:text-white/90'
@@ -414,7 +360,7 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 							triggerHaptic('light');
 							setTab('sticker');
 						}}
-						className={`inline-flex items-center justify-center gap-1.5 px-2.5 @[640px]:px-3 py-1.5 @[640px]:py-1 rounded-[7px] whitespace-nowrap transition-all ${
+						className={`inline-flex items-center justify-center gap-1.5 h-[30px] @[640px]:h-[26px] px-2.5 @[640px]:px-3 rounded-[7px] leading-none whitespace-nowrap transition-all ${
 							tab === 'sticker'
 								? 'bg-[#3a3a3c] text-white shadow-sm'
 								: 'text-white/65 hover:text-white/90'
@@ -439,25 +385,30 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 							style={
 								tab === 'sticker'
 									? {
-											width: 'min(100cqw, 100cqh, 300px)',
-											height: 'min(100cqw, 100cqh, 300px)',
+											width: stickerPreviewSize,
+											height: stickerPreviewSize,
+											borderRadius: `calc(${stickerPreviewSize} * 0.08)`,
 										}
 									: tab === 'lockscreen'
 										? {
-												width: `min(100cqw, calc(min(100cqh, 560px) * ${LOCK_WIDTH} / ${LOCK_HEIGHT}))`,
+												width: lockPreviewW,
 												height: `min(100cqh, 560px, calc(100cqw * ${LOCK_HEIGHT} / ${LOCK_WIDTH}))`,
+												borderRadius: `calc(${lockPreviewW} * 0.14)`,
 											}
 										: {
-												width: `min(100cqw, calc(min(100cqh, 540px) * ${STORY_WIDTH} / ${STORY_HEIGHT}))`,
+												width: storyPreviewW,
 												height: `min(100cqh, 540px, calc(100cqw * ${STORY_HEIGHT} / ${STORY_WIDTH}))`,
+												borderRadius: `calc(${storyPreviewW} * 0.075)`,
 											}
 							}
 							className={`relative flex items-center justify-center overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.68)] transition-[width,height,border-radius] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
 								tab === 'sticker'
-									? 'rounded-[24px] ring-1 ring-white/12 bg-[conic-gradient(#26262a_90deg,#18181b_90deg_180deg,#26262a_180deg_270deg,#18181b_270deg)] [background-size:20px_20px]'
+									? 'ring-1 ring-white/12 bg-[conic-gradient(#26262a_90deg,#18181b_90deg_180deg,#26262a_180deg_270deg,#18181b_270deg)] [background-size:20px_20px]'
 									: tab === 'lockscreen'
-										? 'rounded-[30px] ring-[1.5px] ring-white/18 bg-black'
-										: 'rounded-[22px] ring-1 ring-white/14 bg-black'
+										? 'ring-[1.5px] ring-white/18 bg-black'
+										: storyBackground === 'none'
+											? 'ring-1 ring-white/14 bg-[conic-gradient(#26262a_90deg,#18181b_90deg_180deg,#26262a_180deg_270deg,#18181b_270deg)] [background-size:20px_20px]'
+											: 'ring-1 ring-white/14 bg-black'
 							}`}
 						>
 							{previewUrl ? (
@@ -486,288 +437,61 @@ export const PhotoShareStudio: React.FC<PhotoShareStudioProps> = ({
 					)}
 				</div>
 
-				{/* Authentic iOS Grouped Inset Inspector Sidebar */}
+				{/* Grouped Inset Inspector Sidebar */}
 				<div className="w-full @[640px]:w-[296px] shrink-0 border-t @[640px]:border-t-0 @[640px]:border-l border-white/10 bg-[#141416] flex flex-col max-h-[50%] @[640px]:max-h-none">
 					<div
 						key={tab}
 						className="motion-fast-enter flex-1 overflow-y-auto p-3 space-y-2.5 text-xs"
 					>
 						{tab === 'lockscreen' && (
-							<>
-								{/* Clock Section */}
-								<div className="rounded-[14px] bg-[#1c1c1e] border border-white/[0.07] divide-y divide-white/[0.07] overflow-hidden">
-									<div className="p-3 space-y-2">
-										<p className="text-[11px] font-medium text-white/55">Font</p>
-										<div className="grid grid-cols-4 gap-1 p-0.5 rounded-[9px] bg-black/35">
-											{CLOCK_FONTS.map(f => (
-												<button
-													key={f.id}
-													type="button"
-													onClick={() => setClockFont(f.id)}
-													className={`py-1 rounded-[7px] text-[11px] font-medium transition-all ${
-														clockFont === f.id
-															? 'bg-[#3a3a3c] text-white shadow-xs'
-															: 'text-white/65 hover:text-white'
-													}`}
-												>
-													{f.label}
-												</button>
-											))}
-										</div>
-									</div>
-
-									<div className="px-3 py-2.5 flex items-center justify-between gap-2">
-										<span className="text-[12px] text-white/85">Color</span>
-										<div className="flex items-center gap-2">
-											{LOCK_CLOCK_COLORS.map(c => (
-												<button
-													key={c.id}
-													type="button"
-													onClick={() => setClockColor(c.value)}
-													aria-label={c.label}
-													aria-pressed={clockColor === c.value}
-													className={`w-5 h-5 rounded-full transition-transform ${
-														clockColor === c.value
-															? 'scale-115 ring-2 ring-ios-blue ring-offset-2 ring-offset-[#1c1c1e]'
-															: 'ring-1 ring-white/25'
-													}`}
-													style={{ backgroundColor: c.value }}
-												/>
-											))}
-										</div>
-									</div>
-
-									<label className="px-3 py-2 flex items-center justify-between gap-2">
-										<span className="text-[12px] text-white/85 shrink-0">Time</span>
-										<input
-											type="text"
-											maxLength={8}
-											value={timeText}
-											onChange={e => setTimeText(e.target.value)}
-											className="w-24 text-right bg-transparent text-[16px] @[640px]:text-[12px] text-white/90 outline-none focus:text-white tabular-nums"
-										/>
-									</label>
-
-									<label className="px-3 py-2 flex items-center justify-between gap-2">
-										<span className="text-[12px] text-white/85 shrink-0">Date</span>
-										<input
-											type="text"
-											maxLength={32}
-											value={dateText}
-											onChange={e => setDateText(e.target.value)}
-											className="flex-1 min-w-0 text-right bg-transparent text-[16px] @[640px]:text-[12px] text-white/90 outline-none focus:text-white"
-										/>
-									</label>
-								</div>
-
-								{/* Notification Section (smooth accordion collapse/expand) */}
-								<div className="rounded-[14px] bg-[#1c1c1e] border border-white/[0.07] overflow-hidden">
-									<div className="px-3 py-2.5 flex items-center justify-between">
-										<span className="text-[12px] font-medium text-white/90">Notification</span>
-										<IosSwitch
-											checked={showNotif}
-											onChange={setShowNotif}
-											label="Toggle Lock Screen notification"
-										/>
-									</div>
-
-									<div
-										aria-hidden={!showNotif}
-										className="grid overflow-hidden"
-										style={{
-											gridTemplateRows: showNotif ? '1fr' : '0fr',
-											opacity: showNotif ? 1 : 0,
-											transition:
-												'grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms cubic-bezier(0.22, 1, 0.36, 1)',
-										}}
-									>
-										<div className="min-h-0 overflow-hidden divide-y divide-white/[0.07] border-t border-white/[0.07]">
-											<div className="p-2.5 grid grid-cols-4 gap-1.5">
-												{NOTIF_APPS.map(app => {
-													const active = notifApp === app.id;
-													return (
-														<button
-															key={app.id}
-															type="button"
-															tabIndex={showNotif ? 0 : -1}
-															onClick={() => {
-																triggerHaptic('light');
-																setNotifApp(app.id);
-																setNotifTitle(app.id);
-															}}
-															aria-pressed={active}
-															className={`flex flex-col items-center gap-1 py-1.5 px-1 rounded-[10px] transition-all duration-180 ${
-																active
-																	? 'bg-white/14 ring-1 ring-white/25'
-																	: 'bg-white/[0.03] hover:bg-white/[0.08]'
-															}`}
-														>
-															{/* eslint-disable-next-line @next/next/no-img-element */}
-															<img
-																src={app.icon}
-																alt=""
-																className="w-6 h-6 rounded-[6px] object-cover"
-															/>
-															<span className="text-[10px] text-white/85 truncate w-full text-center">
-																{app.id === 'Flappy iLmi' ? 'Flappy' : app.id}
-															</span>
-														</button>
-													);
-												})}
-											</div>
-
-											<div className="px-3 py-2 flex items-center gap-2">
-												<input
-													type="text"
-													tabIndex={showNotif ? 0 : -1}
-													maxLength={28}
-													value={notifTitle}
-													onChange={e => setNotifTitle(e.target.value)}
-													placeholder="Title"
-													aria-label="Notification title"
-													className="flex-1 min-w-0 bg-transparent text-[16px] @[640px]:text-[12px] font-medium text-white placeholder:text-white/35 outline-none"
-												/>
-												<span className="h-3.5 w-[1px] bg-white/12" aria-hidden="true" />
-												<input
-													type="text"
-													tabIndex={showNotif ? 0 : -1}
-													maxLength={10}
-													value={notifTime}
-													onChange={e => setNotifTime(e.target.value)}
-													placeholder="now"
-													aria-label="Notification time"
-													className="w-16 text-right bg-transparent text-[16px] @[640px]:text-[11.5px] text-white/60 placeholder:text-white/35 outline-none"
-												/>
-											</div>
-
-											<div className="px-3 py-2">
-												<input
-													type="text"
-													tabIndex={showNotif ? 0 : -1}
-													maxLength={85}
-													value={notifBody}
-													onChange={e => setNotifBody(e.target.value)}
-													placeholder="Notification message..."
-													aria-label="Notification message"
-													className="w-full bg-transparent text-[16px] @[640px]:text-[12px] text-white/90 placeholder:text-white/35 outline-none"
-												/>
-											</div>
-										</div>
-									</div>
-								</div>
-							</>
+							<LockScreenControls
+								clockFont={clockFont}
+								setClockFont={setClockFont}
+								clockColor={clockColor}
+								setClockColor={setClockColor}
+								timeText={timeText}
+								setTimeText={setTimeText}
+								dateText={dateText}
+								setDateText={setDateText}
+								showNotif={showNotif}
+								setShowNotif={setShowNotif}
+								notifApp={notifApp}
+								setNotifApp={setNotifApp}
+								notifTitle={notifTitle}
+								setNotifTitle={setNotifTitle}
+								notifBody={notifBody}
+								setNotifBody={setNotifBody}
+								notifTime={notifTime}
+								setNotifTime={setNotifTime}
+							/>
 						)}
 
 						{tab === 'story' && (
-							<>
-								<div className="rounded-[14px] bg-[#1c1c1e] border border-white/[0.07] p-3 space-y-2">
-									<p className="text-[11px] font-medium text-white/55">9:16 Frame</p>
-									<div className="grid grid-cols-2 gap-1.5">
-										{STORY_STYLES.map(s => (
-											<button
-												key={s.id}
-												type="button"
-												onClick={() => setStoryStyle(s.id)}
-												className={`py-2 px-2.5 rounded-[10px] text-[11.5px] font-medium transition-all ${
-													storyStyle === s.id
-														? 'bg-[#3a3a3c] text-white ring-1 ring-white/25'
-														: 'bg-white/[0.04] text-white/75 hover:bg-white/[0.09]'
-												}`}
-											>
-												{s.label}
-											</button>
-										))}
-									</div>
-								</div>
-
-								<div className="rounded-[14px] bg-[#1c1c1e] border border-white/[0.07] divide-y divide-white/[0.07] overflow-hidden">
-									<label className="px-3 py-2.5 block space-y-1">
-										<span className="text-[11px] font-medium text-white/55">Caption</span>
-										<input
-											type="text"
-											maxLength={55}
-											value={storyCaption}
-											onChange={e => setStoryCaption(e.target.value)}
-											placeholder="Add a caption..."
-											className="w-full bg-transparent text-[16px] @[640px]:text-[12px] text-white placeholder:text-white/35 outline-none"
-										/>
-									</label>
-									<div className="px-3 py-2.5 flex items-center justify-between">
-										<span className="text-[12px] text-white/90">Date Stamp</span>
-										<IosSwitch checked={showDate} onChange={setShowDate} label="Show date stamp" />
-									</div>
-									<div className="px-3 py-2.5 flex items-center justify-between">
-										<span className="text-[12px] text-white/90">iLmi OS Badge</span>
-										<IosSwitch
-											checked={showWatermark}
-											onChange={setShowWatermark}
-											label="Show iLmi OS badge"
-										/>
-									</div>
-								</div>
-							</>
+							<StoryControls
+								storyStyle={storyStyle}
+								setStoryStyle={setStoryStyle}
+								storyBackground={storyBackground}
+								setStoryBackground={setStoryBackground}
+								storySubjectScale={storySubjectScale}
+								setStorySubjectScale={setStorySubjectScale}
+								storyCaption={storyCaption}
+								setStoryCaption={setStoryCaption}
+								showDate={showDate}
+								setShowDate={setShowDate}
+								showWatermark={showWatermark}
+								setShowWatermark={setShowWatermark}
+							/>
 						)}
 
 						{tab === 'sticker' && (
-							<>
-								<div className="rounded-[14px] bg-[#1c1c1e] border border-white/[0.07] divide-y divide-white/[0.07] overflow-hidden">
-									<div className="p-3 space-y-2">
-										<p className="text-[11px] font-medium text-white/55">Cutout Shape</p>
-										<div className="flex flex-wrap gap-1.5">
-											{STICKER_SHAPES.map(sh => (
-												<button
-													key={sh.id}
-													type="button"
-													onClick={() => setStickerShape(sh.id)}
-													className={`px-2.5 py-1.5 rounded-[9px] text-[11px] font-medium transition-all ${
-														stickerShape === sh.id
-															? 'bg-[#3a3a3c] text-white ring-1 ring-white/25'
-															: 'bg-white/[0.04] text-white/75 hover:bg-white/[0.09]'
-													}`}
-												>
-													{sh.label}
-												</button>
-											))}
-										</div>
-									</div>
-
-									<div className="p-3 space-y-2">
-										<p className="text-[11px] font-medium text-white/55">Effect</p>
-										<div className="grid grid-cols-4 gap-1 p-0.5 rounded-[9px] bg-black/35">
-											{STICKER_EFFECTS.map(ef => (
-												<button
-													key={ef.id}
-													type="button"
-													onClick={() => setStickerEffect(ef.id)}
-													className={`py-1 rounded-[7px] text-[11px] font-medium transition-all ${
-														stickerEffect === ef.id
-															? 'bg-[#3a3a3c] text-white shadow-xs'
-															: 'text-white/65 hover:text-white'
-													}`}
-												>
-													{ef.label}
-												</button>
-											))}
-										</div>
-									</div>
-
-									<label className="px-3 py-2.5 block space-y-1">
-										<span className="text-[11px] font-medium text-white/55">Label (Optional)</span>
-										<input
-											type="text"
-											maxLength={20}
-											value={stickerLabel}
-											onChange={e => setStickerLabel(e.target.value)}
-											placeholder="e.g. POV, iLmi OS"
-											className="w-full bg-transparent text-[16px] @[640px]:text-[12px] text-white placeholder:text-white/35 outline-none"
-										/>
-									</label>
-								</div>
-
-								<p className="px-1 text-[11px] text-white/45 leading-relaxed">
-									Transparent PNG with die-cut white border, ready for WhatsApp & IG Story stickers.
-								</p>
-							</>
+							<StickerControls
+								stickerShape={stickerShape}
+								setStickerShape={setStickerShape}
+								stickerEffect={stickerEffect}
+								setStickerEffect={setStickerEffect}
+								stickerLabel={stickerLabel}
+								setStickerLabel={setStickerLabel}
+							/>
 						)}
 					</div>
 

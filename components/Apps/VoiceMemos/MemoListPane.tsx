@@ -22,7 +22,7 @@ import { TransportControls } from './TransportControls';
 export type MobileView = 'list' | 'folders';
 export type FolderKey = 'all' | 'favorites' | 'deleted';
 
-export interface MemoListPaneProps {
+interface MemoListPaneProps {
 	darkMode: boolean;
 	mobileView: MobileView;
 	activeFolder: FolderKey;
@@ -159,7 +159,7 @@ export function MemoListPane({
 				searchQuery.trim().length > 0
 					? 'Try a different title in search.'
 					: activeFolder === 'favorites'
-						? 'Mark a recording as Favorite from its actions menu.'
+						? 'Mark a recording as Favorite from its actions menu. Favorites reset on reload.'
 						: activeFolder === 'deleted'
 							? 'Recordings you delete during this session appear here.'
 							: 'Tap the red Record button below to capture a voice memo.';
@@ -267,10 +267,16 @@ export function MemoListPane({
 													<span className="flex items-center gap-1.5 min-w-0">
 														<span>{formatMemoDate(memo.createdAt)}</span>
 														{isFavorite && (
-															<Heart
-																className="w-3 h-3 text-ios-red fill-current shrink-0"
+															<span
 																aria-label="Favorited"
-															/>
+																className="inline-flex items-center shrink-0"
+															>
+																<Heart
+																	className="w-3 h-3 text-ios-red fill-current"
+																	aria-hidden="true"
+																/>
+																<span className="sr-only">Favorited</span>
+															</span>
 														)}
 														{copiedMemoId === memo.id && (
 															<span className="text-[11px] font-medium text-ios-blue">Copied</span>
@@ -519,7 +525,6 @@ export function MemoListPane({
 
 			{/* Left / Primary Column (iOS single-column view, macOS sidebar at @xl) */}
 			<div
-				key={`list-${activeFolder}`}
 				className={`${
 					mobileView === 'folders' ? 'hidden @xl:flex' : 'ios-push-right flex'
 				} relative flex-1 min-h-0 flex-col @xl:flex-none @xl:w-[330px] @xl:border-r @xl:border-black/10 @xl:dark:border-white/12 bg-white dark:bg-black`}
@@ -556,7 +561,7 @@ export function MemoListPane({
 					{/* Desktop (@xl) folder switcher so users can navigate between All / Favorites / Deleted */}
 					<nav
 						aria-label="Recording folders"
-						className="hidden @xl:grid grid-cols-3 gap-1 mt-2 p-0.5 rounded-[9px] bg-[#767680]/12 dark:bg-[#767680]/24"
+						className="hidden @xl:grid grid-cols-3 gap-1 mt-2 h-[30px] p-[3px] rounded-[10px] bg-[#767680]/12 dark:bg-[#767680]/24"
 					>
 						{DESKTOP_FOLDERS.map(folder => {
 							const isActive = activeFolder === folder.key;
@@ -568,7 +573,7 @@ export function MemoListPane({
 									disabled={isRecordingActive}
 									aria-pressed={isActive}
 									onClick={() => onOpenFolder(folder.key)}
-									className={`px-2 py-1 rounded-[7px] text-[12px] font-medium flex items-center justify-center gap-1 transition disabled:opacity-40 ${
+									className={`h-full px-2 rounded-[7px] text-[12px] leading-none font-medium flex items-center justify-center gap-1 transition disabled:opacity-40 ${
 										isActive
 											? 'bg-white dark:bg-[#2c2c2e] text-black dark:text-white shadow-xs'
 											: 'text-black/70 dark:text-white/70 hover:text-black dark:hover:text-white'
@@ -614,7 +619,9 @@ export function MemoListPane({
 
 				{/* Hairline List */}
 				<div className="flex-1 min-h-0 overflow-y-auto border-t border-black/10 dark:border-white/12 pb-36 @xl:pb-4">
-					{renderListRows()}
+					<div key={activeFolder} className="motion-fast-enter @xl:animate-none">
+						{renderListRows()}
+					</div>
 				</div>
 
 				{/* Mobile (< @xl) Floating Liquid Glass Record Dock */}

@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
 	LOCK_HEIGHT,
 	LOCK_WIDTH,
+	MAX_STORY_SUBJECT_SCALE,
+	MIN_STORY_SUBJECT_SCALE,
 	STORY_HEIGHT,
 	STORY_WIDTH,
+	clampStorySubjectScale,
 	computeContainRect,
 	computeCoverCrop,
+	computeScaledStoryBox,
 	formatDefaultLockTime,
 	sanitizeStudioText,
+	wrapCanvasTextLines,
 } from './socialStudioUtils';
 
 describe('socialStudioUtils', () => {
@@ -49,5 +54,48 @@ describe('socialStudioUtils', () => {
 	it('uses authentic 9:19.5 iPhone lock screen dimensions and 9:16 story dimensions', () => {
 		expect(LOCK_WIDTH / LOCK_HEIGHT).toBeCloseTo(9 / 19.5, 3);
 		expect(STORY_WIDTH / STORY_HEIGHT).toBeCloseTo(9 / 16, 3);
+	});
+
+	it('clamps story subject scale and resizes photo strips proportionally without distortion', () => {
+		expect(clampStorySubjectScale(undefined)).toBe(1);
+		expect(clampStorySubjectScale(Number.NaN)).toBe(1);
+		expect(clampStorySubjectScale(0.1)).toBe(MIN_STORY_SUBJECT_SCALE);
+		expect(clampStorySubjectScale(3)).toBe(MAX_STORY_SUBJECT_SCALE);
+
+		const stripW = 488;
+		const stripH = 2248;
+		const small = computeScaledStoryBox(stripW, stripH, 820, 1340, 0.6);
+		const normal = computeScaledStoryBox(stripW, stripH, 820, 1340, 1);
+		const large = computeScaledStoryBox(stripW, stripH, 820, 1340, 1.25);
+
+		expect(small.h).toBeLessThan(normal.h);
+		expect(large.h).toBeGreaterThan(normal.h);
+		expect(large.h).toBeLessThanOrEqual(STORY_HEIGHT - 260);
+		expect(small.w / small.h).toBeCloseTo(stripW / stripH, 2);
+		expect(large.w / large.h).toBeCloseTo(stripW / stripH, 2);
+	});
+
+	it('wraps notification copy cleanly across multiple words on line 2 and truncates overflow with ellipsis', () => {
+		const measure = (value: string) => value.length * 10;
+
+		// Fits across 2 lines without dropping words on line 2
+		const twoLines = wrapCanvasTextLines('hello world this fits', 110, 2, measure);
+		expect(twoLines).toEqual(['hello world', 'this fits']);
+
+		// Multiple words fit on line 2, and excess words truncate with an ellipsis within maxWidth
+		const truncated = wrapCanvasTextLines(
+			'wait you built this entire operating system inside a browser tab',
+			160,
+			2,
+			measure
+		);
+		expect(truncated).toHaveLength(2);
+		expect(truncated[0]).toBe('wait you built');
+		expect(truncated[1]?.split(' ').length).toBeGreaterThan(1);
+		expect(truncated[1]?.endsWith('…')).toBe(true);
+		expect(measure(truncated[1] ?? '')).toBeLessThanOrEqual(160);
+
+		// Empty input returns no lines
+		expect(wrapCanvasTextLines('   ', 160, 2, measure)).toEqual([]);
 	});
 });

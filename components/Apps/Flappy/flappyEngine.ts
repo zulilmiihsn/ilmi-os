@@ -66,11 +66,18 @@ export function getPipeGap(score: number): number {
 	return Math.max(MIN_PIPE_GAP, BASE_PIPE_GAP - Math.max(0, score) * 0.75);
 }
 
+export const FLAPPY_MEDAL_THRESHOLDS = {
+	bronze: 5,
+	silver: 15,
+	gold: 30,
+	platinum: 50,
+} as const;
+
 export function getMedalForScore(score: number): FlappyMedal {
-	if (score >= 50) return 'platinum';
-	if (score >= 30) return 'gold';
-	if (score >= 15) return 'silver';
-	if (score >= 5) return 'bronze';
+	if (score >= FLAPPY_MEDAL_THRESHOLDS.platinum) return 'platinum';
+	if (score >= FLAPPY_MEDAL_THRESHOLDS.gold) return 'gold';
+	if (score >= FLAPPY_MEDAL_THRESHOLDS.silver) return 'silver';
+	if (score >= FLAPPY_MEDAL_THRESHOLDS.bronze) return 'bronze';
 	return 'none';
 }
 

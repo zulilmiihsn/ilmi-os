@@ -142,51 +142,54 @@ export function useCameraCapture({
 		setCountdown(null);
 	}, []);
 
-	const captureFrameCanvas = useCallback((): HTMLCanvasElement | null => {
-		const video = videoRef.current;
-		if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return null;
+	const captureFrameCanvas = useCallback(
+		(targetCanvas?: HTMLCanvasElement | null): HTMLCanvasElement | null => {
+			const video = videoRef.current;
+			if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return null;
 
-		let sourceWidth = video.videoWidth;
-		let sourceHeight = video.videoHeight;
+			let sourceWidth = video.videoWidth;
+			let sourceHeight = video.videoHeight;
 
-		if (mode === 'SQUARE') {
-			const size = Math.min(sourceWidth, sourceHeight);
-			sourceWidth = size;
-			sourceHeight = size;
-		} else if (mode === 'PANO') {
-			sourceHeight = Math.floor(sourceHeight / 2);
-		}
+			if (mode === 'SQUARE') {
+				const size = Math.min(sourceWidth, sourceHeight);
+				sourceWidth = size;
+				sourceHeight = size;
+			} else if (mode === 'PANO') {
+				sourceHeight = Math.floor(sourceHeight / 2);
+			}
 
-		if (zoom > 1) {
-			sourceWidth = Math.max(1, Math.floor(sourceWidth / zoom));
-			sourceHeight = Math.max(1, Math.floor(sourceHeight / zoom));
-		}
+			if (zoom > 1) {
+				sourceWidth = Math.max(1, Math.floor(sourceWidth / zoom));
+				sourceHeight = Math.max(1, Math.floor(sourceHeight / zoom));
+			}
 
-		const scaled = computeScaledDimensions(sourceWidth, sourceHeight, MAX_PHOTO_DIMENSION);
-		if (scaled.width === 0 || scaled.height === 0) return null;
+			const scaled = computeScaledDimensions(sourceWidth, sourceHeight, MAX_PHOTO_DIMENSION);
+			if (scaled.width === 0 || scaled.height === 0) return null;
 
-		const frame = document.createElement('canvas');
-		frame.width = scaled.width;
-		frame.height = scaled.height;
-		const ctx = frame.getContext('2d');
-		if (!ctx) return null;
+			const frame = targetCanvas ?? document.createElement('canvas');
+			frame.width = scaled.width;
+			frame.height = scaled.height;
+			const ctx = frame.getContext('2d');
+			if (!ctx) return null;
 
-		ctx.save();
-		ctx.translate(scaled.width / 2, scaled.height / 2);
-		ctx.rotate((rotation * Math.PI) / 180);
-		ctx.translate(-scaled.width / 2, -scaled.height / 2);
+			ctx.save();
+			ctx.translate(scaled.width / 2, scaled.height / 2);
+			ctx.rotate((rotation * Math.PI) / 180);
+			ctx.translate(-scaled.width / 2, -scaled.height / 2);
 
-		const sx = (video.videoWidth - sourceWidth) / 2;
-		const sy = (video.videoHeight - sourceHeight) / 2;
-		ctx.drawImage(video, sx, sy, sourceWidth, sourceHeight, 0, 0, scaled.width, scaled.height);
+			const sx = (video.videoWidth - sourceWidth) / 2;
+			const sy = (video.videoHeight - sourceHeight) / 2;
+			ctx.drawImage(video, sx, sy, sourceWidth, sourceHeight, 0, 0, scaled.width, scaled.height);
 
-		if (currentFilter !== 'none' || hdrEnabled) {
-			applyCanvasFilter(ctx, scaled.width, scaled.height, currentFilter, hdrEnabled);
-		}
-		applyCameraOverlay(ctx, scaled.width, scaled.height, overlay, currentFilter);
-		ctx.restore();
-		return frame;
-	}, [hdrEnabled, mode, rotation, currentFilter, overlay, zoom, videoRef]);
+			if (currentFilter !== 'none' || hdrEnabled) {
+				applyCanvasFilter(ctx, scaled.width, scaled.height, currentFilter, hdrEnabled);
+			}
+			applyCameraOverlay(ctx, scaled.width, scaled.height, overlay, currentFilter);
+			ctx.restore();
+			return frame;
+		},
+		[hdrEnabled, mode, rotation, currentFilter, overlay, zoom, videoRef]
+	);
 
 	const triggerFlash = useCallback(() => {
 		setIsFlashing(true);
@@ -271,78 +274,26 @@ export function useCameraCapture({
 
 	const capturePhoto = useCallback(() => {
 		if (flashEnabled) {
-			setIsFlashing(true);
-			if (flashTimerRef.current !== null) {
-				clearTimeout(flashTimerRef.current);
-			}
-			flashTimerRef.current = setTimeout(() => {
-				flashTimerRef.current = null;
-				if (!unmountedRef.current) {
-					setIsFlashing(false);
-				}
-			}, TIMING.FLASH_DURATION);
+			triggerFlash();
 		}
 
-		if (videoRef.current && canvasRef.current) {
-			const video = videoRef.current;
-			const canvas = canvasRef.current;
+		const frame = captureFrameCanvas(canvasRef.current);
+		if (!frame) return;
 
-			let sourceWidth = video.videoWidth;
-			let sourceHeight = video.videoHeight;
-
-			if (mode === 'SQUARE') {
-				const size = Math.min(sourceWidth, sourceHeight);
-				sourceWidth = size;
-				sourceHeight = size;
-			} else if (mode === 'PANO') {
-				sourceHeight = Math.floor(sourceHeight / 2);
-			}
-
-			if (zoom > 1) {
-				sourceWidth = Math.max(1, Math.floor(sourceWidth / zoom));
-				sourceHeight = Math.max(1, Math.floor(sourceHeight / zoom));
-			}
-
-			const scaled = computeScaledDimensions(sourceWidth, sourceHeight, MAX_PHOTO_DIMENSION);
-			if (scaled.width === 0 || scaled.height === 0) return;
-
-			canvas.width = scaled.width;
-			canvas.height = scaled.height;
-			const ctx = canvas.getContext('2d');
-
-			if (ctx) {
-				ctx.save();
-				ctx.translate(scaled.width / 2, scaled.height / 2);
-				ctx.rotate((rotation * Math.PI) / 180);
-				ctx.translate(-scaled.width / 2, -scaled.height / 2);
-
-				const sx = (video.videoWidth - sourceWidth) / 2;
-				const sy = (video.videoHeight - sourceHeight) / 2;
-				ctx.drawImage(video, sx, sy, sourceWidth, sourceHeight, 0, 0, scaled.width, scaled.height);
-
-				if (currentFilter !== 'none' || hdrEnabled) {
-					applyCanvasFilter(ctx, scaled.width, scaled.height, currentFilter, hdrEnabled);
-				}
-				applyCameraOverlay(ctx, scaled.width, scaled.height, overlay, currentFilter);
-
-				ctx.restore();
-
-				const photoData = canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
-				if (savePhotoToStorage(photoData, setError)) {
-					setLastPhoto(photoData);
-					useNotificationsStore.getState().addNotification({
-						appId: 'photos',
-						appName: 'Photos',
-						appIcon: '/media/Gallery.webp',
-						title: 'Photo Saved',
-						message: 'Captured photo has been saved to your library.',
-						time: 'now',
-						unread: true,
-					});
-				}
-			}
+		const photoData = frame.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
+		if (savePhotoToStorage(photoData, setError)) {
+			setLastPhoto(photoData);
+			useNotificationsStore.getState().addNotification({
+				appId: 'photos',
+				appName: 'Photos',
+				appIcon: '/media/Gallery.webp',
+				title: 'Photo Saved',
+				message: 'Captured photo has been saved to your library.',
+				time: 'now',
+				unread: true,
+			});
 		}
-	}, [flashEnabled, hdrEnabled, mode, rotation, currentFilter, overlay, zoom, videoRef, setError]);
+	}, [flashEnabled, triggerFlash, captureFrameCanvas, setError]);
 
 	// Cancel a pending countdown when the capture mode changes or on unmount:
 	// a delayed capture must never fire with stale mode/filter settings.

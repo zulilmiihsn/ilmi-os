@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Clock, RotateCw, Zap } from 'lucide-react';
+import { Clock, Zap } from 'lucide-react';
 import { triggerHaptic } from '@/utils/haptic';
 import { CameraFiltersIcon } from './CameraFiltersIcon';
 import { FilterType } from './types';
@@ -16,7 +16,6 @@ interface CameraTopControlsProps {
 	currentFilter: FilterType;
 	showMobileDrawer: boolean;
 	toggleFilter: () => void;
-	rotateCamera?: () => void;
 }
 
 export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
@@ -29,11 +28,10 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 	currentFilter,
 	showMobileDrawer,
 	toggleFilter,
-	rotateCamera,
 }) => {
 	return (
 		<div className="@xl:hidden absolute top-0 inset-x-0 bg-gradient-to-b from-black/60 via-black/25 to-transparent pt-[max(env(safe-area-inset-top),48px)] @xl:pt-4 pb-3 px-4 z-25 flex justify-center pointer-events-none">
-			<div className="ios-glass-pill-dark pointer-events-auto inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full">
+			<div className="ios-glass-pill-dark pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-full">
 				{/* Flash Toggle */}
 				<button
 					type="button"
@@ -79,9 +77,13 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 					aria-label="Toggle camera timer"
 					aria-pressed={timerSeconds > 0}
 				>
-					<Clock aria-hidden="true" size={17} />
+					<Clock
+						aria-hidden="true"
+						size={17}
+						className={timerSeconds > 0 ? '-translate-y-[3px]' : undefined}
+					/>
 					{timerSeconds > 0 && (
-						<span className="absolute -bottom-0.5 text-[9px] font-bold text-[#ffd60a] tabular-nums">
+						<span className="absolute bottom-[3px] text-[8.5px] leading-none font-bold text-[#ffd60a] tabular-nums">
 							{timerSeconds}s
 						</span>
 					)}
@@ -104,21 +106,6 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 				>
 					<CameraFiltersIcon size={17} />
 				</button>
-
-				{/* Rotate Orientation Toggle (desktop webcam only) */}
-				{rotateCamera && (
-					<button
-						type="button"
-						onClick={() => {
-							triggerHaptic('light');
-							rotateCamera();
-						}}
-						className="hidden @xl:flex w-9 h-9 rounded-full items-center justify-center active:scale-90 transition-transform"
-						aria-label="Rotate camera orientation"
-					>
-						<RotateCw aria-hidden="true" size={15} className="text-white/90 hover:text-white" />
-					</button>
-				)}
 			</div>
 		</div>
 	);

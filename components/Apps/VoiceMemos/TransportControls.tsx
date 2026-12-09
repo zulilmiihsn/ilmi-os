@@ -6,7 +6,7 @@ import type { VoiceMemo } from './memosStorage';
 export const SKIP_SECONDS = 15;
 export const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5] as const;
 
-export interface TransportControlsProps {
+interface TransportControlsProps {
 	memo: VoiceMemo;
 	size: 'compact' | 'large';
 	isThisPlaying: boolean;

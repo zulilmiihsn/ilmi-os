@@ -85,6 +85,7 @@ export const Flappy: React.FC = () => {
 	const [sharedToLounge, setSharedToLounge] = useState<boolean>(false);
 	const [mobileBoardOpen, setMobileBoardOpen] = useState<boolean>(false);
 	const [refreshing, setRefreshing] = useState<boolean>(false);
+	const [exporting, setExporting] = useState<boolean>(false);
 
 	const configured = useCloudStore(s => s.configured);
 	const status = useCloudStore(s => s.status);
@@ -147,8 +148,12 @@ export const Flappy: React.FC = () => {
 
 			const prevLocal = loadLocalFlappyBest();
 			const beatLocal = finalScore > prevLocal;
+			let localSaveFailed = false;
 			if (beatLocal) {
-				saveLocalFlappyBest(finalScore);
+				const savedLocally = saveLocalFlappyBest(finalScore);
+				if (!savedLocally) {
+					localSaveFailed = true;
+				}
 				setLocalBest(finalScore);
 				setIsNewRecord(true);
 				playNewBestSound(mutedRef.current);
@@ -163,7 +168,13 @@ export const Flappy: React.FC = () => {
 			}
 
 			if (!configured) {
-				setSyncNote(beatLocal ? 'New local personal best!' : 'Saved locally.');
+				setSyncNote(
+					localSaveFailed
+						? 'New best reached, but local storage could not save it.'
+						: beatLocal
+							? 'New local personal best!'
+							: 'Saved locally.'
+				);
 				return;
 			}
 
@@ -171,17 +182,26 @@ export const Flappy: React.FC = () => {
 			void submitFlappyScore(finalScore, Math.round(elapsedMs)).then(res => {
 				if (res.ok) {
 					setSyncNote(
-						res.isNewBest
-							? 'New Global Personal Best synced!'
-							: 'Score recorded on Live Leaderboard.'
+						localSaveFailed
+							? 'Synced to Live Leaderboard (local storage unavailable).'
+							: res.isNewBest
+								? 'New Global Personal Best synced!'
+								: 'Score recorded on Live Leaderboard.'
 					);
 				} else {
-					setSyncNote(res.error ?? 'Saved locally (offline).');
+					setSyncNote(
+						localSaveFailed
+							? 'Could not sync or save score locally.'
+							: (res.error ?? 'Saved locally (offline).')
+					);
 				}
 			});
 		},
 		[configured, submitFlappyScore]
 	);
+
+	const handleGameOverRef = useRef(handleGameOver);
+	handleGameOverRef.current = handleGameOver;
 
 	const triggerFlap = useCallback(() => {
 		const current = gameRef.current;
@@ -246,33 +266,50 @@ export const Flappy: React.FC = () => {
 	}, [configured, score, sharedToLounge, sendLoungeMessage]);
 
 	const handleExportStoryCard = useCallback(async () => {
-		const rankIdx = leaderboard.findIndex(
-			e => e.ownerHandle.toLowerCase() === handle.toLowerCase()
-		);
-		const bestNow = Math.max(
-			score,
-			localBest,
-			rankIdx >= 0 ? (leaderboard[rankIdx]?.bestScore ?? 0) : 0
-		);
-		const cardUrl = renderFlappyScoreStoryCard({
-			score,
-			bestScore: bestNow,
-			medal: getMedalForScore(score),
-			rank: rankIdx >= 0 ? rankIdx + 1 : null,
-			playerName: myUserName || handle || 'Player',
-			handle: handle || 'guest',
-		});
-		const outcome = await shareOrDownloadDataUrl(
-			cardUrl,
-			`flappy-ilmi-score-${score}.png`,
-			`Scored ${score} in Flappy iLmi!`
-		);
-		if (outcome === 'shared') {
-			setSyncNote('Opened Share Sheet.');
-		} else if (outcome === 'downloaded') {
-			setSyncNote('Saved 9:16 Story Card PNG.');
+		if (exporting) return;
+		setExporting(true);
+		try {
+			const rankIdx = leaderboard.findIndex(
+				e => e.ownerHandle.toLowerCase() === handle.toLowerCase()
+			);
+			const bestNow = Math.max(
+				score,
+				localBest,
+				rankIdx >= 0 ? (leaderboard[rankIdx]?.bestScore ?? 0) : 0
+			);
+			const topEntries = leaderboard.slice(0, 3).map((entry, idx) => ({
+				rank: idx + 1,
+				name: entry.ownerName || entry.ownerHandle,
+				handle: entry.ownerHandle,
+				bestScore: entry.bestScore,
+				isMe: entry.ownerHandle.toLowerCase() === handle.toLowerCase(),
+			}));
+			const cardUrl = await renderFlappyScoreStoryCard({
+				score,
+				bestScore: bestNow,
+				medal: getMedalForScore(score),
+				rank: rankIdx >= 0 ? rankIdx + 1 : null,
+				playerName: myUserName || handle || 'Player',
+				handle: handle || 'guest',
+				isNewBest: isNewRecord,
+				topEntries,
+			});
+			const outcome = await shareOrDownloadDataUrl(
+				cardUrl,
+				`flappy-ilmi-score-${score}.png`,
+				`Scored ${score} in Flappy iLmi!`
+			);
+			if (outcome === 'shared') {
+				setSyncNote('Opened Share Sheet.');
+			} else if (outcome === 'downloaded') {
+				setSyncNote('Saved 9:16 Story Card PNG.');
+			}
+		} catch {
+			setSyncNote('Could not export Story Card.');
+		} finally {
+			setExporting(false);
 		}
-	}, [leaderboard, handle, score, localBest, myUserName]);
+	}, [exporting, leaderboard, handle, score, localBest, myUserName, isNewRecord]);
 
 	// Main 60fps full-bleed responsive canvas loop (vertical world locked at GAME_HEIGHT for fair physics)
 	useEffect(() => {
@@ -323,7 +360,7 @@ export const Flappy: React.FC = () => {
 			}
 
 			if (step.died) {
-				handleGameOver(step.state.score, step.state.elapsedMs);
+				handleGameOverRef.current(step.state.score, step.state.elapsedMs);
 			}
 
 			renderFlappyFrame(ctx, gameRef.current, particlesRef.current, viewWidth, sprites);
@@ -335,7 +372,7 @@ export const Flappy: React.FC = () => {
 			cancelAnimationFrame(rafId);
 			observer?.disconnect();
 		};
-	}, [handleGameOver]);
+	}, []);
 
 	const handleKeyDown = useCallback(
 		(e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -477,7 +514,7 @@ export const Flappy: React.FC = () => {
 					{phase === 'ready' && (
 						<div className="motion-fast-enter pointer-events-none absolute inset-0 flex flex-col items-center justify-between pt-[calc(max(env(safe-area-inset-top),54px)+64px)] pb-[calc(max(env(safe-area-inset-bottom),16px)+44px)] @xl:py-16 px-6 text-center">
 							<div className="space-y-1.5">
-								<span className="inline-block rounded-full bg-black/35 backdrop-blur-sm px-3 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-amber-200">
+								<span className="ios-glass-pill-dark inline-flex items-center justify-center rounded-full px-3.5 py-1 text-[11px] leading-none font-semibold uppercase tracking-widest text-amber-200">
 									iLmi Arcade
 								</span>
 								<h1 className="text-[32px] font-black tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.45)]">
@@ -485,8 +522,8 @@ export const Flappy: React.FC = () => {
 								</h1>
 							</div>
 
-							<div className="ios-glass-pill-dark rounded-2xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg">
-								Tap <span className="hidden @xl:inline">or press Space </span>to fly
+							<div className="ios-glass-pill-dark inline-flex items-center justify-center rounded-full px-5 h-10 text-[13px] leading-none font-semibold text-white">
+								Tap <span className="hidden @xl:inline">or press Space&nbsp;</span>to fly
 							</div>
 						</div>
 					)}
@@ -494,11 +531,14 @@ export const Flappy: React.FC = () => {
 					{/* Paused Overlay */}
 					{phase === 'paused' && (
 						<div
+							role="dialog"
+							aria-modal="true"
+							aria-label="Game paused"
 							onPointerDown={e => e.stopPropagation()}
-							className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-sm p-5"
+							className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/48 backdrop-blur-xs p-5"
 						>
-							<div className="motion-smooth-sheet w-full max-w-[240px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3 shadow-2xl">
-								<h2 className="text-[18px] font-bold">Paused</h2>
+							<div className="motion-smooth-sheet w-full max-w-[244px] rounded-[24px] bg-[#16171d]/86 backdrop-blur-2xl border border-white/16 shadow-[0_24px_60px_rgba(0,0,0,0.52)] p-5 text-center space-y-3">
+								<h2 className="text-[18px] font-bold text-white">Paused</h2>
 								<button
 									type="button"
 									onClick={togglePause}
@@ -510,7 +550,7 @@ export const Flappy: React.FC = () => {
 								<button
 									type="button"
 									onClick={restartGame}
-									className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-[13px] font-medium text-zinc-200 transition active:scale-[0.98]"
+									className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/12 hover:bg-white/18 px-4 py-2 text-[13px] font-medium text-white transition active:scale-[0.98]"
 								>
 									<RotateCcw className="w-4 h-4" aria-hidden="true" />
 									Restart
@@ -522,10 +562,13 @@ export const Flappy: React.FC = () => {
 					{/* Game Over Overlay */}
 					{phase === 'gameover' && (
 						<div
+							role="dialog"
+							aria-modal="true"
+							aria-label="Game over"
 							onPointerDown={e => e.stopPropagation()}
-							className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-[3px] p-4"
+							className="motion-smooth-fade absolute inset-0 z-30 flex items-center justify-center bg-black/48 backdrop-blur-xs p-4"
 						>
-							<div className="motion-smooth-sheet w-full max-w-[270px] rounded-2xl border border-white/15 bg-[#1c1c1e]/95 p-5 text-center space-y-3.5 shadow-2xl">
+							<div className="motion-smooth-sheet w-full max-w-[274px] rounded-[26px] bg-[#16171d]/86 backdrop-blur-2xl border border-white/16 shadow-[0_24px_60px_rgba(0,0,0,0.52)] p-5 text-center space-y-3.5">
 								<div className="flex flex-col items-center gap-1">
 									<Image
 										src={
@@ -552,12 +595,14 @@ export const Flappy: React.FC = () => {
 								</div>
 
 								<div className="grid grid-cols-2 gap-2.5">
-									<div className="rounded-xl bg-white/6 border border-white/8 py-2.5 px-2">
-										<p className="text-[10px] uppercase tracking-wider text-zinc-400">Score</p>
-										<p className="text-[26px] font-black tabular-nums leading-tight">{score}</p>
+									<div className="rounded-xl bg-white/[0.08] border border-white/10 py-2.5 px-2">
+										<p className="text-[10px] uppercase tracking-wider text-white/60">Score</p>
+										<p className="text-[26px] font-black tabular-nums leading-tight text-white">
+											{score}
+										</p>
 									</div>
-									<div className="rounded-xl bg-white/6 border border-white/8 py-2.5 px-2">
-										<p className="text-[10px] uppercase tracking-wider text-zinc-400">Best</p>
+									<div className="rounded-xl bg-white/[0.08] border border-white/10 py-2.5 px-2">
+										<p className="text-[10px] uppercase tracking-wider text-white/60">Best</p>
 										<p className="text-[26px] font-black tabular-nums leading-tight text-amber-300">
 											{displayBest}
 										</p>
@@ -573,7 +618,7 @@ export const Flappy: React.FC = () => {
 									</div>
 								)}
 
-								{syncNote && <p className="text-[11px] text-zinc-400 leading-snug">{syncNote}</p>}
+								{syncNote && <p className="text-[11px] text-white/65 leading-snug">{syncNote}</p>}
 
 								<div className="space-y-2 pt-0.5">
 									<button
@@ -588,10 +633,11 @@ export const Flappy: React.FC = () => {
 									<button
 										type="button"
 										onClick={() => void handleExportStoryCard()}
-										className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-[12px] font-medium text-zinc-100 transition active:scale-[0.98]"
+										disabled={exporting}
+										className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/12 hover:bg-white/18 disabled:opacity-55 px-4 py-2 text-[12px] font-medium text-white transition active:scale-[0.98]"
 									>
 										<Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
-										Export 9:16 Story Card
+										{exporting ? 'Exporting Story Card...' : 'Export 9:16 Story Card'}
 									</button>
 
 									{configured && score > 0 && (
@@ -599,7 +645,7 @@ export const Flappy: React.FC = () => {
 											type="button"
 											onClick={() => void handleShareScore()}
 											disabled={sharedToLounge}
-											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-55 px-4 py-2 text-[12px] font-medium text-zinc-100 transition active:scale-[0.98]"
+											className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-white/12 hover:bg-white/18 disabled:opacity-55 px-4 py-2 text-[12px] font-medium text-white transition active:scale-[0.98]"
 										>
 											<Share2 className="w-3.5 h-3.5" aria-hidden="true" />
 											{sharedToLounge ? 'Shared to iLmi Lounge' : 'Share Score to Lounge'}

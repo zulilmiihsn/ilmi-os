@@ -108,6 +108,13 @@ export default function Camera() {
 		return () => clearInterval(interval);
 	}, [isRecording]);
 
+	const hasActiveBadge =
+		(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) && !isRecording;
+	const showDateStampOverlay =
+		overlay === 'date' ||
+		(overlay === 'none' && (currentFilter === 'ccd' || currentFilter === 'disposable'));
+	const showMobileStripThemes = mode === 'STRIP' && !showMobileDrawer;
+
 	return (
 		<div className="camera-app @container w-full h-full overflow-hidden font-sans select-none">
 			<div className="flex flex-col h-full w-full bg-black @xl:bg-[#141416] text-white overflow-hidden relative">
@@ -121,29 +128,17 @@ export default function Camera() {
 					currentFilter={currentFilter}
 					showMobileDrawer={showMobileDrawer}
 					toggleFilter={toggleFilter}
-					rotateCamera={rotateCamera}
 				/>
 
 				{/* Active Filter Badge Pill (smooth fade/scale in & out) */}
 				<div
-					aria-hidden={
-						!(
-							(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) &&
-							!isRecording
-						)
-					}
+					aria-hidden={!hasActiveBadge}
 					className="absolute top-[calc(max(env(safe-area-inset-top),48px)+56px)] @xl:top-5 left-1/2 z-20 pointer-events-none flex items-center gap-1.5 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
 					style={{
-						opacity:
-							(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) &&
-							!isRecording
-								? 1
-								: 0,
-						transform:
-							(currentFilter !== 'none' || (overlay !== 'none' && overlay !== 'polaroid')) &&
-							!isRecording
-								? 'translate3d(-50%, 0, 0) scale(1)'
-								: 'translate3d(-50%, -6px, 0) scale(0.95)',
+						opacity: hasActiveBadge ? 1 : 0,
+						transform: hasActiveBadge
+							? 'translate3d(-50%, 0, 0) scale(1)'
+							: 'translate3d(-50%, -6px, 0) scale(0.95)',
 					}}
 				>
 					{currentFilter !== 'none' && (
@@ -240,18 +235,10 @@ export default function Camera() {
 												: 'bottom-16 @xl:bottom-4'
 									}`}
 									style={{
-										opacity:
-											overlay === 'date' ||
-											(overlay === 'none' &&
-												(currentFilter === 'ccd' || currentFilter === 'disposable'))
-												? 1
-												: 0,
-										transform:
-											overlay === 'date' ||
-											(overlay === 'none' &&
-												(currentFilter === 'ccd' || currentFilter === 'disposable'))
-												? 'translate3d(0, 0, 0)'
-												: 'translate3d(0, 6px, 0)',
+										opacity: showDateStampOverlay ? 1 : 0,
+										transform: showDateStampOverlay
+											? 'translate3d(0, 0, 0)'
+											: 'translate3d(0, 6px, 0)',
 									}}
 								>
 									{formatDigicamDate()}
@@ -381,21 +368,20 @@ export default function Camera() {
 						{/* Mobile Strip Theme Selector Pill (smooth crossfade with Filter Drawer) */}
 						{!error && (
 							<div
-								role={mode === 'STRIP' && !showMobileDrawer ? 'group' : undefined}
-								aria-label={mode === 'STRIP' && !showMobileDrawer ? 'Photo strip theme' : undefined}
-								aria-hidden={!(mode === 'STRIP' && !showMobileDrawer)}
-								className="@xl:hidden ios-glass-pill-dark absolute bottom-14 left-1/2 z-20 flex items-center gap-1 p-1 rounded-full max-w-[94%] overflow-x-auto no-scrollbar"
+								role={showMobileStripThemes ? 'group' : undefined}
+								aria-label={showMobileStripThemes ? 'Photo strip theme' : undefined}
+								aria-hidden={!showMobileStripThemes}
+								className="@xl:hidden ios-glass-pill-dark absolute bottom-14 left-1/2 z-20 h-[36px] flex items-center gap-0.5 p-1 rounded-full max-w-[94%] overflow-x-auto no-scrollbar"
 								style={{
-									opacity: mode === 'STRIP' && !showMobileDrawer ? 1 : 0,
-									transform:
-										mode === 'STRIP' && !showMobileDrawer
-											? 'translate3d(-50%, 0, 0) scale(1)'
-											: 'translate3d(-50%, 10px, 0) scale(0.96)',
-									visibility: mode === 'STRIP' && !showMobileDrawer ? 'visible' : 'hidden',
-									pointerEvents: mode === 'STRIP' && !showMobileDrawer ? 'auto' : 'none',
+									opacity: showMobileStripThemes ? 1 : 0,
+									transform: showMobileStripThemes
+										? 'translate3d(-50%, 0, 0) scale(1)'
+										: 'translate3d(-50%, 10px, 0) scale(0.96)',
+									visibility: showMobileStripThemes ? 'visible' : 'hidden',
+									pointerEvents: showMobileStripThemes ? 'auto' : 'none',
 									transition:
 										'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
-										(mode === 'STRIP' && !showMobileDrawer ? '0s' : '240ms'),
+										(showMobileStripThemes ? '0s' : '240ms'),
 								}}
 							>
 								{STRIP_THEMES.map(item => {
@@ -404,13 +390,13 @@ export default function Camera() {
 										<button
 											key={item.id}
 											type="button"
-											tabIndex={mode === 'STRIP' && !showMobileDrawer ? 0 : -1}
+											tabIndex={showMobileStripThemes ? 0 : -1}
 											onClick={() => {
 												triggerHaptic('light');
 												setStripTheme(item.id);
 											}}
 											aria-pressed={active}
-											className={`shrink-0 px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-all duration-180 active:scale-95 ${
+											className={`shrink-0 h-full px-2.5 inline-flex items-center justify-center rounded-full text-[11px] leading-none whitespace-nowrap font-medium transition-all duration-180 active:scale-95 ${
 												active
 													? 'bg-[#ffd60a] text-black font-semibold'
 													: 'text-white/80 hover:text-white'
@@ -444,10 +430,10 @@ export default function Camera() {
 												}}
 												aria-label={`Zoom ${level}x`}
 												aria-pressed={active}
-												className={`rounded-full flex items-center justify-center tabular-nums transition-all duration-150 active:scale-90 ${
+												className={`w-8 h-8 rounded-full flex items-center justify-center leading-none tabular-nums transition-all duration-150 active:scale-90 ${
 													active
-														? 'w-8 h-8 bg-white/[0.18] text-[#ffd60a] font-semibold text-[11.5px]'
-														: 'w-7 h-7 text-[11px] font-medium text-white/85 hover:text-white'
+														? 'bg-white/[0.18] text-[#ffd60a] font-semibold text-[11.5px]'
+														: 'text-[11px] font-medium text-white/85 hover:text-white'
 												}`}
 											>
 												{active ? `${label}×` : label}
@@ -488,6 +474,7 @@ export default function Camera() {
 					hasMultipleCameras={hasMultipleCameras}
 					onShutterClick={handleShutterClick}
 					flipCamera={flipCamera}
+					rotateCamera={rotateCamera}
 				/>
 			</div>
 		</div>

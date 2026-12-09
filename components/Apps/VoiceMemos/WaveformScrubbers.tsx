@@ -3,7 +3,7 @@
 import { useCallback, useRef } from 'react';
 import { WAVEFORM_BAR_COUNT, clampPeak, formatMemoDuration, normalizePeaks } from './memosStorage';
 
-export interface WaveformScrubberProps {
+interface WaveformScrubberProps {
 	peaks: readonly number[];
 	durationSec: number;
 	currentSec: number;

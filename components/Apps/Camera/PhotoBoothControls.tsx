@@ -7,6 +7,7 @@ import {
 	Film,
 	Image as ImageIcon,
 	RefreshCw,
+	RotateCw,
 	Video as VideoIcon,
 } from 'lucide-react';
 import { triggerHaptic } from '@/utils/haptic';
@@ -39,6 +40,7 @@ interface PhotoBoothControlsProps {
 	hasMultipleCameras: boolean;
 	onShutterClick: () => void;
 	flipCamera: () => void;
+	rotateCamera: () => void;
 }
 
 export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
@@ -57,6 +59,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 	hasMultipleCameras,
 	onShutterClick,
 	flipCamera,
+	rotateCamera,
 }) => {
 	const isVideoMode = mode === 'VIDEO' || mode === 'SLO-MO';
 	const isStripMode = mode === 'STRIP';
@@ -135,7 +138,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 						<div
 							role="tablist"
 							aria-label="Effects category"
-							className="inline-flex shrink-0 items-center p-0.5 rounded-lg bg-white/[0.07] border border-white/[0.08] text-[11px]"
+							className="inline-flex shrink-0 items-center h-[28px] p-[3px] rounded-[9px] bg-white/[0.07] border border-white/[0.08] text-[11px]"
 						>
 							<button
 								type="button"
@@ -143,7 +146,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 								tabIndex={showEffects ? 0 : -1}
 								aria-selected={activeEffectsTab === 'filters'}
 								onClick={() => setEffectsTab('filters')}
-								className={`px-2.5 py-1 rounded-md font-medium transition-all duration-180 ${
+								className={`h-full px-2.5 inline-flex items-center justify-center rounded-[6px] leading-none font-medium transition-all duration-180 ${
 									activeEffectsTab === 'filters'
 										? 'bg-white/20 text-white'
 										: 'text-white/55 hover:text-white/85'
@@ -157,7 +160,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 								tabIndex={showEffects ? 0 : -1}
 								aria-selected={activeEffectsTab === 'frames'}
 								onClick={() => setEffectsTab('frames')}
-								className={`px-2.5 py-1 rounded-md font-medium transition-all duration-180 ${
+								className={`h-full px-2.5 inline-flex items-center justify-center rounded-[6px] leading-none font-medium transition-all duration-180 ${
 									activeEffectsTab === 'frames'
 										? 'bg-white/20 text-white'
 										: 'text-white/55 hover:text-white/85'
@@ -172,7 +175,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 									tabIndex={showEffects ? 0 : -1}
 									aria-selected={activeEffectsTab === 'strip'}
 									onClick={() => setEffectsTab('strip')}
-									className={`px-2.5 py-1 rounded-md font-medium transition-all duration-180 ${
+									className={`h-full px-2.5 inline-flex items-center justify-center rounded-[6px] leading-none font-medium transition-all duration-180 ${
 										activeEffectsTab === 'strip'
 											? 'bg-white/20 text-white'
 											: 'text-white/55 hover:text-white/85'
@@ -275,7 +278,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 					<div
 						role="tablist"
 						aria-label="Capture mode"
-						className="inline-flex items-center p-0.5 rounded-lg bg-white/[0.08] border border-white/10"
+						className="inline-flex items-center h-[34px] p-[3px] rounded-[9px] bg-white/[0.08] border border-white/10"
 					>
 						<button
 							type="button"
@@ -285,7 +288,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 								triggerHaptic('light');
 								setMode('PHOTO');
 							}}
-							className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition-all ${
+							className={`inline-flex items-center justify-center gap-1.5 px-2.5 h-full rounded-[6px] text-xs leading-none font-medium transition-all ${
 								!isVideoMode && !isStripMode
 									? 'bg-white/20 text-white shadow-xs'
 									: 'text-white/60 hover:text-white/90'
@@ -302,7 +305,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 								triggerHaptic('light');
 								setMode('STRIP');
 							}}
-							className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition-all ${
+							className={`inline-flex items-center justify-center gap-1.5 px-2.5 h-full rounded-[6px] text-xs leading-none font-medium transition-all ${
 								isStripMode
 									? 'bg-white/20 text-white shadow-xs'
 									: 'text-white/60 hover:text-white/90'
@@ -319,7 +322,7 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 								triggerHaptic('light');
 								setMode('VIDEO');
 							}}
-							className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition-all ${
+							className={`inline-flex items-center justify-center gap-1.5 px-2.5 h-full rounded-[6px] text-xs leading-none font-medium transition-all ${
 								isVideoMode
 									? 'bg-white/20 text-white shadow-xs'
 									: 'text-white/60 hover:text-white/90'
@@ -398,6 +401,19 @@ export const PhotoBoothControls: React.FC<PhotoBoothControlsProps> = ({
 						{currentFilter !== 'none' && (
 							<span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#e5b324]" />
 						)}
+					</button>
+
+					<button
+						type="button"
+						onClick={() => {
+							triggerHaptic('light');
+							rotateCamera();
+						}}
+						aria-label="Rotate camera orientation"
+						title="Rotate camera"
+						className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/12 flex items-center justify-center active:scale-95 transition-all"
+					>
+						<RotateCw aria-hidden="true" size={14} className="text-white/90" />
 					</button>
 
 					{hasMultipleCameras && (
