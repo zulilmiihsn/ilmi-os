@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useControlCenterStore } from '@/stores/controlCenter';
 import { useFullscreen } from '@/utils/fullscreen';
+import { usePwaInstall } from '@/utils/pwaInstall';
 import { triggerHaptic } from '@/utils/haptic';
 import {
 	CalculatorGlyph,
@@ -10,6 +11,7 @@ import {
 	DarkModeGlyph,
 	FlashlightGlyph,
 	FullscreenGlyph,
+	InstallAppGlyph,
 	LowPowerBatteryGlyph,
 	NotesGlyph,
 	PhotosGlyph,
@@ -41,6 +43,30 @@ export default function ControlCenterQuickGrid({
 	const lowPowerMode = useControlCenterStore(state => state.lowPowerMode);
 	const toggleLowPowerMode = useControlCenterStore(state => state.toggleLowPowerMode);
 	const { isFullscreen, toggleFullscreen } = useFullscreen();
+	const { isInstalled, installApp } = usePwaInstall();
+	const [pwaHint, setPwaHint] = useState<string | null>(null);
+	const hintTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+		};
+	}, []);
+
+	const handleInstallPwa = async () => {
+		triggerHaptic('light');
+		const res = await installApp();
+		if (res.hint) {
+			setPwaHint(res.hint);
+			if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+			hintTimerRef.current = window.setTimeout(() => {
+				hintTimerRef.current = null;
+				setPwaHint(null);
+			}, 4200);
+		} else {
+			setPwaHint(null);
+		}
+	};
 
 	const openQuickApp = (appId: string) => {
 		triggerHaptic('light');
@@ -171,6 +197,32 @@ export default function ControlCenterQuickGrid({
 			>
 				<FullscreenGlyph size={26} active={isFullscreen} />
 			</button>
+
+			{/* 10. Install App (PWA) */}
+			<button
+				type="button"
+				onClick={() => void handleInstallPwa()}
+				className={`${baseTileClass} ${
+					isInstalled
+						? 'bg-white text-[#1c1c1e] border border-transparent shadow-[0_4px_14px_rgba(0,0,0,0.2)]'
+						: 'ios-glass-wallpaper text-white hover:brightness-110'
+				}`}
+				aria-label={isInstalled ? 'App Installed' : 'Install App'}
+				aria-pressed={isInstalled}
+			>
+				<InstallAppGlyph size={26} installed={isInstalled} />
+			</button>
+
+			{pwaHint && (
+				<button
+					type="button"
+					role="status"
+					onClick={() => setPwaHint(null)}
+					className="col-span-4 motion-fast-enter ios-glass-wallpaper rounded-full px-4 py-2 text-[12px] font-medium text-white text-center active:scale-[0.98] transition-transform"
+				>
+					{pwaHint}
+				</button>
+			)}
 		</div>
 	);
 }

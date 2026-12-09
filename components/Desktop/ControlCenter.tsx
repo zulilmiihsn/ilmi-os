@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { useNowPlayingStore } from '@/stores/nowPlaying';
 import { getBatteryInfo } from '@/utils/deviceInfo';
 import { useFullscreen } from '@/utils/fullscreen';
+import { usePwaInstall } from '@/utils/pwaInstall';
 import { useFocusTrap } from '@/utils/hooks/useFocusTrap';
 import { useRestoreFocus } from '@/utils/hooks/useRestoreFocus';
 import ConnectivityGrid from './ControlCenter/ConnectivityGrid';
@@ -38,6 +39,29 @@ export default function ControlCenter() {
 	const darkMode = useSettingsStore(state => state.darkMode);
 	const toggleDarkMode = useSettingsStore(state => state.toggleDarkMode);
 	const { isFullscreen, toggleFullscreen } = useFullscreen();
+	const { isInstalled, canPrompt, installApp } = usePwaInstall();
+	const [pwaHint, setPwaHint] = useState<string | null>(null);
+	const pwaHintTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (pwaHintTimerRef.current !== null) window.clearTimeout(pwaHintTimerRef.current);
+		};
+	}, []);
+
+	const handleInstallApp = async () => {
+		const res = await installApp();
+		if (res.hint) {
+			setPwaHint(res.hint);
+			if (pwaHintTimerRef.current !== null) window.clearTimeout(pwaHintTimerRef.current);
+			pwaHintTimerRef.current = window.setTimeout(() => {
+				pwaHintTimerRef.current = null;
+				setPwaHint(null);
+			}, 4200);
+		} else {
+			setPwaHint(null);
+		}
+	};
 
 	// Synced Music player
 	const nowPlayingTrack = useNowPlayingStore(state => state.currentTrack);
@@ -170,6 +194,10 @@ export default function ControlCenter() {
 						lowPowerMode={lowPowerMode}
 						isFullscreen={isFullscreen}
 						onToggleFullscreen={() => void toggleFullscreen()}
+						isPwaInstalled={isInstalled}
+						canPromptPwa={canPrompt}
+						pwaHint={pwaHint}
+						onInstallPwa={() => void handleInstallApp()}
 					/>
 				</div>
 			</div>

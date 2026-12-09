@@ -688,3 +688,35 @@ export function FullscreenGlyph({
 		</svg>
 	);
 }
+
+/** Apple SF Symbol: arrow.down.app / checkmark.circle (PWA install tile) */
+export function InstallAppGlyph({
+	size = 24,
+	installed = false,
+	className,
+}: IconProps & { installed?: boolean }) {
+	return (
+		<svg
+			aria-hidden="true"
+			width={size}
+			height={size}
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			className={className}
+		>
+			<rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
+			{installed ? (
+				<path d="M8.5 12.4 10.9 14.8 15.8 9.6" />
+			) : (
+				<>
+					<path d="M12 7.5v7.8" />
+					<path d="M8.8 12.2 12 15.5l3.2-3.3" />
+				</>
+			)}
+		</svg>
+	);
+}
