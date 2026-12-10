@@ -19,10 +19,12 @@ import {
 
 describe('settings wallpaper migration', () => {
 	it('maps removed assets to their replacements', () => {
-		expect(migrateWallpaper('/media/Wallpaper-desktop-1.jpg')).toBe(
-			'/media/Wallpaper-desktop-1.webp'
-		);
-		expect(migrateWallpaper('/media/Wallpaper-1.png')).toBe('/media/Wallpaper-1.webp');
+		for (const path of ['/media/Wallpaper-desktop-1.jpg', '/media/Wallpaper-desktop-1.webp']) {
+			expect(migrateWallpaper(path)).toBe(DEFAULT_WALLPAPER);
+		}
+		for (const path of ['/media/Wallpaper-1.png', '/media/Wallpaper-1.webp']) {
+			expect(migrateWallpaper(path)).toBe('/media/ios-26-1.png');
+		}
 	});
 
 	it('keeps current values and falls back safely', () => {
@@ -75,7 +77,7 @@ describe('settings store actions', () => {
 		expect(
 			migrateSettingsState({ wallpaper: '/media/Wallpaper-1.png', darkMode: 'yes' })
 		).toMatchObject({
-			wallpaper: '/media/Wallpaper-1.webp',
+			wallpaper: '/media/ios-26-1.png',
 			darkMode: false,
 			notificationsEnabled: true,
 			userName: DEFAULT_USER_NAME,

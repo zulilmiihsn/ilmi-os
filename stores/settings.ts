@@ -23,7 +23,7 @@ export interface SettingsState {
 	setReopenWindows: (reopen: boolean) => void;
 }
 
-export const DEFAULT_WALLPAPER = '/media/Wallpaper-desktop-1.webp';
+export const DEFAULT_WALLPAPER = '/media/macos-tahoe.png';
 export const DEFAULT_USER_NAME = 'User';
 export const DEFAULT_GLASS_TINT = 50;
 
@@ -110,8 +110,10 @@ export function isImageWallpaper(value: string): boolean {
 
 /** Map removed assets to their replacements so old persisted settings keep working. */
 const RENAMED_WALLPAPERS: Record<string, string> = {
-	'/media/Wallpaper-desktop-1.jpg': '/media/Wallpaper-desktop-1.webp',
-	'/media/Wallpaper-1.png': '/media/Wallpaper-1.webp',
+	'/media/Wallpaper-desktop-1.jpg': DEFAULT_WALLPAPER,
+	'/media/Wallpaper-desktop-1.webp': DEFAULT_WALLPAPER,
+	'/media/Wallpaper-1.png': '/media/ios-26-1.png',
+	'/media/Wallpaper-1.webp': '/media/ios-26-1.png',
 };
 
 export function migrateWallpaper(value: unknown): string {

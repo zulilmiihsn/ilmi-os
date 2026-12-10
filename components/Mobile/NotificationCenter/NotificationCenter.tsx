@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, forwardRef, memo } fro
 import Image from 'next/image';
 import { useNotificationsStore } from '@/stores/notifications';
 import { useControlCenterStore } from '@/stores/controlCenter';
-import { useSettingsStore, isImageWallpaper } from '@/stores/settings';
+import { DEFAULT_WALLPAPER, useSettingsStore, isImageWallpaper } from '@/stores/settings';
 import { triggerHaptic } from '@/utils/haptic';
 import { useFocusTrap, useRestoreFocus } from '@/utils/hooks';
 import NotificationList from './NotificationList';
@@ -254,9 +254,9 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 			>
 				{/* Authentic iOS Lockscreen Wallpaper Background */}
 				<div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
-					{isImageWallpaper(wallpaper || '/media/Wallpaper-desktop-1.webp') ? (
+					{isImageWallpaper(wallpaper || DEFAULT_WALLPAPER) ? (
 						<Image
-							src={wallpaper || '/media/Wallpaper-desktop-1.webp'}
+							src={wallpaper || DEFAULT_WALLPAPER}
 							alt="Lockscreen Wallpaper"
 							fill
 							className="object-cover"
