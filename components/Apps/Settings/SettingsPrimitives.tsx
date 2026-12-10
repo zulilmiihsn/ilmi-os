@@ -243,15 +243,17 @@ export const WallpaperOption = ({
 	label,
 	active,
 	onClick,
+	iosOnly = false,
 }: {
 	src: string;
 	label: string;
 	active: boolean;
 	onClick: () => void;
+	iosOnly?: boolean;
 }) => (
 	<button
 		type="button"
-		className={`relative aspect-[16/10] rounded-xl overflow-hidden transition-all duration-200 group border ${active ? 'ring-2 ring-ios-blue ring-offset-2 ring-offset-white dark:ring-offset-[#1c1c1e] border-transparent' : 'border-black/5 dark:border-white/10 hover:scale-[1.02]'}`}
+		className={`${iosOnly ? '[.desktop_&]:hidden' : ''} relative aspect-[16/10] rounded-xl overflow-hidden transition-all duration-200 group border ${active ? 'ring-2 ring-ios-blue ring-offset-2 ring-offset-white dark:ring-offset-[#1c1c1e] border-transparent' : 'border-black/5 dark:border-white/10 hover:scale-[1.02]'}`}
 		onClick={() => {
 			triggerHaptic('light');
 			onClick();

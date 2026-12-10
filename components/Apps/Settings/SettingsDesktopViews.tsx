@@ -528,6 +528,7 @@ export function WallpaperPaneView({
 							key={wp.src}
 							src={wp.src}
 							label={wp.label}
+							iosOnly={wp.iosOnly}
 							active={wallpaper === wp.src}
 							onClick={() => onSelectWallpaper(wp.src)}
 						/>

@@ -28,6 +28,7 @@ export type SettingsPane =
 export interface WallpaperPreset {
 	src: string;
 	label: string;
+	iosOnly?: boolean;
 }
 
 export interface SidebarCategory {
@@ -54,13 +55,13 @@ export const WALLPAPERS: WallpaperPreset[] = [
 	{ src: '/media/macos-tahoe.png', label: 'Tahoe Inspired' },
 	{ src: '/media/macos-sequoia.png', label: 'Sequoia Inspired' },
 	{ src: '/media/macos-sonoma.png', label: 'Sonoma Inspired' },
-	{ src: '/media/ios-26-1.png', label: 'iOS 26 1' },
-	{ src: '/media/ios-26-2.png', label: 'iOS 26 2' },
-	{ src: '/media/ios-26-3.png', label: 'iOS 26 3' },
-	{ src: '/media/ios-26-4.png', label: 'iOS 26 4' },
-	{ src: '/media/ios-26-dusk.png', label: 'iOS 26 Dusk' },
-	{ src: '/media/ios-26-halo.png', label: 'iOS 26 Halo' },
-	{ src: '/media/ios-26-shadow.png', label: 'iOS 26 Shadow' },
+	{ src: '/media/ios-26-1.png', label: 'iOS 26 1', iosOnly: true },
+	{ src: '/media/ios-26-2.png', label: 'iOS 26 2', iosOnly: true },
+	{ src: '/media/ios-26-3.png', label: 'iOS 26 3', iosOnly: true },
+	{ src: '/media/ios-26-4.png', label: 'iOS 26 4', iosOnly: true },
+	{ src: '/media/ios-26-dusk.png', label: 'iOS 26 Dusk', iosOnly: true },
+	{ src: '/media/ios-26-halo.png', label: 'iOS 26 Halo', iosOnly: true },
+	{ src: '/media/ios-26-shadow.png', label: 'iOS 26 Shadow', iosOnly: true },
 	{ src: 'linear-gradient(to right, #ff7e5f, #feb47b)', label: 'Sunset' },
 	{ src: 'linear-gradient(to right, #4facfe, #00f2fe)', label: 'Ocean' },
 	{ src: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', label: 'Plum' },
