@@ -271,7 +271,7 @@ const NotificationCenter = forwardRef<HTMLDivElement, NotificationCenterProps>(
 
 				{/* Top Status Bar & Clock Header */}
 				<div
-					className="w-full pt-[max(env(safe-area-inset-top),3.5rem)] pb-2 flex flex-col items-center justify-center shrink-0"
+					className="w-full pt-[calc(env(safe-area-inset-top,0px)+56px)] pb-2 flex flex-col items-center justify-center shrink-0"
 					style={{
 						transform: isOpen
 							? 'translate3d(0, 0, 0) scale(1)'

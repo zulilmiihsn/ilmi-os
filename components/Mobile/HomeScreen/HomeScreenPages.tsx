@@ -18,7 +18,11 @@ function HomeScreenGrid({
 	return (
 		<div
 			{...props}
-			className={`absolute inset-0 pb-32 overflow-hidden transition-[padding-top] duration-300 ease-out ${isEditing ? 'pt-24' : 'pt-12'}`}
+			className={`absolute inset-0 pb-32 overflow-hidden transition-[padding-top] duration-300 ease-out ${
+				isEditing
+					? 'pt-[calc(env(safe-area-inset-top,0px)+6rem)]'
+					: 'pt-[calc(env(safe-area-inset-top,0px)+3rem)]'
+			}`}
 			onTransitionEnd={event => {
 				// Padding and page sliding move slots without resizing them, so
 				// dnd-kit's per-icon ResizeObserver cannot refresh these rects.

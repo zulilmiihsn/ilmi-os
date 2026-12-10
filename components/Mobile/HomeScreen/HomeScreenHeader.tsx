@@ -70,7 +70,7 @@ function HomeScreenHeader({
 					onTouchStart={e => e.stopPropagation()}
 					onPointerDown={e => e.stopPropagation()}
 					aria-label="Done editing home screen"
-					className="absolute top-12 right-4 z-40 px-4 py-1.5 rounded-full bg-white/25 text-white text-sm font-semibold backdrop-blur-md active:scale-95 transition-transform focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/80 animate-in fade-in zoom-in-95 duration-200"
+					className="ios-glass-wallpaper absolute top-[calc(env(safe-area-inset-top,0px)+3rem)] right-4 z-40 px-4 py-1.5 rounded-full text-white text-sm font-semibold active:scale-95 transition-transform focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/80 animate-in fade-in zoom-in-95 duration-200"
 				>
 					Done
 				</button>

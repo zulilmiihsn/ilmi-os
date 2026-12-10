@@ -178,7 +178,7 @@ export default function NotificationBanner({
 			className={
 				isMac
 					? 'fixed top-10 right-4 w-[min(344px,calc(100vw-2rem))] z-[10050] touch-none select-none cursor-grab active:cursor-grabbing will-change-transform'
-					: 'fixed top-[max(env(safe-area-inset-top),2.9rem)] left-1/2 w-[min(368px,calc(100vw-1.5rem))] z-[10050] touch-none select-none cursor-grab active:cursor-grabbing will-change-transform'
+					: 'fixed top-[calc(env(safe-area-inset-top,0px)+48px)] left-1/2 w-[min(368px,calc(100vw-1.5rem))] z-[10050] touch-none select-none cursor-grab active:cursor-grabbing will-change-transform'
 			}
 			onDragStart={e => e.preventDefault()}
 			onKeyDown={e => {

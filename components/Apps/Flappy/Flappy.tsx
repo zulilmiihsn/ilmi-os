@@ -526,7 +526,7 @@ export const Flappy: React.FC = () => {
 					{/* Top Floating HUD */}
 					<div
 						onPointerDown={e => e.stopPropagation()}
-						className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-[max(env(safe-area-inset-top),54px)] @xl:pt-3"
+						className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3.5 pt-[calc(env(safe-area-inset-top,0px)+54px)] @xl:pt-3"
 					>
 						<div className="pointer-events-auto ios-glass-pill-dark flex items-center gap-1.5 rounded-full h-10 @xl:h-auto px-3.5 @xl:px-3 @xl:py-1 text-[13px] @xl:text-[12px] font-semibold text-white">
 							<Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
@@ -581,7 +581,7 @@ export const Flappy: React.FC = () => {
 					{phase !== 'ready' && (
 						<div
 							aria-live="polite"
-							className="pointer-events-none absolute top-[calc(max(env(safe-area-inset-top),54px)+48px)] @xl:top-14 left-1/2 -translate-x-1/2 z-20 text-[48px] font-black tabular-nums tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]"
+							className="pointer-events-none absolute top-[calc(env(safe-area-inset-top,0px)+102px)] @xl:top-14 left-1/2 -translate-x-1/2 z-20 text-[48px] font-black tabular-nums tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.55)]"
 						>
 							{score}
 						</div>
@@ -589,7 +589,7 @@ export const Flappy: React.FC = () => {
 
 					{/* Ready Start Overlay */}
 					{phase === 'ready' && (
-						<div className="motion-fast-enter pointer-events-none absolute inset-0 flex flex-col items-center justify-between pt-[calc(max(env(safe-area-inset-top),54px)+64px)] pb-[calc(max(env(safe-area-inset-bottom),16px)+44px)] @xl:py-16 px-6 text-center">
+						<div className="motion-fast-enter pointer-events-none absolute inset-0 flex flex-col items-center justify-between pt-[calc(env(safe-area-inset-top,0px)+118px)] pb-[calc(max(env(safe-area-inset-bottom),16px)+44px)] @xl:py-16 px-6 text-center">
 							<div className="space-y-1.5">
 								<span className="ios-glass-pill-dark inline-flex items-center justify-center rounded-full px-3.5 py-1 text-[11px] leading-none font-semibold uppercase tracking-widest text-amber-200">
 									iLmi Arcade

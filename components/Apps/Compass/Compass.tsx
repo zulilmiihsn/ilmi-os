@@ -647,7 +647,7 @@ export default function Compass() {
 
 			{/* Subtle floating iOS Safari-only sensor permission pill (never shown on desktop/Android) */}
 			{sensorPermission === 'prompt' && !sensorPromptDismissed && (
-				<div className="ios-glass-pill-dark absolute top-[max(env(safe-area-inset-top),48px)] right-4 z-20 inline-flex items-center rounded-full">
+				<div className="ios-glass-pill-dark absolute top-[calc(env(safe-area-inset-top,0px)+48px)] right-4 z-20 inline-flex items-center rounded-full">
 					<button
 						type="button"
 						onClick={handleEnableSensor}
@@ -670,7 +670,7 @@ export default function Compass() {
 			{mode === 'compass' ? (
 				<div className="flex-1 min-h-0 flex flex-col justify-between">
 					{/* Compass Rose Centerpiece — pure OLED black void above */}
-					<main className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 pt-[max(env(safe-area-inset-top),48px)]">
+					<main className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 pt-[calc(env(safe-area-inset-top,0px)+48px)]">
 						<CompassDial
 							dialRef={dialRef}
 							heading={heading}
@@ -776,7 +776,7 @@ export default function Compass() {
 						onPointerUp={handleLevelPointerUp}
 						onPointerCancel={handleLevelPointerUp}
 						onKeyDown={handleLevelKeyDown}
-						className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-[max(env(safe-area-inset-top),48px)] touch-none cursor-ew-resize focus-visible:outline-none"
+						className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pt-[calc(env(safe-area-inset-top,0px)+48px)] touch-none cursor-ew-resize focus-visible:outline-none"
 					>
 						<div
 							className="tabular-nums tracking-tight leading-none text-white drop-shadow-[0_1px_12px_rgba(0,0,0,0.28)]"

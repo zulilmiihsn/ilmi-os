@@ -133,7 +133,7 @@ export default function Camera() {
 				{/* Active Filter Badge Pill (smooth fade/scale in & out) */}
 				<div
 					aria-hidden={!hasActiveBadge}
-					className="absolute top-[calc(max(env(safe-area-inset-top),48px)+56px)] @xl:top-5 left-1/2 z-20 pointer-events-none flex items-center gap-1.5 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+					className="absolute top-[calc(env(safe-area-inset-top,0px)+104px)] @xl:top-5 left-1/2 z-20 pointer-events-none flex items-center gap-1.5 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
 					style={{
 						opacity: hasActiveBadge ? 1 : 0,
 						transform: hasActiveBadge
@@ -175,7 +175,7 @@ export default function Camera() {
 					<div
 						role="status"
 						aria-live="polite"
-						className="absolute top-[calc(max(env(safe-area-inset-top),48px)+56px)] @xl:top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-ios-red px-3.5 py-1 rounded-full shadow-lg"
+						className="absolute top-[calc(env(safe-area-inset-top,0px)+104px)] @xl:top-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-ios-red px-3.5 py-1 rounded-full shadow-lg"
 					>
 						<div className="w-2 h-2 bg-white rounded-full animate-pulse" />
 						<span className="text-xs font-semibold text-white tracking-wider tabular-nums">

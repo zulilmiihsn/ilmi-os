@@ -123,7 +123,7 @@ function DynamicIsland() {
 					aria-hidden="true"
 				/>
 			)}
-			<div className="pointer-events-none fixed top-[max(env(safe-area-inset-top),9px)] left-1/2 -translate-x-1/2 z-[85] flex justify-center">
+			<div className="pointer-events-none fixed top-[calc(env(safe-area-inset-top,0px)+9px)] left-1/2 -translate-x-1/2 z-[85] flex justify-center">
 				{expanded && currentTrack ? (
 					<div
 						ref={dialogRef}

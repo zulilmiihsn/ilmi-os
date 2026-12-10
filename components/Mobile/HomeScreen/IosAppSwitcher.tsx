@@ -425,7 +425,7 @@ function IosAppSwitcher({
 				className="absolute inset-0 bg-black/38 backdrop-blur-2xl pointer-events-none"
 			/>
 
-			<div className="relative z-10 flex-1 flex flex-col justify-between pt-[max(env(safe-area-inset-top),3.25rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+			<div className="relative z-10 flex-1 flex flex-col justify-between pt-[calc(env(safe-area-inset-top,0px)+52px)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
 				{/* Minimal Top Floating Action (Clear All only when >= 2 apps) */}
 				<div className="px-5 h-9 flex items-center justify-end shrink-0">
 					{apps.length >= 2 && !isClearing && (

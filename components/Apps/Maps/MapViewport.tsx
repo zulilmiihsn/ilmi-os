@@ -647,7 +647,7 @@ export function MapViewport({
 				aria-label="Map attribution"
 				aria-expanded={showAttribution}
 				title={attributionText}
-				className={`absolute top-[max(env(safe-area-inset-top),54px)] left-3 @2xl:top-auto @2xl:left-auto @2xl:bottom-2 @2xl:right-3 z-[15] inline-flex @2xl:flex-row-reverse items-center gap-1 rounded-full backdrop-blur-xs transition-all duration-200 active:scale-95 ${
+				className={`absolute top-[calc(env(safe-area-inset-top,0px)+54px)] left-3 @2xl:top-auto @2xl:left-auto @2xl:bottom-2 @2xl:right-3 z-[15] inline-flex @2xl:flex-row-reverse items-center gap-1 rounded-full backdrop-blur-xs transition-all duration-200 active:scale-95 ${
 					mapStyle === 'satellite' || darkMode
 						? 'bg-black/35 text-white/75'
 						: 'bg-white/45 text-black/65'

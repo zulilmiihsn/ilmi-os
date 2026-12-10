@@ -189,7 +189,7 @@ function MacosLockScreen({ isOpen, wallpaper, onUnlock }: MacosLockScreenProps) 
 
 			{/* Bottom-centered macOS user avatar + unlock cue / passcode pill */}
 			<div className="mb-2 flex flex-col items-center gap-3">
-				<div className="relative w-14 h-14 rounded-full overflow-hidden bg-white/15 backdrop-blur-2xl border border-white/25 shadow-[0_8px_24px_rgba(0,0,0,0.3)] flex items-center justify-center">
+				<div className="ios-glass-wallpaper relative w-14 h-14 rounded-full overflow-hidden flex items-center justify-center">
 					{showAvatarImage ? (
 						<Image src={userAvatar} alt={userName} fill className="object-cover" unoptimized />
 					) : (
@@ -221,7 +221,7 @@ function MacosLockScreen({ isOpen, wallpaper, onUnlock }: MacosLockScreenProps) 
 						<div
 							key={shakeCount}
 							style={{ width: 212 }}
-							className={`relative flex items-center h-9 rounded-full bg-white/15 backdrop-blur-2xl border border-white/25 shadow-[0_6px_24px_rgba(0,0,0,0.28)] focus-within:ring-2 focus-within:ring-white/80 ${
+							className={`ios-glass-wallpaper relative flex items-center h-9 rounded-full focus-within:ring-2 focus-within:ring-white/80 ${
 								shakeCount > 0 ? 'animate-macos-shake' : ''
 							}`}
 						>
@@ -277,7 +277,7 @@ function MacosLockScreen({ isOpen, wallpaper, onUnlock }: MacosLockScreenProps) 
 							e.stopPropagation();
 							triggerUnlock();
 						}}
-						className="px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 active:scale-[0.98] backdrop-blur-2xl border border-white/20 text-[12px] font-medium text-white/90 shadow-sm transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+						className="ios-glass-wallpaper px-4 py-1.5 rounded-full hover:brightness-110 active:scale-[0.97] text-[12px] font-medium text-white/95 transition-[transform,filter] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
 					>
 						Click or Press Enter to Unlock
 					</button>

@@ -383,7 +383,7 @@ export default function Maps() {
 			/>
 
 			{/* Floating Action Island (Top Right — Apple Maps iOS 18/26 Liquid Glass) */}
-			<div className="absolute top-[max(env(safe-area-inset-top),54px)] @2xl:top-4 right-4 z-20 flex flex-col items-center gap-2.5">
+			<div className="absolute top-[calc(env(safe-area-inset-top,0px)+54px)] @2xl:top-4 right-4 z-20 flex flex-col items-center gap-2.5">
 				{/* Grouped 2-Button Map Controls: Choose Map + Locate */}
 				<div className={`${glassPill} flex flex-col divide-y divide-black/10 dark:divide-white/10`}>
 					<button

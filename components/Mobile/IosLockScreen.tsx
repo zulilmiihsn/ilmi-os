@@ -307,12 +307,12 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 				)}
 			</div>
 
-			{/* Vignette / Passcode dark wash */}
+			{/* Vignette / Passcode wash — keep wallpaper colors vibrant under Liquid Glass keys */}
 			<div
 				aria-hidden="true"
 				className={`absolute inset-0 -z-10 pointer-events-none transition-colors duration-300 ${
 					isBlurredBackdrop
-						? 'bg-black/45'
+						? 'bg-black/22 dark:bg-black/42'
 						: 'bg-gradient-to-b from-black/25 via-transparent to-black/40'
 				}`}
 			/>
@@ -320,7 +320,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 			{iosPasscodeStep && hasPasscode ? (
 				/* Stage 2: iOS Passcode Screen (clean, spacious, no giant clock) */
 				<div
-					className="w-full h-full flex flex-col items-center justify-between pt-[max(env(safe-area-inset-top),4.25rem)] pb-[max(env(safe-area-inset-bottom),2.25rem)] px-6 animate-in fade-in zoom-in-95 duration-200"
+					className="w-full h-full flex flex-col items-center justify-between pt-[calc(env(safe-area-inset-top,0px)+68px)] pb-[max(env(safe-area-inset-bottom),2.25rem)] px-6 animate-in fade-in zoom-in-95 duration-200"
 					onClick={e => e.stopPropagation()}
 				>
 					<div className="flex flex-col items-center gap-4 mt-4">
@@ -360,7 +360,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 						</div>
 					</div>
 
-					{/* Spacious iOS 3x4 circular translucent keypad */}
+					{/* Spacious iOS 26 3x4 circular Liquid Glass keypad */}
 					<div className="grid grid-cols-3 gap-x-6 gap-y-4 place-items-center">
 						{IOS_KEYPAD_KEYS.map(({ digit, letters }) => (
 							<button
@@ -369,7 +369,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 								aria-label={digit}
 								onClick={() => handleKeypadDigit(digit)}
 								style={{ width: 78, height: 78, paddingBottom: 2 }}
-								className="rounded-full bg-white/15 hover:bg-white/25 active:bg-white/40 active:scale-[0.95] backdrop-blur-xl flex flex-col items-center justify-center text-white transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+								className="ios-glass-wallpaper rounded-full hover:brightness-110 active:brightness-135 active:scale-[0.94] flex flex-col items-center justify-center text-white transition-[transform,filter] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
 							>
 								<span
 									style={{ fontSize: '36px', lineHeight: 0.96, letterSpacing: '-0.02em' }}
@@ -400,7 +400,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 							aria-label="0"
 							onClick={() => handleKeypadDigit('0')}
 							style={{ width: 78, height: 78, fontSize: '36px', lineHeight: 1 }}
-							className="rounded-full bg-white/15 hover:bg-white/25 active:bg-white/40 active:scale-[0.95] backdrop-blur-xl flex items-center justify-center text-white font-normal tabular-nums transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+							className="ios-glass-wallpaper rounded-full hover:brightness-110 active:brightness-135 active:scale-[0.94] flex items-center justify-center text-white font-normal tabular-nums transition-[transform,filter] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
 						>
 							0
 						</button>
@@ -424,7 +424,7 @@ function IosLockScreen({ isOpen, wallpaper, onUnlock }: IosLockScreenProps) {
 			) : (
 				/* Stage 1: iPhone Lock Screen (Clock + Flashlight/Camera + Swipe up to unlock) */
 				<div
-					className="w-full h-full flex flex-col items-center justify-between pt-[max(env(safe-area-inset-top),3.5rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] px-8"
+					className="w-full h-full flex flex-col items-center justify-between pt-[calc(env(safe-area-inset-top,0px)+56px)] pb-[max(env(safe-area-inset-bottom),0.75rem)] px-8"
 					style={{
 						transform: iosSwipeOffset > 0 ? `translate3d(0, -${iosSwipeOffset}px, 0)` : undefined,
 						transition:

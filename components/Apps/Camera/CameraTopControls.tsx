@@ -30,7 +30,7 @@ export const CameraTopControls: React.FC<CameraTopControlsProps> = ({
 	toggleFilter,
 }) => {
 	return (
-		<div className="@xl:hidden absolute top-0 inset-x-0 bg-gradient-to-b from-black/60 via-black/25 to-transparent pt-[max(env(safe-area-inset-top),48px)] @xl:pt-4 pb-3 px-4 z-25 flex justify-center pointer-events-none">
+		<div className="@xl:hidden absolute top-0 inset-x-0 bg-gradient-to-b from-black/60 via-black/25 to-transparent pt-[calc(env(safe-area-inset-top,0px)+48px)] @xl:pt-4 pb-3 px-4 z-25 flex justify-center pointer-events-none">
 			<div className="ios-glass-pill-dark pointer-events-auto inline-flex items-center gap-1.5 p-1.5 rounded-full">
 				{/* Flash Toggle */}
 				<button

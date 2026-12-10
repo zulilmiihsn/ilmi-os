@@ -242,7 +242,7 @@ const MobileControlCenter = forwardRef<HTMLDivElement, MobileControlCenterProps>
 							onClose();
 						}
 					}}
-					className={`ios-control-center ios-cc-panel ${isOpen ? 'ios-cc-panel-open' : ''} fixed inset-0 z-90 flex flex-col justify-between px-4 pt-[max(env(safe-area-inset-top),3.25rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] select-none overflow-y-auto overflow-x-hidden scrollbar-hide focus:outline-none`}
+					className={`ios-control-center ios-cc-panel ${isOpen ? 'ios-cc-panel-open' : ''} fixed inset-0 z-90 flex flex-col justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+52px)] pb-[max(env(safe-area-inset-bottom),0.75rem)] select-none overflow-y-auto overflow-x-hidden scrollbar-hide focus:outline-none`}
 					onTouchStart={handleTouchStart}
 					onTouchMove={handleTouchMove}
 					onTouchEnd={handleTouchEnd}
