@@ -6,53 +6,28 @@ export type PreloadableAppName = Exclude<AppComponentName, 'placeholder'>;
 export type AppModuleLoader = () => Promise<unknown>;
 
 /**
- * Lightweight apps preloaded during browser idle on macOS Desktop.
- * Heavy WebGL/media apps (`Maps` ~1MB MapLibre GL, `Camera`) stay intent-only
- * (preloaded on hover/focus/touchstart) to protect bandwidth and memory.
+ * Core apps preloaded during browser idle on macOS Desktop.
+ * Remaining apps preload on hover/focus/touchstart intent so initial memory,
+ * CPU parse time, and bandwidth stay minimal.
  */
 export const DESKTOP_IDLE_PRELOAD_ORDER: readonly PreloadableAppName[] = [
 	'Finder',
 	'Safari',
-	'Messages',
-	'Mail',
 	'Notes',
-	'Photos',
-	'Calendar',
-	'Music',
 	'Settings',
-	'Calculator',
-	'Clock',
-	'Weather',
-	'Reminders',
-	'Terminal',
-	'TextEdit',
-	'ActivityMonitor',
-	'Flappy',
+	'Music',
 ];
 
 /**
- * Lightweight apps preloaded during browser idle on iOS HomeScreen.
- * Excludes `Maps` and `Camera` so mobile RAM and cellular data stay lean.
+ * Core apps preloaded during browser idle on iOS HomeScreen.
+ * Remaining apps preload on touch/pointer intent to keep mobile RAM lean.
  */
 export const IOS_IDLE_PRELOAD_ORDER: readonly PreloadableAppName[] = [
 	'Safari',
+	'Settings',
+	'Notes',
 	'Music',
 	'Messages',
-	'Phone',
-	'Photos',
-	'Mail',
-	'Notes',
-	'Settings',
-	'Calendar',
-	'Clock',
-	'Calculator',
-	'Files',
-	'Weather',
-	'Reminders',
-	'Contacts',
-	'VoiceMemos',
-	'Compass',
-	'Flappy',
 ];
 
 export interface IdlePreloadOptions {
@@ -115,17 +90,22 @@ export function createAppPreloader(loaders: Readonly<Record<PreloadableAppName, 
 			return () => {};
 		}
 
-		const initialDelayMs = options?.initialDelayMs ?? 1200;
-		const stepDelayMs = options?.stepDelayMs ?? 180;
+		const initialDelayMs = options?.initialDelayMs ?? 2200;
+		const stepDelayMs = options?.stepDelayMs ?? 350;
 		const idleTimeoutMs = options?.idleTimeoutMs ?? 1500;
 
 		let cancelled = false;
+		let waitingForVisible = false;
 		let index = 0;
 		let timerId: ReturnType<typeof setTimeout> | null = null;
 		let idleId: number | null = null;
 
 		const scheduleNext = (delayMs: number) => {
 			if (cancelled || index >= names.length) return;
+			if (typeof document !== 'undefined' && document.hidden) {
+				waitingForVisible = true;
+				return;
+			}
 			timerId = setTimeout(() => {
 				timerId = null;
 				if (cancelled) return;
@@ -133,6 +113,10 @@ export function createAppPreloader(loaders: Readonly<Record<PreloadableAppName, 
 				const runStep = () => {
 					idleId = null;
 					if (cancelled) return;
+					if (typeof document !== 'undefined' && document.hidden) {
+						waitingForVisible = true;
+						return;
+					}
 					while (index < names.length) {
 						const nextName = names[index];
 						index += 1;
@@ -153,10 +137,25 @@ export function createAppPreloader(loaders: Readonly<Record<PreloadableAppName, 
 			}, delayMs);
 		};
 
+		const onVisibilityChange = () => {
+			if (cancelled || !waitingForVisible) return;
+			if (typeof document !== 'undefined' && !document.hidden) {
+				waitingForVisible = false;
+				scheduleNext(stepDelayMs);
+			}
+		};
+
+		if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+			document.addEventListener('visibilitychange', onVisibilityChange);
+		}
+
 		scheduleNext(initialDelayMs);
 
 		return () => {
 			cancelled = true;
+			if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+				document.removeEventListener('visibilitychange', onVisibilityChange);
+			}
 			if (timerId !== null) {
 				clearTimeout(timerId);
 				timerId = null;

@@ -43,33 +43,62 @@ const WindowAppBody = memo(function WindowAppBody({
 	);
 });
 
+type ViewportSize = { width: number; height: number };
+const viewportListeners = new Set<(size: ViewportSize) => void>();
+let currentViewportSize: ViewportSize = { width: 1440, height: 900 };
+let viewportResizeRaf = 0;
+
+function readViewportSize(): ViewportSize {
+	return typeof window !== 'undefined'
+		? { width: window.innerWidth, height: window.innerHeight }
+		: { width: 1440, height: 900 };
+}
+
+function handleSharedViewportResize() {
+	if (viewportResizeRaf !== 0) return;
+	viewportResizeRaf = requestAnimationFrame(() => {
+		viewportResizeRaf = 0;
+		const next = readViewportSize();
+		if (next.width === currentViewportSize.width && next.height === currentViewportSize.height) {
+			return;
+		}
+		currentViewportSize = next;
+		viewportListeners.forEach(fn => fn(next));
+	});
+}
+
+function subscribeViewportSize(listener: (size: ViewportSize) => void): () => void {
+	if (viewportListeners.size === 0 && typeof window !== 'undefined') {
+		currentViewportSize = readViewportSize();
+		window.addEventListener('resize', handleSharedViewportResize, { passive: true });
+	}
+	viewportListeners.add(listener);
+	listener(currentViewportSize);
+	return () => {
+		viewportListeners.delete(listener);
+		if (viewportListeners.size === 0 && typeof window !== 'undefined') {
+			window.removeEventListener('resize', handleSharedViewportResize);
+			if (viewportResizeRaf !== 0) {
+				cancelAnimationFrame(viewportResizeRaf);
+				viewportResizeRaf = 0;
+			}
+		}
+	};
+}
+
 function Window({ window: windowProp, exposeTile, onExposeSelect }: WindowProps) {
 	const [isClosing, setIsClosing] = useState(false);
 	const [isMinimizing, setIsMinimizing] = useState(false);
 	const [isOpening, setIsOpening] = useState(true);
 	const [isSettling, setIsSettling] = useState(true);
-	const [viewport, setViewport] = useState(() => ({
-		width: typeof window !== 'undefined' ? window.innerWidth : 1440,
-		height: typeof window !== 'undefined' ? window.innerHeight : 900,
-	}));
+	const [viewport, setViewport] = useState<ViewportSize>(() => readViewportSize());
 	// Restore replays the minimize trip in reverse (macOS behavior). It starts
 	// during render — not in an effect — so the first paint is already at the
 	// dock icon instead of flashing full-size for a frame.
 	const [isRestoring, setIsRestoring] = useState(false);
 	const [prevMinimized, setPrevMinimized] = useState(windowProp.isMinimized);
 
-	useEffect(() => {
-		const onResize = () => {
-			setViewport(prev =>
-				prev.width === window.innerWidth && prev.height === window.innerHeight
-					? prev
-					: { width: window.innerWidth, height: window.innerHeight }
-			);
-		};
-		onResize();
-		window.addEventListener('resize', onResize);
-		return () => window.removeEventListener('resize', onResize);
-	}, []);
+	useEffect(() => subscribeViewportSize(setViewport), []);
 
 	const windowState = useWindowsStore(
 		state => state.windows.find(w => w.id === windowProp.id) || windowProp

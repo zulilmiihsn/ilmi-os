@@ -20,9 +20,11 @@ import { useAnimatedPresence } from '@/utils/hooks/useAnimatedPresence';
 import { shareOrDownloadDataUrl } from '@/utils/shareFile';
 import { renderFlappyScoreStoryCard } from './flappyShareCard';
 import {
+	BIRD_VISUAL_RADIUS,
 	BIRD_X,
 	GAME_HEIGHT,
 	GAME_WIDTH,
+	PLAYABLE_HEIGHT,
 	applyFlap,
 	createInitialFlappyState,
 	getMedalForScore,
@@ -37,7 +39,7 @@ import {
 	renderFlappyFrame,
 	spawnFlapParticles,
 	spawnScoreParticles,
-	stepParticles,
+	stepParticlesInPlace,
 	type FlappyParticle,
 } from './flappyRenderer';
 import { playFlapSound, playHitSound, playNewBestSound, playScoreSound } from './flappySound';
@@ -76,6 +78,7 @@ export const Flappy: React.FC = () => {
 	const particlesRef = useRef<FlappyParticle[]>([]);
 	const diedAtRef = useRef<number>(0);
 	const mutedRef = useRef<boolean>(false);
+	const wakeLoopRef = useRef<() => void>(() => {});
 
 	const [phase, setPhase] = useState<FlappyPhase>('ready');
 	const [score, setScore] = useState<number>(0);
@@ -218,17 +221,19 @@ export const Flappy: React.FC = () => {
 			setSyncNote('');
 			setSharedToLounge(false);
 			playFlapSound(mutedRef.current);
+			wakeLoopRef.current();
 			return;
 		}
 		const next = applyFlap(current);
 		gameRef.current = next;
-		particlesRef.current = [...particlesRef.current, ...spawnFlapParticles(BIRD_X, next.birdY)];
+		particlesRef.current.push(...spawnFlapParticles(BIRD_X, next.birdY));
 		if (current.phase === 'ready') {
 			setPhase('playing');
 			setScore(0);
 			setSyncNote('');
 		}
 		playFlapSound(mutedRef.current);
+		wakeLoopRef.current();
 	}, []);
 
 	const restartGame = useCallback(() => {
@@ -239,6 +244,7 @@ export const Flappy: React.FC = () => {
 		setIsNewRecord(false);
 		setSyncNote('');
 		setSharedToLounge(false);
+		wakeLoopRef.current();
 		rootRef.current?.focus();
 	}, []);
 
@@ -250,6 +256,7 @@ export const Flappy: React.FC = () => {
 		} else if (current.phase === 'paused') {
 			gameRef.current = { ...current, phase: 'playing' };
 			setPhase('playing');
+			wakeLoopRef.current();
 		}
 	}, []);
 
@@ -320,43 +327,92 @@ export const Flappy: React.FC = () => {
 		const ctx = canvas.getContext('2d', { alpha: false });
 		if (!ctx) return;
 
-		const syncCanvasSize = () => {
-			const rect = stage.getBoundingClientRect();
-			const cssWidth = Math.max(1, rect.width || GAME_WIDTH);
-			const cssHeight = Math.max(1, rect.height || GAME_HEIGHT);
-			const dpr = Math.min(window.devicePixelRatio || 1, 2);
-			const scale = cssHeight / GAME_HEIGHT;
+		let syncedCssWidth = 0;
+		let syncedCssHeight = 0;
+		let syncedDpr = 0;
 
+		const syncCanvasSize = () => {
+			// Use un-transformed layout dimensions (clientWidth/clientHeight), not
+			// getBoundingClientRect(), so iOS/macOS scale-from-icon open animations
+			// never lock the backing buffer to a tiny scaled-down size.
+			const cssWidth = stage.clientWidth || stage.offsetWidth || GAME_WIDTH;
+			const cssHeight = stage.clientHeight || stage.offsetHeight || GAME_HEIGHT;
+			const dpr = Math.min(window.devicePixelRatio || 1, 3);
+			if (cssWidth === syncedCssWidth && cssHeight === syncedCssHeight && dpr === syncedDpr) {
+				return;
+			}
+			syncedCssWidth = cssWidth;
+			syncedCssHeight = cssHeight;
+			syncedDpr = dpr;
+
+			const scale = cssHeight / GAME_HEIGHT;
 			viewWidthRef.current = Math.max(180, cssWidth / scale);
 			canvas.width = Math.max(1, Math.round(cssWidth * dpr));
 			canvas.height = Math.max(1, Math.round(cssHeight * dpr));
 			ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+			ctx.imageSmoothingEnabled = true;
+			ctx.imageSmoothingQuality = 'high';
 		};
 
 		syncCanvasSize();
 		const sprites = loadFlappyBirdSprites();
-		const observer =
-			typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncCanvasSize) : null;
-		observer?.observe(stage);
 
 		let rafId = 0;
 		let lastTime = performance.now();
+		let disposed = false;
+
+		const isSceneSettled = (state: FlappyState): boolean => {
+			if (state.phase === 'paused') return true;
+			if (state.phase === 'gameover') {
+				const onGround = state.birdY >= PLAYABLE_HEIGHT - BIRD_VISUAL_RADIUS - 0.5;
+				return onGround && state.flashAlpha <= 0.01 && particlesRef.current.length === 0;
+			}
+			return false;
+		};
+
+		const scheduleNextFrame = () => {
+			if (disposed || rafId !== 0) return;
+			if (typeof document !== 'undefined' && document.hidden) return;
+			rafId = requestAnimationFrame(loop);
+		};
+
+		const wakeLoop = () => {
+			if (disposed) return;
+			lastTime = performance.now();
+			scheduleNextFrame();
+		};
+		wakeLoopRef.current = wakeLoop;
+
+		const observer =
+			typeof ResizeObserver !== 'undefined'
+				? new ResizeObserver(() => {
+						syncCanvasSize();
+						renderFlappyFrame(
+							ctx,
+							gameRef.current,
+							particlesRef.current,
+							viewWidthRef.current,
+							sprites
+						);
+					})
+				: null;
+		observer?.observe(stage);
 
 		const loop = (now: number) => {
+			rafId = 0;
+			if (disposed || (typeof document !== 'undefined' && document.hidden)) return;
+			syncCanvasSize();
 			const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
 			lastTime = now;
 
 			const viewWidth = viewWidthRef.current;
 			const step = stepFlappyGame(gameRef.current, dt, Math.random, viewWidth);
 			gameRef.current = step.state;
-			particlesRef.current = stepParticles(particlesRef.current, dt);
+			stepParticlesInPlace(particlesRef.current, dt);
 
 			if (step.scored) {
 				setScore(step.state.score);
-				particlesRef.current = [
-					...particlesRef.current,
-					...spawnScoreParticles(BIRD_X + 12, step.state.birdY - 12),
-				];
+				particlesRef.current.push(...spawnScoreParticles(BIRD_X + 12, step.state.birdY - 12));
 				playScoreSound(mutedRef.current);
 			}
 
@@ -365,13 +421,29 @@ export const Flappy: React.FC = () => {
 			}
 
 			renderFlappyFrame(ctx, gameRef.current, particlesRef.current, viewWidth, sprites);
-			rafId = requestAnimationFrame(loop);
+			if (!isSceneSettled(gameRef.current)) {
+				scheduleNextFrame();
+			}
 		};
 
-		rafId = requestAnimationFrame(loop);
+		const onVisibilityChange = () => {
+			if (typeof document !== 'undefined' && !document.hidden && !isSceneSettled(gameRef.current)) {
+				wakeLoop();
+			}
+		};
+		if (typeof document !== 'undefined') {
+			document.addEventListener('visibilitychange', onVisibilityChange);
+		}
+
+		scheduleNextFrame();
 		return () => {
-			cancelAnimationFrame(rafId);
+			disposed = true;
+			wakeLoopRef.current = () => {};
+			if (rafId !== 0) cancelAnimationFrame(rafId);
 			observer?.disconnect();
+			if (typeof document !== 'undefined') {
+				document.removeEventListener('visibilitychange', onVisibilityChange);
+			}
 		};
 	}, []);
 
@@ -528,7 +600,9 @@ export const Flappy: React.FC = () => {
 							</div>
 
 							<div className="ios-glass-pill-dark inline-flex items-center justify-center rounded-full px-5 h-10 text-[13px] leading-none font-semibold text-white">
-								Tap <span className="hidden @xl:inline">or press Space&nbsp;</span>to fly
+								<span>
+									Tap <span className="hidden @xl:inline">or press Space </span>to fly
+								</span>
 							</div>
 						</div>
 					)}

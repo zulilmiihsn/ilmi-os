@@ -2,6 +2,54 @@
 
 import { useState, useEffect, useRef, memo } from 'react';
 
+// Shared 1-second ticker so all mounted LiveClockIcon instances (Dock, HomeScreen,
+// Launchpad, App Switcher) share a single interval that pauses while the tab is hidden.
+type ClockTickListener = (now: Date) => void;
+const clockListeners = new Set<ClockTickListener>();
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+let visibilityBound = false;
+
+function dispatchClockTick() {
+	if (typeof document !== 'undefined' && document.hidden) return;
+	const now = new Date();
+	clockListeners.forEach(fn => fn(now));
+}
+
+function syncClockTimer() {
+	const shouldRun =
+		clockListeners.size > 0 && (typeof document === 'undefined' || !document.hidden);
+	if (shouldRun && clockTimer === null) {
+		clockTimer = setInterval(dispatchClockTick, 1000);
+	} else if (!shouldRun && clockTimer !== null) {
+		clearInterval(clockTimer);
+		clockTimer = null;
+	}
+}
+
+function handleClockVisibilityChange() {
+	syncClockTimer();
+	if (typeof document !== 'undefined' && !document.hidden && clockListeners.size > 0) {
+		dispatchClockTick();
+	}
+}
+
+function subscribeClockTick(listener: ClockTickListener): () => void {
+	clockListeners.add(listener);
+	if (!visibilityBound && typeof document !== 'undefined') {
+		visibilityBound = true;
+		document.addEventListener('visibilitychange', handleClockVisibilityChange);
+	}
+	syncClockTimer();
+	return () => {
+		clockListeners.delete(listener);
+		syncClockTimer();
+		if (clockListeners.size === 0 && visibilityBound && typeof document !== 'undefined') {
+			visibilityBound = false;
+			document.removeEventListener('visibilitychange', handleClockVisibilityChange);
+		}
+	};
+}
+
 export const LiveCalendarIcon = memo(function LiveCalendarIcon({
 	className,
 	size = 'default',
@@ -9,16 +57,31 @@ export const LiveCalendarIcon = memo(function LiveCalendarIcon({
 	className: string;
 	size?: 'default' | 'compact';
 }) {
-	const [now, setNow] = useState<Date | null>(null);
+	const [dateParts, setDateParts] = useState<{ weekday: string; day: string }>({
+		weekday: 'WED',
+		day: '1',
+	});
 
 	useEffect(() => {
-		setNow(new Date());
-		const timer = setInterval(() => setNow(new Date()), 60000);
-		return () => clearInterval(timer);
+		const update = () => {
+			if (typeof document !== 'undefined' && document.hidden) return;
+			const now = new Date();
+			const weekday = now.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+			const day = String(now.getDate());
+			setDateParts(prev =>
+				prev.weekday === weekday && prev.day === day ? prev : { weekday, day }
+			);
+		};
+		update();
+		const timer = setInterval(update, 60000);
+		document.addEventListener('visibilitychange', update);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', update);
+		};
 	}, []);
 
-	const weekday = now ? now.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase() : 'WED';
-	const day = now ? String(now.getDate()) : '1';
+	const { weekday, day } = dateParts;
 	const isCompact = size === 'compact';
 
 	return (
@@ -51,9 +114,7 @@ export const LiveClockIcon = memo(function LiveClockIcon({ className }: { classN
 		let lastHourDeg = -1;
 		let lastMinDeg = -1;
 		let lastSecDeg = -1;
-		const updateHands = () => {
-			if (typeof document !== 'undefined' && document.hidden) return;
-			const now = new Date();
+		const updateHands = (now: Date) => {
 			const hours = now.getHours() % 12;
 			const minutes = now.getMinutes();
 			const seconds = now.getSeconds();
@@ -73,13 +134,8 @@ export const LiveClockIcon = memo(function LiveClockIcon({ className }: { classN
 				secRef.current?.setAttribute('transform', `rotate(${secDeg} 50 50)`);
 			}
 		};
-		updateHands();
-		const timer = setInterval(updateHands, 1000);
-		document.addEventListener('visibilitychange', updateHands);
-		return () => {
-			clearInterval(timer);
-			document.removeEventListener('visibilitychange', updateHands);
-		};
+		updateHands(new Date());
+		return subscribeClockTick(updateHands);
 	}, []);
 
 	return (

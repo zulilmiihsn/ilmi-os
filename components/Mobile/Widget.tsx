@@ -27,6 +27,7 @@ function Widget({ type = 'battery' }: WidgetProps) {
 				null;
 
 			async function updateBattery() {
+				if (typeof document !== 'undefined' && document.hidden) return;
 				const battery = await getBatteryInfo();
 				if (!disposed && battery) {
 					setBatteryLevel(Math.round(battery.level * 100));
@@ -62,15 +63,21 @@ function Widget({ type = 'battery' }: WidgetProps) {
 
 		if (type === 'calendar') {
 			const updateDate = () => {
+				if (typeof document !== 'undefined' && document.hidden) return;
 				const now = new Date();
-				setCalendarDate({
-					weekday: now.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(),
-					day: String(now.getDate()),
-				});
+				const weekday = now.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+				const day = String(now.getDate());
+				setCalendarDate(prev =>
+					prev.weekday === weekday && prev.day === day ? prev : { weekday, day }
+				);
 			};
 			updateDate();
 			const interval = setInterval(updateDate, 60000);
-			return () => clearInterval(interval);
+			document.addEventListener('visibilitychange', updateDate);
+			return () => {
+				clearInterval(interval);
+				document.removeEventListener('visibilitychange', updateDate);
+			};
 		}
 	}, [type]);
 

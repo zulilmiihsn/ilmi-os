@@ -254,6 +254,25 @@ export function stepParticles(particles: FlappyParticle[], dt: number): FlappyPa
 	return next;
 }
 
+/** Zero-allocation in-place particle stepper for the 60fps gameplay loop. */
+export function stepParticlesInPlace(particles: FlappyParticle[], dt: number): void {
+	let write = 0;
+	for (let i = 0; i < particles.length; i += 1) {
+		const p = particles[i];
+		if (!p) continue;
+		p.life -= dt;
+		if (p.life <= 0) continue;
+		p.x += p.vx * dt;
+		p.y += p.vy * dt;
+		p.vy += 140 * dt;
+		if (write !== i) {
+			particles[write] = p;
+		}
+		write += 1;
+	}
+	particles.length = write;
+}
+
 function drawCloud(
 	ctx: CanvasRenderingContext2D,
 	x: number,
@@ -276,6 +295,20 @@ function drawCloud(
 	ctx.fill();
 }
 
+const pipeGradientCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+
+function getPipeGradient(ctx: CanvasRenderingContext2D): CanvasGradient {
+	const cached = pipeGradientCache.get(ctx);
+	if (cached) return cached;
+	const grad = ctx.createLinearGradient(0, 0, PIPE_WIDTH, 0);
+	grad.addColorStop(0, '#15803d');
+	grad.addColorStop(0.24, '#4ade80');
+	grad.addColorStop(0.55, '#22c55e');
+	grad.addColorStop(1, '#14532d');
+	pipeGradientCache.set(ctx, grad);
+	return grad;
+}
+
 function drawPipeBody(
 	ctx: CanvasRenderingContext2D,
 	x: number,
@@ -286,27 +319,25 @@ function drawPipeBody(
 ) {
 	if (h <= 0) return;
 
-	const bodyGrad = ctx.createLinearGradient(x, 0, x + w, 0);
-	bodyGrad.addColorStop(0, '#15803d');
-	bodyGrad.addColorStop(0.24, '#4ade80');
-	bodyGrad.addColorStop(0.55, '#22c55e');
-	bodyGrad.addColorStop(1, '#14532d');
+	const bodyGrad = getPipeGradient(ctx);
+	ctx.save();
+	ctx.translate(x, 0);
 
 	ctx.fillStyle = bodyGrad;
-	ctx.fillRect(x, y, w, h);
+	ctx.fillRect(0, y, w, h);
 
 	// Crisp highlight streak
 	ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-	ctx.fillRect(x + 8, y, 6, h);
+	ctx.fillRect(8, y, 6, h);
 
 	ctx.strokeStyle = '#0f3f21';
 	ctx.lineWidth = 2;
-	ctx.strokeRect(x, y, w, h);
+	ctx.strokeRect(0, y, w, h);
 
 	// Pipe collar cap
 	const capH = 22;
 	const capW = w + 8;
-	const capX = x - 4;
+	const capX = -4;
 	const capY = capAtBottom ? y + h - capH : y;
 
 	ctx.fillStyle = bodyGrad;
@@ -317,6 +348,7 @@ function drawPipeBody(
 
 	ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
 	ctx.fillRect(capX + 8, capY + 2, 7, capH - 4);
+	ctx.restore();
 }
 
 export function renderFlappyFrame(
@@ -478,14 +510,16 @@ export function renderFlappyFrame(
 	ctx.fillStyle = '#c4a259';
 	ctx.fillRect(0, PLAYABLE_HEIGHT + 24, width, 3);
 
-	// Particles
-	for (const p of particles) {
+	// Particles (single save/restore across all active particles)
+	if (particles.length > 0) {
 		ctx.save();
-		ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-		ctx.fillStyle = p.color;
-		ctx.beginPath();
-		ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-		ctx.fill();
+		for (const p of particles) {
+			ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+			ctx.fillStyle = p.color;
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+			ctx.fill();
+		}
 		ctx.restore();
 	}
 

@@ -42,9 +42,9 @@ const GAMEPLAY_SPRITE_KEYS: readonly FlappySpriteKey[] = [
 	'game_over',
 ];
 
-// Rasterize each complex vector SVG once into an offscreen bitmap so 60fps canvas draws
-// perform a ~0.05ms GPU texture blit instead of re-tessellating SVG paths every frame.
-const SPRITE_BAKE_HEIGHT = 128;
+// Rasterize each complex vector SVG once into a high-res offscreen bitmap so 60fps canvas draws
+// stay razor sharp on 2x/3x Retina displays while performing a ~0.05ms GPU texture blit.
+const SPRITE_BAKE_HEIGHT = 256;
 
 function bakeSvgToCanvas(img: HTMLImageElement): FlappySpriteTexture {
 	const naturalW = img.naturalWidth;
@@ -61,6 +61,8 @@ function bakeSvgToCanvas(img: HTMLImageElement): FlappySpriteTexture {
 	if (!ctx) {
 		return { source: img, width: naturalW, height: naturalH };
 	}
+	ctx.imageSmoothingEnabled = true;
+	ctx.imageSmoothingQuality = 'high';
 	ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 	return { source: canvas, width: canvas.width, height: canvas.height };
 }
@@ -95,15 +97,21 @@ export function loadFlappyBirdSprites(): FlappySpriteMap {
 
 	for (const key of GAMEPLAY_SPRITE_KEYS) {
 		const img = new Image();
-		img.decoding = 'async';
 		const commit = () => {
 			if (img.naturalWidth > 0 && img.naturalHeight > 0 && !sprites[key]) {
 				sprites[key] = bakeSvgToCanvas(img);
 			}
 		};
-		img.onload = commit;
+		const decodeAndCommit = () => {
+			if (typeof img.decode === 'function') {
+				img.decode().then(commit, commit);
+			} else {
+				commit();
+			}
+		};
+		img.onload = decodeAndCommit;
 		img.src = FLAPPY_SPRITE_URLS[key];
-		if (img.complete) commit();
+		if (img.complete && img.naturalWidth > 0) decodeAndCommit();
 	}
 
 	return sprites;

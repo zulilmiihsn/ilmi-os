@@ -82,5 +82,26 @@ test.describe('Flappy iLmi mobile full-bleed', () => {
 					: null;
 			})
 			.toEqual({ x: 0, y: 0, w: 390, h: 844 });
+
+		// Close and warm-reopen so Flappy mounts during the iOS zoom-from-icon transform:
+		// backing canvas buffer must stay at full layout resolution (never locked to scaled size).
+		await page.getByRole('button', { name: 'Close app and return to home screen' }).click();
+		await expect(flappy).toBeHidden({ timeout: 5000 });
+		await page.locator('[data-app-id="flappy"]').first().click();
+		await expect(flappy).toBeVisible({ timeout: 10000 });
+		await expect
+			.poll(async () =>
+				canvas.evaluate(el => {
+					const c = el as HTMLCanvasElement;
+					const dpr = Math.min(window.devicePixelRatio || 1, 3);
+					return {
+						bw: c.width,
+						bh: c.height,
+						expectedW: Math.round(390 * dpr),
+						expectedH: Math.round(844 * dpr),
+					};
+				})
+			)
+			.toEqual({ bw: 390, bh: 844, expectedW: 390, expectedH: 844 });
 	});
 });
