@@ -248,10 +248,28 @@ test.describe('mobile shell', () => {
 				contentVisibility: 'visible',
 			});
 
-		// Install App (PWA) button lives inside Mobile Control Center quick grid.
-		await expect(ccDialog.getByRole('button', { name: /Install App/i })).toBeVisible();
-
-		await ccDialog.getByRole('button', { name: 'Close Control Center' }).click();
+		// Install App (PWA) button lives inside Mobile Control Center quick grid and opens <pwa-install> dialog.
+		const mobileInstallBtn = ccDialog.getByRole('button', { name: /Install App/i });
+		await expect(mobileInstallBtn).toBeVisible();
+		await mobileInstallBtn.click();
+		await expect
+			.poll(
+				async () =>
+					page.evaluate(() => {
+						const el = document.getElementById('ilmi-pwa-install') as
+							| (HTMLElement & { isDialogHidden?: boolean })
+							| null;
+						return el ? el.isDialogHidden : null;
+					}),
+				{ timeout: 5000 }
+			)
+			.toBe(false);
+		await page.evaluate(() => {
+			const el = document.getElementById('ilmi-pwa-install') as
+				| (HTMLElement & { hideDialog?: () => void })
+				| null;
+			el?.hideDialog?.();
+		});
 		await expect(ccDialog).toBeHidden({ timeout: 5000 });
 
 		// Notification Center dismisses single item via swipe and Clear All shows empty state

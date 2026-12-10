@@ -168,12 +168,29 @@ test.describe('desktop shell', () => {
 		await airdrop.click();
 		await expect(airdrop).toHaveAttribute('aria-label', 'AirDrop On');
 
-		// Full Screen + Install App (PWA) quick actions exist and respond cleanly.
+		// Full Screen + Install App (PWA) quick actions exist; clicking Install App opens <pwa-install> dialog.
 		await expect(page.locator('.control-center button[aria-label^="Full Screen"]')).toBeVisible();
 		const installBtn = page.locator('.control-center button[aria-label^="Install App"]');
 		await expect(installBtn).toBeVisible();
 		await installBtn.click();
-		await expect(page.locator('.control-center')).toContainText(/Install|Add to|menu/i);
+		await expect
+			.poll(
+				async () =>
+					page.evaluate(() => {
+						const el = document.getElementById('ilmi-pwa-install') as
+							| (HTMLElement & { isDialogHidden?: boolean })
+							| null;
+						return el ? el.isDialogHidden : null;
+					}),
+				{ timeout: 5000 }
+			)
+			.toBe(false);
+		await page.evaluate(() => {
+			const el = document.getElementById('ilmi-pwa-install') as
+				| (HTMLElement & { hideDialog?: () => void })
+				| null;
+			el?.hideDialog?.();
+		});
 
 		// About This Mac modal uses unified Liquid Glass backdrop blur.
 		await page.getByRole('button', { name: 'Apple menu' }).click();

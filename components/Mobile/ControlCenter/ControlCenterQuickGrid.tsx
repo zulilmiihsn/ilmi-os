@@ -56,6 +56,11 @@ export default function ControlCenterQuickGrid({
 	const handleInstallPwa = async () => {
 		triggerHaptic('light');
 		const res = await installApp();
+		if (res.outcome === 'dialog') {
+			setPwaHint(null);
+			onClose();
+			return;
+		}
 		if (res.hint) {
 			setPwaHint(res.hint);
 			if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);

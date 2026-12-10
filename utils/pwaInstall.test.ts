@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { getManualInstallHint, isIosDevice, isStandaloneDisplay } from './pwaInstall';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	PWA_INSTALL_ELEMENT_ID,
+	getManualInstallHint,
+	isIosDevice,
+	isStandaloneDisplay,
+	openPwaInstallDialog,
+} from './pwaInstall';
 
 describe('pwaInstall helpers', () => {
 	it('returns false when window is null or browser is in regular tab mode', () => {
@@ -37,5 +43,16 @@ describe('pwaInstall helpers', () => {
 		expect(isIosDevice(desktopUa)).toBe(false);
 		expect(getManualInstallHint(iosUa)).toContain('Add to Home Screen');
 		expect(getManualInstallHint(desktopUa)).toContain('Install app');
+	});
+
+	it('invokes showDialog(true) on the mounted pwa-install web component', async () => {
+		const showDialog = vi.fn();
+		const fakeDoc = {
+			getElementById: (id: string) => (id === PWA_INSTALL_ELEMENT_ID ? { showDialog } : null),
+		};
+
+		expect(await openPwaInstallDialog(fakeDoc)).toBe(true);
+		expect(showDialog).toHaveBeenCalledWith(true);
+		expect(await openPwaInstallDialog({ getElementById: () => null })).toBe(false);
 	});
 });

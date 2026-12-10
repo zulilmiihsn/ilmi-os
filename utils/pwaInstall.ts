@@ -7,6 +7,16 @@ export interface BeforeInstallPromptEventLike extends Event {
 	userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+export interface PwaInstallElementLike extends HTMLElement {
+	showDialog: (forced?: boolean) => void;
+	hideDialog?: () => void;
+	externalPromptEvent?: BeforeInstallPromptEventLike | null;
+	isInstallAvailable?: boolean;
+	isUnderStandaloneMode?: boolean;
+}
+
+export const PWA_INSTALL_ELEMENT_ID = 'ilmi-pwa-install';
+
 interface NavigatorWithStandalone extends Navigator {
 	standalone?: boolean;
 }
@@ -36,13 +46,80 @@ export function getManualInstallHint(userAgent?: string): string {
 		: 'Open browser menu, then select "Install app".';
 }
 
-// Module-level capture so a prompt fired before Control Center mounts is never lost.
+// Module-level capture so a prompt fired before Control Center or <pwa-install> mounts is never lost.
 let deferredInstallPrompt: BeforeInstallPromptEventLike | null = null;
 let listenersBound = false;
+let elementModulePromise: Promise<void> | null = null;
 const subscribers = new Set<() => void>();
 
 function notifySubscribers() {
 	subscribers.forEach(fn => fn());
+}
+
+export function getDeferredInstallPrompt(): BeforeInstallPromptEventLike | null {
+	return deferredInstallPrompt;
+}
+
+export function subscribePwaInstall(listener: () => void): () => void {
+	subscribers.add(listener);
+	return () => {
+		subscribers.delete(listener);
+	};
+}
+
+export function notifyPwaInstalled(): void {
+	deferredInstallPrompt = null;
+	notifySubscribers();
+}
+
+export function ensurePwaInstallElementLoaded(): Promise<void> {
+	if (typeof window === 'undefined') return Promise.resolve();
+	if (!elementModulePromise) {
+		elementModulePromise = import('@khmyznikov/pwa-install')
+			.then(() => undefined)
+			.catch(() => {
+				elementModulePromise = null;
+			});
+	}
+	return elementModulePromise;
+}
+
+function isPwaInstallElement(el: unknown): el is PwaInstallElementLike {
+	return Boolean(
+		el &&
+			typeof el === 'object' &&
+			'showDialog' in el &&
+			typeof (el as { showDialog?: unknown }).showDialog === 'function'
+	);
+}
+
+export async function openPwaInstallDialog(
+	root: { getElementById: (id: string) => unknown } | null = typeof document !== 'undefined'
+		? document
+		: null
+): Promise<boolean> {
+	if (!root) return false;
+	await ensurePwaInstallElementLoaded();
+	if (typeof customElements !== 'undefined' && typeof customElements.whenDefined === 'function') {
+		try {
+			await Promise.race([
+				customElements.whenDefined('pwa-install'),
+				new Promise<void>(resolve => {
+					setTimeout(resolve, 1500);
+				}),
+			]);
+		} catch {
+			// Ignore customElements race errors in restricted environments.
+		}
+	}
+
+	const el = root.getElementById(PWA_INSTALL_ELEMENT_ID);
+	if (!isPwaInstallElement(el)) return false;
+	if (deferredInstallPrompt) {
+		el.externalPromptEvent = deferredInstallPrompt;
+	}
+	el.showDialog(true);
+	return true;
 }
 
 function bindGlobalListeners() {
@@ -67,7 +144,7 @@ export function initPwaInstallListener(): void {
 	bindGlobalListeners();
 }
 
-export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'installed' | 'manual';
+export type PwaInstallOutcome = 'accepted' | 'dismissed' | 'installed' | 'dialog' | 'manual';
 
 export function usePwaInstall() {
 	const [isInstalled, setIsInstalled] = useState(false);
@@ -101,6 +178,11 @@ export function usePwaInstall() {
 		if (isStandaloneDisplay()) {
 			setIsInstalled(true);
 			return { outcome: 'installed' };
+		}
+
+		const dialogOpened = await openPwaInstallDialog();
+		if (dialogOpened) {
+			return { outcome: 'dialog' };
 		}
 
 		const promptEvent = deferredInstallPrompt;

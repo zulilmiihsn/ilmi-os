@@ -1,6 +1,21 @@
 /* iLmi OS minimal PWA service worker (network-first HTML, cache-first immutable chunks) */
-const CACHE_NAME = 'ilmi-os-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/apple-touch-icon.png'];
+const CACHE_NAME = 'ilmi-os-v2';
+const APP_SHELL = [
+	'/',
+	'/manifest.webmanifest',
+	'/favicon.svg',
+	'/icons/apple-touch-icon.png',
+	'/media/Flappy.svg',
+	'/media/flappy/menu_idle.svg',
+	'/media/flappy/flap_up.svg',
+	'/media/flappy/glide_mid.svg',
+	'/media/flappy/flap_down.svg',
+	'/media/flappy/ascending.svg',
+	'/media/flappy/diving.svg',
+	'/media/flappy/hit_collision.svg',
+	'/media/flappy/game_over.svg',
+	'/media/flappy/highscore_victory.svg',
+];
 
 self.addEventListener('install', event => {
 	event.waitUntil(

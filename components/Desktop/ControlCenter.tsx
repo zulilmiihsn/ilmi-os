@@ -51,6 +51,11 @@ export default function ControlCenter() {
 
 	const handleInstallApp = async () => {
 		const res = await installApp();
+		if (res.outcome === 'dialog') {
+			setPwaHint(null);
+			close();
+			return;
+		}
 		if (res.hint) {
 			setPwaHint(res.hint);
 			if (pwaHintTimerRef.current !== null) window.clearTimeout(pwaHintTimerRef.current);
