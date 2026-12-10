@@ -432,9 +432,9 @@ test.describe('mobile shell', () => {
 		const switcher = page.getByRole('dialog', { name: 'App Switcher' });
 		await expect(switcher).toBeVisible({ timeout: 5000 });
 		await expect(switcher.getByRole('button', { name: 'Switch to Settings' })).toBeVisible();
-
-		// Return Home, open Calculator, then open App Switcher to see 2 recent apps & switch back to Settings.
-		await switcher.getByRole('button', { name: 'Return to Home Screen' }).click();
+		// Authentic iOS 26: no "Home Screen" button — tapping anywhere on empty backdrop closes switcher.
+		await expect(switcher.getByRole('button', { name: /Home Screen/i })).toHaveCount(0);
+		await page.mouse.click(20, 810);
 		await expect(switcher).toBeHidden({ timeout: 5000 });
 
 		await page.locator('[data-app-id="calculator"]').tap();
@@ -442,22 +442,18 @@ test.describe('mobile shell', () => {
 
 		await swipeUpAndPause();
 		await expect(switcher).toBeVisible({ timeout: 5000 });
-		await expect(switcher.getByText('2 Recent Apps')).toBeVisible();
-		await expect(switcher.getByRole('button', { name: 'Close All' })).toBeVisible();
+		await expect(switcher.getByRole('button', { name: 'Clear All' })).toBeVisible();
 
-		// Switch back to Settings from the deck.
+		// Switch back to Settings from the overlapping deck.
 		await switcher.getByRole('button', { name: 'Switch to Settings' }).click();
 		await expect(switcher).toBeHidden({ timeout: 5000 });
 		await expect(settings).toBeVisible({ timeout: 10000 });
 
-		// Re-open switcher and quit both apps to verify empty state.
+		// Re-open switcher and tap Clear All -> cascades cards upward one by one and returns to Home Screen.
 		await swipeUpAndPause();
 		await expect(switcher).toBeVisible({ timeout: 5000 });
-		await switcher.getByRole('button', { name: 'Close Calculator' }).click();
-		await expect(switcher.getByRole('button', { name: 'Switch to Calculator' })).toBeHidden({
-			timeout: 5000,
-		});
-		await switcher.getByRole('button', { name: 'Close Settings' }).click();
-		await expect(switcher.getByText('No Open Apps')).toBeVisible({ timeout: 5000 });
+		await switcher.getByRole('button', { name: 'Clear All' }).click();
+		await expect(switcher).toBeHidden({ timeout: 5000 });
+		await expect(page.locator('.ios-homescreen')).toBeVisible();
 	});
 });

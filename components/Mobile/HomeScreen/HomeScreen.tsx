@@ -196,7 +196,13 @@ function HomeScreen() {
 
 	const handleQuitSwitcherApp = useCallback(
 		(appId: string) => {
-			setRecentAppIds(prev => removeRecentApp(prev, appId));
+			setRecentAppIds(prev => {
+				const next = removeRecentApp(prev, appId);
+				if (next.length === 0) {
+					setIsAppSwitcherOpen(false);
+				}
+				return next;
+			});
 			closeApp(appId);
 			if (appId === currentApp || appId === appToOpen) {
 				clearAppLaunch();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { X } from 'lucide-react';
 import type { AppMetadata } from '@/types';
@@ -22,25 +22,35 @@ interface IosAppSwitcherProps {
 
 interface SwitcherCardProps {
 	app: AppMetadata;
+	index: number;
 	isActive: boolean;
+	isForcedDismiss: boolean;
+	deckDepth: { scale: number; y: number; opacity: number; zIndex: number };
+	registerNode: (id: string, el: HTMLDivElement | null) => void;
 	onSelect: () => void;
 	onQuit: () => void;
 }
 
-const APP_ACCENTS: Record<string, string> = {
-	music: 'from-[#fa2d48]/30 via-[#1c1c1e] to-[#0f0f12]',
-	safari: 'from-[#0a84ff]/28 via-[#1c1c1e] to-[#0f0f12]',
-	messages: 'from-[#34c759]/28 via-[#1c1c1e] to-[#0f0f12]',
-	phone: 'from-[#30d158]/28 via-[#1c1c1e] to-[#0f0f12]',
-	photos: 'from-[#ff9f0a]/26 via-[#1c1c1e] to-[#0f0f12]',
-	notes: 'from-[#ffd60a]/24 via-[#1c1c1e] to-[#0f0f12]',
-	reminders: 'from-[#0a84ff]/24 via-[#1c1c1e] to-[#0f0f12]',
-	settings: 'from-[#8e8e93]/30 via-[#1c1c1e] to-[#0f0f12]',
-	weather: 'from-[#38bdf8]/30 via-[#162840] to-[#0d1524]',
-	flappy: 'from-[#38bdf8]/32 via-[#183044] to-[#0e1b26]',
-	maps: 'from-[#34c759]/24 via-[#192822] to-[#0f1412]',
-	camera: 'from-[#636366]/32 via-[#18181a] to-[#0b0b0d]',
+const APP_SURFACES: Record<string, { bg: string; accent: string }> = {
+	music: { bg: 'from-[#2a1218] via-[#1b1215] to-[#110c0e]', accent: 'bg-[#fa2d48]/35' },
+	safari: { bg: 'from-[#102235] via-[#141a24] to-[#0e1116]', accent: 'bg-[#0a84ff]/30' },
+	messages: { bg: 'from-[#102918] via-[#131d17] to-[#0d120f]', accent: 'bg-[#34c759]/30' },
+	phone: { bg: 'from-[#102819] via-[#131c16] to-[#0d110e]', accent: 'bg-[#30d158]/30' },
+	photos: { bg: 'from-[#281e12] via-[#1c1713] to-[#110f0d]', accent: 'bg-[#ff9f0a]/30' },
+	notes: { bg: 'from-[#2b2511] via-[#1d1a13] to-[#12100d]', accent: 'bg-[#ffd60a]/30' },
+	reminders: { bg: 'from-[#112236] via-[#151b24] to-[#0e1116]', accent: 'bg-[#0a84ff]/30' },
+	settings: { bg: 'from-[#242428] via-[#1a1a1d] to-[#111113]', accent: 'bg-white/15' },
+	weather: { bg: 'from-[#194066] via-[#17304d] to-[#0e1c2e]', accent: 'bg-[#38bdf8]/35' },
+	flappy: { bg: 'from-[#164b68] via-[#15364a] to-[#0e212e]', accent: 'bg-[#38bdf8]/35' },
+	maps: { bg: 'from-[#142a1f] via-[#132019] to-[#0d1411]', accent: 'bg-[#34c759]/30' },
+	camera: { bg: 'from-[#1e1e21] via-[#151517] to-[#0b0b0d]', accent: 'bg-white/15' },
+	calculator: { bg: 'from-[#1c1c1e] via-[#141416] to-[#0c0c0d]', accent: 'bg-[#ff9f0a]/35' },
+	clock: { bg: 'from-[#1c1c1e] via-[#141416] to-[#0c0c0d]', accent: 'bg-[#ff9f0a]/30' },
 };
+
+const CLEAR_STAGGER_MS = 75;
+const CARD_FLY_OUT_MS = 260;
+const DEFAULT_DEPTH = { scale: 1, y: 0, opacity: 1, zIndex: 20 };
 
 function renderMiniIcon(app: AppMetadata, size: number) {
 	if (app.id === 'calendar') {
@@ -63,11 +73,23 @@ function renderMiniIcon(app: AppMetadata, size: number) {
 	return <span className="text-xs font-bold text-white">{app.name.charAt(0)}</span>;
 }
 
-function SwitcherCard({ app, isActive, onSelect, onQuit }: SwitcherCardProps) {
-	const dragRef = useRef<{ x: number; y: number; locked: 'v' | 'h' | null } | null>(null);
+function SwitcherCard({
+	app,
+	index,
+	isActive,
+	isForcedDismiss,
+	deckDepth,
+	registerNode,
+	onSelect,
+	onQuit,
+}: SwitcherCardProps) {
+	const dragRef = useRef<{ x: number; y: number; time: number; locked: 'v' | 'h' | null } | null>(
+		null
+	);
 	const movedRef = useRef(false);
 	const quitTimerRef = useRef<number | null>(null);
 	const [offsetY, setOffsetY] = useState(0);
+	const [isDraggingY, setIsDraggingY] = useState(false);
 	const [quitting, setQuitting] = useState(false);
 
 	useEffect(() => {
@@ -77,75 +99,96 @@ function SwitcherCard({ app, isActive, onSelect, onQuit }: SwitcherCardProps) {
 	}, []);
 
 	const triggerQuit = () => {
-		if (quitting) return;
+		if (quitting || isForcedDismiss) return;
 		setQuitting(true);
 		triggerHaptic('medium');
 		quitTimerRef.current = window.setTimeout(() => {
 			quitTimerRef.current = null;
 			onQuit();
-		}, 210);
+		}, CARD_FLY_OUT_MS);
 	};
 
 	const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-		if (quitting) return;
-		dragRef.current = { x: e.clientX, y: e.clientY, locked: null };
+		if (quitting || isForcedDismiss) return;
+		dragRef.current = { x: e.clientX, y: e.clientY, time: Date.now(), locked: null };
 		movedRef.current = false;
 	};
 
 	const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
 		const rec = dragRef.current;
-		if (!rec || quitting) return;
+		if (!rec || quitting || isForcedDismiss) return;
 		const dx = e.clientX - rec.x;
 		const dy = e.clientY - rec.y;
-		if (!rec.locked && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-			rec.locked = Math.abs(dy) > Math.abs(dx) ? 'v' : 'h';
+		if (!rec.locked && (Math.abs(dx) > 7 || Math.abs(dy) > 7)) {
+			rec.locked = Math.abs(dy) > Math.abs(dx) * 1.1 ? 'v' : 'h';
 		}
-		if (rec.locked === 'v' && dy < 0) {
+		if (rec.locked === 'v') {
 			movedRef.current = true;
-			setOffsetY(dy);
+			setIsDraggingY(true);
+			// Natural iOS upward drag + subtle downward rubber-band resistance.
+			setOffsetY(dy < 0 ? dy : dy * 0.16);
 		}
 	};
 
-	const finishPointer = () => {
+	const finishPointer = (e: React.PointerEvent<HTMLDivElement>) => {
 		const rec = dragRef.current;
 		dragRef.current = null;
-		if (!rec || quitting) return;
-		if (offsetY < -85) {
+		setIsDraggingY(false);
+		if (!rec || quitting || isForcedDismiss) return;
+		const dy = e.clientY - rec.y;
+		const elapsed = Math.max(1, Date.now() - rec.time);
+		const upwardVelocity = -dy / elapsed;
+		if (offsetY < -82 || (dy < -36 && upwardVelocity > 0.42)) {
 			triggerQuit();
 		} else {
 			setOffsetY(0);
 		}
 	};
 
-	const gradient = APP_ACCENTS[app.id] ?? 'from-white/15 via-[#1c1c1e] to-[#0f0f12]';
-	const dragOpacity = quitting ? 0 : Math.max(0.25, 1 + offsetY / 260);
-	const cardTransform = quitting
-		? 'translate3d(0, -120%, 0) scale(0.86)'
-		: `translate3d(0, ${offsetY}px, 0) scale(${offsetY < 0 ? Math.max(0.92, 1 + offsetY / 900) : 1})`;
+	const dismissing = quitting || isForcedDismiss;
+	const surface = APP_SURFACES[app.id] ?? {
+		bg: 'from-[#242428] via-[#1a1a1d] to-[#101012]',
+		accent: 'bg-white/15',
+	};
+
+	const dragScale = offsetY < 0 ? Math.max(0.88, 1 + offsetY / 820) : 1;
+	const totalScale = dismissing ? 0.84 : deckDepth.scale * dragScale;
+	const totalY = dismissing ? -520 : deckDepth.y + offsetY;
+	const totalOpacity = dismissing
+		? 0
+		: Math.max(0.18, deckDepth.opacity * (offsetY < 0 ? Math.max(0.3, 1 + offsetY / 280) : 1));
 
 	return (
 		<div
-			className="snap-center shrink-0 w-[68vw] max-w-[268px] flex flex-col gap-2.5 select-none"
+			ref={el => registerNode(app.id, el)}
+			data-switcher-card={app.id}
+			data-dismissing={dismissing ? 'true' : undefined}
+			onClick={e => e.stopPropagation()}
+			className={`snap-center shrink-0 w-[66vw] max-w-[266px] flex flex-col gap-2.5 select-none ${
+				index > 0 ? '-ml-5' : ''
+			}`}
 			style={{
-				transform: cardTransform,
-				opacity: dragOpacity,
-				transition:
-					dragRef.current && offsetY !== 0
-						? 'none'
-						: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
+				zIndex: isDraggingY ? 40 : deckDepth.zIndex,
+				transform: `translate3d(0, ${totalY}px, 0) scale(${totalScale})`,
+				opacity: totalOpacity,
+				transition: isDraggingY
+					? 'none'
+					: dismissing
+						? `transform ${CARD_FLY_OUT_MS}ms cubic-bezier(0.32, 0, 0.2, 1), opacity ${CARD_FLY_OUT_MS - 40}ms ease-out`
+						: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
 			}}
 			onPointerDown={handlePointerDown}
 			onPointerMove={handlePointerMove}
 			onPointerUp={finishPointer}
 			onPointerCancel={finishPointer}
 		>
-			{/* App Header Row */}
-			<div className="flex items-center justify-between gap-2 px-1">
+			{/* iOS 26 Floating App Header Above Card */}
+			<div className="flex items-center justify-between gap-2 px-1.5">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-[7px] overflow-hidden shrink-0 bg-white/10 shadow-xs">
-						{renderMiniIcon(app, 28)}
+					<div className="w-[26px] h-[26px] rounded-[7px] overflow-hidden shrink-0 bg-white/10 shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
+						{renderMiniIcon(app, 26)}
 					</div>
-					<span className="text-[14px] font-semibold text-white truncate drop-shadow-xs">
+					<span className="text-[14px] font-semibold tracking-[-0.015em] text-white truncate drop-shadow-[0_1px_6px_rgba(0,0,0,0.55)]">
 						{app.name}
 					</span>
 				</div>
@@ -156,13 +199,13 @@ function SwitcherCard({ app, isActive, onSelect, onQuit }: SwitcherCardProps) {
 						e.stopPropagation();
 						triggerQuit();
 					}}
-					className="ios-glass-wallpaper w-7 h-7 rounded-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform shrink-0"
+					className="ios-glass-wallpaper w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition-transform shrink-0"
 				>
-					<X aria-hidden="true" size={14} strokeWidth={2.4} />
+					<X aria-hidden="true" size={12.5} strokeWidth={2.5} />
 				</button>
 			</div>
 
-			{/* Interactive Card Preview */}
+			{/* iOS 26 Concentric Rounded App Screen Card */}
 			<button
 				type="button"
 				aria-label={`Switch to ${app.name}`}
@@ -175,34 +218,42 @@ function SwitcherCard({ app, isActive, onSelect, onQuit }: SwitcherCardProps) {
 					triggerHaptic('light');
 					onSelect();
 				}}
-				className={`relative w-full h-[54dvh] max-h-[456px] rounded-[30px] overflow-hidden bg-gradient-to-b ${gradient} border ${
-					isActive ? 'border-white/35 ring-1 ring-white/20' : 'border-white/18'
-				} shadow-[0_24px_48px_rgba(0,0,0,0.45)] flex flex-col justify-between p-5 text-left active:scale-[0.98] transition-transform`}
+				className={`relative w-full h-[60dvh] max-h-[504px] rounded-[38px] overflow-hidden bg-gradient-to-b ${surface.bg} border ${
+					isActive ? 'border-white/30' : 'border-white/16'
+				} shadow-[0_28px_64px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.28)] flex flex-col justify-between p-4 text-left active:scale-[0.985] transition-transform`}
 			>
-				{/* Mini iOS Status Bar Silhouette */}
-				<div className="flex items-center justify-between opacity-55" aria-hidden="true">
-					<span className="w-9 h-2 rounded-full bg-white/50" />
-					<span className="w-16 h-3.5 rounded-full bg-black/75" />
-					<span className="w-10 h-2 rounded-full bg-white/50" />
+				{/* Subtle Liquid Glass Top Specular Sheen */}
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-white/[0.11] to-transparent"
+				/>
+
+				{/* Authentic Mini Status Bar + Dynamic Island */}
+				<div
+					className="relative z-10 flex items-center justify-between px-1 pt-0.5"
+					aria-hidden="true"
+				>
+					<span className="w-8 h-1.5 rounded-full bg-white/55" />
+					<span className="w-[62px] h-[16px] rounded-full bg-black/85 border border-white/[0.06]" />
+					<span className="w-9 h-1.5 rounded-full bg-white/55" />
 				</div>
 
-				{/* Centered App Identity Preview */}
-				<div className="flex flex-col items-center justify-center gap-3 my-auto">
-					<div className="w-16 h-16 rounded-[16px] overflow-hidden shadow-[0_10px_28px_rgba(0,0,0,0.35)] bg-white/10">
-						{renderMiniIcon(app, 64)}
+				{/* Clean App Preview Surface */}
+				<div className="relative z-10 flex-1 flex flex-col items-center justify-center gap-3.5 px-3">
+					<div
+						className={`w-[68px] h-[68px] rounded-[18px] overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.45)] ring-1 ring-white/15 ${surface.accent}`}
+					>
+						{renderMiniIcon(app, 68)}
 					</div>
-					<div className="text-center">
-						<p className="text-[16px] font-semibold text-white tracking-tight">{app.name}</p>
-						<p className="text-[11.5px] text-white/60 mt-0.5">
-							{isActive ? 'Currently open' : 'Tap to resume'}
-						</p>
+					<div className="w-full max-w-[168px] space-y-2 opacity-40" aria-hidden="true">
+						<div className="h-2.5 w-3/4 mx-auto rounded-full bg-white/40" />
+						<div className="h-2 w-1/2 mx-auto rounded-full bg-white/25" />
 					</div>
 				</div>
 
-				{/* Subtle Footer Cue */}
-				<div className="flex flex-col items-center gap-2" aria-hidden="true">
-					<span className="text-[10.5px] font-medium text-white/45">Swipe up to close</span>
-					<span className="w-20 h-1 rounded-full bg-white/35" />
+				{/* Passive Home Indicator Silhouette */}
+				<div className="relative z-10 flex justify-center pb-0.5" aria-hidden="true">
+					<span className="w-24 h-[4px] rounded-full bg-white/40" />
 				</div>
 			</button>
 		</div>
@@ -219,15 +270,73 @@ function IosAppSwitcher({
 	onClose,
 }: IosAppSwitcherProps) {
 	const dialogRef = useRef<HTMLDivElement>(null);
-	const presence = useAnimatedPresence(isOpen, 200);
+	const deckRef = useRef<HTMLDivElement>(null);
+	const cardNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
+	const clearTimersRef = useRef<number[]>([]);
+	const scrollRafRef = useRef<number | null>(null);
+	const [clearingIds, setClearingIds] = useState<ReadonlySet<string>>(() => new Set());
+	const [depths, setDepths] = useState<
+		Record<string, { scale: number; y: number; opacity: number; zIndex: number }>
+	>({});
+	const presence = useAnimatedPresence(isOpen, 220);
 
 	useRestoreFocus(isOpen, dialogRef);
 	useFocusTrap(isOpen, dialogRef);
 
+	const clearPendingCascade = useCallback(() => {
+		clearTimersRef.current.forEach(id => window.clearTimeout(id));
+		clearTimersRef.current = [];
+	}, []);
+
+	const registerCardNode = useCallback((id: string, el: HTMLDivElement | null) => {
+		if (el) {
+			cardNodesRef.current.set(id, el);
+		} else {
+			cardNodesRef.current.delete(id);
+		}
+	}, []);
+
+	// Scroll-linked iOS 26 card deck perspective (scale, depth Y-drop, z-order, opacity).
+	const updateDeckDepths = useCallback(() => {
+		const deck = deckRef.current;
+		if (!deck) return;
+		const deckRect = deck.getBoundingClientRect();
+		if (deckRect.width <= 0) return;
+		const centerX = deckRect.left + deckRect.width / 2;
+		const next: Record<string, { scale: number; y: number; opacity: number; zIndex: number }> = {};
+
+		cardNodesRef.current.forEach((node, id) => {
+			const rect = node.getBoundingClientRect();
+			const cardCenter = rect.left + rect.width / 2;
+			const dist = Math.abs(cardCenter - centerX) / Math.max(1, deckRect.width * 0.62);
+			const clamped = Math.min(1.5, dist);
+			next[id] = {
+				scale: Number((1 - Math.min(0.13, clamped * 0.1)).toFixed(3)),
+				y: Math.round(Math.min(16, clamped * 12)),
+				opacity: Number((1 - Math.min(0.3, clamped * 0.22)).toFixed(3)),
+				zIndex: Math.max(1, 25 - Math.round(clamped * 12)),
+			};
+		});
+		setDepths(next);
+	}, []);
+
+	const handleDeckScroll = useCallback(() => {
+		if (scrollRafRef.current !== null) return;
+		scrollRafRef.current = window.requestAnimationFrame(() => {
+			scrollRafRef.current = null;
+			updateDeckDepths();
+		});
+	}, [updateDeckDepths]);
+
 	useEffect(() => {
-		if (!isOpen) return;
+		if (!isOpen) {
+			clearPendingCascade();
+			setClearingIds(new Set());
+			return;
+		}
 		const frame = window.requestAnimationFrame(() => {
 			dialogRef.current?.focus({ preventScroll: true });
+			updateDeckDepths();
 		});
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') {
@@ -241,9 +350,62 @@ function IosAppSwitcher({
 			window.cancelAnimationFrame(frame);
 			document.removeEventListener('keydown', onKeyDown);
 		};
-	}, [isOpen, onClose]);
+	}, [isOpen, onClose, clearPendingCascade, updateDeckDepths]);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const frame = window.requestAnimationFrame(updateDeckDepths);
+		return () => window.cancelAnimationFrame(frame);
+	}, [isOpen, apps.length, updateDeckDepths]);
+
+	useEffect(() => {
+		return () => {
+			clearPendingCascade();
+			if (scrollRafRef.current !== null) {
+				window.cancelAnimationFrame(scrollRafRef.current);
+				scrollRafRef.current = null;
+			}
+		};
+	}, [clearPendingCascade]);
+
+	// Staggered one-by-one upward swipe cascade when clearing all recent apps.
+	const handleClearAllCascade = useCallback(() => {
+		if (apps.length === 0 || clearingIds.size > 0) return;
+		clearPendingCascade();
+		const orderedIds = apps.map(app => app.id);
+
+		orderedIds.forEach((id, idx) => {
+			const timer = window.setTimeout(() => {
+				triggerHaptic('light');
+				setClearingIds(prev => {
+					const next = new Set(prev);
+					next.add(id);
+					return next;
+				});
+			}, idx * CLEAR_STAGGER_MS);
+			clearTimersRef.current.push(timer);
+		});
+
+		const finishTimer = window.setTimeout(
+			() => {
+				clearTimersRef.current = [];
+				setClearingIds(new Set());
+				onQuitAll();
+			},
+			(orderedIds.length - 1) * CLEAR_STAGGER_MS + CARD_FLY_OUT_MS + 40
+		);
+		clearTimersRef.current.push(finishTimer);
+	}, [apps, clearingIds.size, clearPendingCascade, onQuitAll]);
+
+	const handleBackdropDismiss = useCallback(() => {
+		if (clearingIds.size > 0) return;
+		triggerHaptic('light');
+		onClose();
+	}, [clearingIds.size, onClose]);
 
 	if (!presence.mounted) return null;
+
+	const isClearing = clearingIds.size > 0;
 
 	return (
 		<div
@@ -252,12 +414,7 @@ function IosAppSwitcher({
 			role="dialog"
 			aria-modal="true"
 			aria-label="App Switcher"
-			onClick={e => {
-				if (e.target === e.currentTarget) {
-					triggerHaptic('light');
-					onClose();
-				}
-			}}
+			onClick={handleBackdropDismiss}
 			className={`${
 				presence.exiting ? 'motion-smooth-fade-out pointer-events-none' : 'motion-smooth-fade'
 			} fixed inset-0 z-[85] flex flex-col focus:outline-none select-none`}
@@ -265,57 +422,44 @@ function IosAppSwitcher({
 			{/* Sibling blur backdrop avoids nesting backdrop-filter buttons inside a Backdrop Root */}
 			<div
 				aria-hidden="true"
-				className="absolute inset-0 bg-black/45 backdrop-blur-2xl pointer-events-none"
+				className="absolute inset-0 bg-black/38 backdrop-blur-2xl pointer-events-none"
 			/>
 
-			<div
-				onClick={e => {
-					if (e.target === e.currentTarget) {
-						triggerHaptic('light');
-						onClose();
-					}
-				}}
-				className="relative z-10 flex-1 flex flex-col justify-between pt-[max(env(safe-area-inset-top),3rem)] pb-[max(env(safe-area-inset-bottom),1rem)]"
-			>
-				{/* Top Bar */}
-				<div className="px-5 flex items-center justify-between shrink-0">
-					<span className="text-[13px] font-semibold tracking-tight text-white/75">
-						{apps.length > 0
-							? `${apps.length} Recent ${apps.length === 1 ? 'App' : 'Apps'}`
-							: 'App Switcher'}
-					</span>
-					{apps.length >= 2 && (
+			<div className="relative z-10 flex-1 flex flex-col justify-between pt-[max(env(safe-area-inset-top),3.25rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+				{/* Minimal Top Floating Action (Clear All only when >= 2 apps) */}
+				<div className="px-5 h-9 flex items-center justify-end shrink-0">
+					{apps.length >= 2 && !isClearing && (
 						<button
 							type="button"
-							onClick={() => {
-								triggerHaptic('medium');
-								onQuitAll();
+							onClick={e => {
+								e.stopPropagation();
+								handleClearAllCascade();
 							}}
 							className="ios-glass-wallpaper px-3.5 h-8 rounded-full text-[12.5px] font-semibold text-white active:scale-95 transition-transform"
 						>
-							Close All
+							Clear All
 						</button>
 					)}
 				</div>
 
-				{/* Horizontal Snap Deck */}
+				{/* Overlapping Cascading Card Deck */}
 				{apps.length > 0 ? (
 					<div
-						onClick={e => {
-							if (e.target === e.currentTarget) {
-								triggerHaptic('light');
-								onClose();
-							}
-						}}
+						ref={deckRef}
+						onScroll={handleDeckScroll}
 						className={`${
 							presence.exiting ? 'motion-smooth-sheet-exit' : 'motion-smooth-sheet'
-						} flex-1 flex items-center gap-5 overflow-x-auto snap-x snap-mandatory px-[16vw] no-scrollbar`}
+						} flex-1 flex items-center overflow-x-auto snap-x snap-mandatory px-[17vw] no-scrollbar`}
 					>
-						{apps.map(app => (
+						{apps.map((app, index) => (
 							<SwitcherCard
 								key={app.id}
 								app={app}
+								index={index}
 								isActive={app.id === activeAppId}
+								isForcedDismiss={clearingIds.has(app.id)}
+								deckDepth={depths[app.id] ?? DEFAULT_DEPTH}
+								registerNode={registerCardNode}
 								onSelect={() => onSelectApp(app.id)}
 								onQuit={() => onQuitApp(app.id)}
 							/>
@@ -323,37 +467,12 @@ function IosAppSwitcher({
 					</div>
 				) : (
 					<div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
-						<p className="text-[18px] font-semibold text-white">No Open Apps</p>
-						<p className="text-[13px] text-white/60 mt-1">
-							Open any app and swipe up &amp; pause to switch quickly.
-						</p>
-						<button
-							type="button"
-							onClick={() => {
-								triggerHaptic('light');
-								onClose();
-							}}
-							className="ios-glass-wallpaper mt-5 px-5 h-10 rounded-full text-[14px] font-semibold text-white active:scale-95 transition-transform"
-						>
-							Home Screen
-						</button>
+						<p className="text-[17px] font-semibold tracking-tight text-white/85">No Recent Apps</p>
 					</div>
 				)}
 
-				{/* Bottom Return-to-Home Bar */}
-				<div className="flex justify-center pt-2 shrink-0">
-					<button
-						type="button"
-						aria-label="Return to Home Screen"
-						onClick={() => {
-							triggerHaptic('light');
-							onClose();
-						}}
-						className="py-2 px-6 bg-transparent border-0 cursor-pointer active:scale-95 transition-transform"
-					>
-						<span aria-hidden="true" className="block w-[134px] h-[5px] rounded-full bg-white/70" />
-					</button>
-				</div>
+				{/* Passive Bottom Spacing (tap anywhere to return to Home Screen) */}
+				<div className="h-4 shrink-0" aria-hidden="true" />
 			</div>
 		</div>
 	);
