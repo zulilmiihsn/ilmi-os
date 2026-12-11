@@ -67,7 +67,7 @@ export default function KeypadView({
 
 	return (
 		<div
-			className={`flex-1 min-h-0 overflow-y-auto flex flex-col pb-24 @xl:pb-6 @xl:flex-none @xl:my-auto @xl:w-full @xl:max-w-[340px] @xl:rounded-3xl @xl:py-6 @xl:px-2 @xl:border @xl:shadow-sm ${
+			className={`flex-1 min-h-0 overflow-y-auto @xl:overflow-hidden flex flex-col pb-24 @xl:pb-6 @xl:flex-none @xl:my-auto @xl:w-full @xl:max-w-[340px] @xl:rounded-3xl @xl:py-6 @xl:px-2 @xl:border @xl:shadow-sm ${
 				darkMode
 					? 'bg-black @xl:bg-[#252528] @xl:border-white/[0.08]'
 					: 'bg-white @xl:bg-[#f5f5f7] @xl:border-black/[0.06]'

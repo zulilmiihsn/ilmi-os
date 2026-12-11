@@ -1,11 +1,22 @@
 import { memo } from 'react';
+import { INITIAL_BOOT_PROGRESS } from '@/utils/bootPreload';
 
-const BootScreen = () => {
+interface BootScreenProps {
+	progress?: number;
+	exiting?: boolean;
+}
+
+const BootScreen = ({ progress = INITIAL_BOOT_PROGRESS, exiting = false }: BootScreenProps) => {
+	const clamped = Math.max(0.02, Math.min(1, progress));
+
 	return (
 		<div
-			className="fixed inset-0 bg-[#0b0b0d] z-[9999] flex flex-col items-center justify-center cursor-none touch-none select-none"
+			className={`fixed inset-0 bg-[#0b0b0d] z-[9999] flex flex-col items-center justify-center touch-none select-none transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+				exiting ? 'opacity-0 pointer-events-none' : 'opacity-100 cursor-none'
+			}`}
 			role="status"
 			aria-label="Loading"
+			aria-hidden={exiting ? 'true' : undefined}
 		>
 			<svg
 				className="w-20 h-20 sm:w-[88px] sm:h-[88px] text-white fill-current"
@@ -20,7 +31,10 @@ const BootScreen = () => {
 				aria-hidden="true"
 				className="mt-14 w-[176px] sm:w-[200px] h-[4px] rounded-full bg-white/20 overflow-hidden"
 			>
-				<div className="apple-boot-progress h-full w-full origin-left rounded-full bg-white/95" />
+				<div
+					className="h-full w-full origin-left rounded-full bg-white/95 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+					style={{ transform: `scaleX(${clamped})` }}
+				/>
 			</div>
 			<span className="sr-only">Loading</span>
 		</div>

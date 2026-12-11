@@ -7,9 +7,9 @@ export const SEED_EMAILS: Email[] = [
 	{
 		id: 'welcome-ilmi',
 		from: 'Zulilmi',
-		subject: 'halo bro, selamat datang di iLmi OS',
+		subject: 'halo, welcome di iLmi OS (iOS)',
 		preview:
-			'halo bro, makasih ya udah mampir ke iLmi OS. ini workspace simulasi macOS sama iOS yang kubuat sendiri. santai aja, coba buka-buka appnya kayak Maps, Music, Photos, Camera, sampai Terminal. kalau mau kirim mail beneran ke user lain juga bisa pakai alamat @handle@ilmi.os. enjoy bro!',
+			'makasih ya udah mampir ke mariii. ini sebenarnya iseng aja sih iOS iOSan yang kubuat sendiri. santai aja, coba buka-buka appnya kayak Maps, Music, Photos, Camera, sampai Terminal. kalau mau kirim mail beneran ke user lain juga bisa pakai alamat @handle@ilmi.os. enjoy ya!',
 		date: 'Today',
 		read: false,
 		mailbox: 'inbox',

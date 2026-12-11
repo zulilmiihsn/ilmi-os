@@ -7,8 +7,6 @@ import { isImageWallpaper } from '@/stores/settings';
 
 interface HomeScreenHeaderProps {
 	wallpaper: string;
-	wallpaperRef?: React.RefObject<HTMLDivElement>;
-	currentPage?: number;
 	isAppOpen: boolean;
 	isEditing: boolean;
 	onExitEditing: () => void;
@@ -18,8 +16,6 @@ interface HomeScreenHeaderProps {
 
 function HomeScreenHeader({
 	wallpaper,
-	wallpaperRef,
-	currentPage = 0,
 	isAppOpen,
 	isEditing,
 	onExitEditing,
@@ -28,15 +24,8 @@ function HomeScreenHeader({
 }: HomeScreenHeaderProps) {
 	return (
 		<>
-			{/* Wallpaper with live 1:1 iOS page parallax (oversized 24px on all edges to prevent bleed) */}
-			<div
-				key={wallpaper}
-				ref={wallpaperRef}
-				className="wallpaper absolute -inset-6 z-0 pointer-events-none transition-transform duration-[440ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-				style={{
-					transform: `translate3d(${currentPage === 0 ? '0px' : '-12px'}, 0, 0)`,
-				}}
-			>
+			{/* Static full-bleed wallpaper so Dock & pagination glass never re-blur during page swipes */}
+			<div key={wallpaper} className="wallpaper absolute inset-0 z-0 pointer-events-none">
 				{isImageWallpaper(wallpaper) ? (
 					<Image
 						src={wallpaper}

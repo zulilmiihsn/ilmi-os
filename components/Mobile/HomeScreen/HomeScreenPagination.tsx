@@ -35,10 +35,8 @@ function HomeScreenPagination({
 							}}
 							aria-label={`Page ${index + 1}${isCurrent ? ' (current)' : ''}`}
 							aria-current={isCurrent ? 'page' : undefined}
-							className={`h-[7px] rounded-full transition-[width,background-color,transform] duration-350 ease-[cubic-bezier(0.34,1.4,0.64,1)] cursor-pointer border-0 p-0 active:scale-90 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue ${
-								isCurrent
-									? 'w-4 bg-white shadow-[0_0_8px_rgba(255,255,255,0.5)]'
-									: 'w-[7px] bg-white/45 hover:bg-white/75'
+							className={`w-[7px] h-[7px] rounded-full bg-white transition-[opacity,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer border-0 p-0 active:scale-90 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-ios-blue ${
+								isCurrent ? 'opacity-100 scale-110' : 'opacity-45 hover:opacity-75 scale-100'
 							}`}
 						/>
 					);

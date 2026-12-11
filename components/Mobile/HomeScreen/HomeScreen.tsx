@@ -64,7 +64,6 @@ function HomeScreen() {
 
 	const appContainerRef = useRef<HTMLDivElement>(null);
 	const pagesSliderRef = useRef<HTMLDivElement>(null);
-	const wallpaperRef = useRef<HTMLDivElement>(null);
 	const [currentPage, setCurrentPage] = useState(0);
 
 	const {
@@ -258,7 +257,6 @@ function HomeScreen() {
 		clearAppLaunch,
 		appContainerRef,
 		pagesSliderRef,
-		wallpaperRef,
 		notificationCenterRef,
 		controlCenterRef,
 		isNotificationCenterOpen,
@@ -335,7 +333,7 @@ function HomeScreen() {
 	return (
 		<ErrorBoundary>
 			<div
-				className="ios-homescreen w-screen h-[100dvh] bg-[#1c1c1e] overflow-hidden relative touch-pan-x select-none"
+				className="ios-homescreen w-screen h-[100dvh] bg-[#1c1c1e] overflow-hidden relative touch-none select-none"
 				onDragStart={handlePreventDrag}
 				onTouchStart={handleTouchStart}
 				onTouchMove={handleTouchMove}
@@ -349,8 +347,6 @@ function HomeScreen() {
 			>
 				<HomeScreenHeader
 					wallpaper={wallpaper}
-					wallpaperRef={wallpaperRef}
-					currentPage={currentPage}
 					isAppOpen={Boolean(currentApp || appToOpen)}
 					isEditing={isEditing}
 					onExitEditing={exitEditing}

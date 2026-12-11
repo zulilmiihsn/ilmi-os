@@ -23,7 +23,7 @@ export interface SettingsState {
 	setReopenWindows: (reopen: boolean) => void;
 }
 
-export const DEFAULT_WALLPAPER = '/media/macos-tahoe.png';
+export const DEFAULT_WALLPAPER = '/media/macos-tahoe.webp';
 export const DEFAULT_USER_NAME = 'User';
 export const DEFAULT_GLASS_TINT = 50;
 
@@ -112,8 +112,18 @@ export function isImageWallpaper(value: string): boolean {
 const RENAMED_WALLPAPERS: Record<string, string> = {
 	'/media/Wallpaper-desktop-1.jpg': DEFAULT_WALLPAPER,
 	'/media/Wallpaper-desktop-1.webp': DEFAULT_WALLPAPER,
-	'/media/Wallpaper-1.png': '/media/ios-26-1.png',
-	'/media/Wallpaper-1.webp': '/media/ios-26-1.png',
+	'/media/Wallpaper-1.png': '/media/ios-26-1.webp',
+	'/media/Wallpaper-1.webp': '/media/ios-26-1.webp',
+	'/media/macos-tahoe.png': '/media/macos-tahoe.webp',
+	'/media/macos-sequoia.png': '/media/macos-sequoia.webp',
+	'/media/macos-sonoma.png': '/media/macos-sonoma.webp',
+	'/media/ios-26-1.png': '/media/ios-26-1.webp',
+	'/media/ios-26-2.png': '/media/ios-26-2.webp',
+	'/media/ios-26-3.png': '/media/ios-26-3.webp',
+	'/media/ios-26-4.png': '/media/ios-26-4.webp',
+	'/media/ios-26-dusk.png': '/media/ios-26-dusk.webp',
+	'/media/ios-26-halo.png': '/media/ios-26-halo.webp',
+	'/media/ios-26-shadow.png': '/media/ios-26-shadow.webp',
 };
 
 export function migrateWallpaper(value: unknown): string {

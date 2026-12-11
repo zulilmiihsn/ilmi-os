@@ -111,12 +111,14 @@ html.dark {
 	}
 
 	/* Hide scrollbar */
-	.scrollbar-hide {
+	.scrollbar-hide,
+	.no-scrollbar {
 		-ms-overflow-style: none;
 		scrollbar-width: none;
 	}
 
-	.scrollbar-hide::-webkit-scrollbar {
+	.scrollbar-hide::-webkit-scrollbar,
+	.no-scrollbar::-webkit-scrollbar {
 		display: none;
 	}
 
@@ -140,11 +142,11 @@ html.dark {
 	}
 
 	:not([data-scrollbar-probe])::-webkit-scrollbar-track:vertical {
-		margin: 6px 0;
+		margin: 10px 0;
 	}
 
 	:not([data-scrollbar-probe])::-webkit-scrollbar-track:horizontal {
-		margin: 0 6px;
+		margin: 0 10px;
 	}
 
 	:not([data-scrollbar-probe])::-webkit-scrollbar-thumb {

@@ -27,49 +27,34 @@ interface NotificationsState {
 	dismissNotification: (id: string) => boolean;
 	clearAllNotifications: () => boolean;
 	addNotification: (notification: Omit<NotificationItem, 'id'>) => boolean;
+	triggerWelcomeBanner: () => boolean;
 	dismissBanner: () => void;
 }
 
+/**
+ * First-visit notifications matching the real unread welcome thread in Messages
+ * and real welcome email in Mail (zero fake placeholder entries).
+ */
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 	{
-		id: 'notif-1',
+		id: 'notif-welcome-messages',
+		appId: 'messages',
+		appName: 'Messages',
+		appIcon: '/media/Message.webp',
+		title: 'Zulilmi',
+		message: 'halo hehe, welcome di iLmi-OS (iOS) — coba-coba aja dulu semuanya!',
+		time: 'now',
+		unread: true,
+	},
+	{
+		id: 'notif-welcome-mail',
 		appId: 'mail',
 		appName: 'Mail',
 		appIcon: '/media/Mail.webp',
-		title: 'GitHub Notifications',
-		message: '[zulilmiihsn/iLmi] Build #482 completed successfully on main branch.',
-		time: '5m ago',
+		title: 'Zulilmi',
+		message: 'halo, welcome di iLmi OS (iOS) — makasih ya udah mampir ke mariii.',
+		time: '1m ago',
 		unread: true,
-	},
-	{
-		id: 'notif-2',
-		appId: 'calendar',
-		appName: 'Calendar',
-		appIcon: '/media/Calendar.webp',
-		title: 'Project Review & Architecture Sync',
-		message: 'Meeting with Dev Team starts in 15 minutes via Google Meet.',
-		time: '20m ago',
-		unread: true,
-	},
-	{
-		id: 'notif-3',
-		appId: 'notes',
-		appName: 'Notes',
-		appIcon: '/media/Note.webp',
-		title: 'Recent Note',
-		message: 'iOS Design System checklist & fluid spring physics parameters updated.',
-		time: '1h ago',
-		unread: false,
-	},
-	{
-		id: 'notif-4',
-		appId: 'photos',
-		appName: 'Photos',
-		appIcon: '/media/Gallery.webp',
-		title: 'Memories',
-		message: 'Rediscover your favorite moments from this day last year.',
-		time: '3h ago',
-		unread: false,
 	},
 ];
 
@@ -215,6 +200,49 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 			}, 4200);
 		}
 		return saved;
+	},
+
+	triggerWelcomeBanner: () => {
+		if (typeof window === 'undefined') return false;
+		const state = get();
+		if (state.storageCorrupted) return false;
+
+		let alreadyPersisted = false;
+		try {
+			alreadyPersisted = window.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY) !== null;
+		} catch {
+			return false;
+		}
+		if (alreadyPersisted) return false;
+
+		const settings = useSettingsStore.getState();
+		const focusActive = useControlCenterStore.getState().focusMode;
+		if (!settings.notificationsEnabled || focusActive || settings.passcodeHash !== null) {
+			return false;
+		}
+
+		const welcomeItem = state.notifications.find(n => n.id === 'notif-welcome-messages');
+		if (!welcomeItem) return false;
+
+		const result = persistNotifications(state.notifications, state);
+		if (!result.saved) {
+			set({ storageCorrupted: result.corrupted, lastSaveError: true });
+			return false;
+		}
+
+		set({
+			activeBanner: welcomeItem,
+			hydrated: true,
+			storageCorrupted: false,
+			lastSaveError: false,
+		});
+
+		if (bannerTimer) clearTimeout(bannerTimer);
+		bannerTimer = setTimeout(() => {
+			bannerTimer = null;
+			set(curr => (curr.activeBanner?.id === welcomeItem.id ? { activeBanner: null } : curr));
+		}, 4200);
+		return true;
 	},
 
 	dismissBanner: () => {

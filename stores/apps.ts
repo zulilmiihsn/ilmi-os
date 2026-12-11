@@ -140,7 +140,7 @@ const defaultApps: AppMetadata[] = [
 	{
 		id: 'calculator',
 		name: 'Calculator',
-		icon: '/media/Calculator.svg',
+		icon: '/media/Calculator.webp',
 		component: 'Calculator',
 		platform: 'both',
 		showInDock: false,
@@ -198,7 +198,7 @@ const defaultApps: AppMetadata[] = [
 	{
 		id: 'weather',
 		name: 'Weather',
-		icon: '/media/Weather.svg',
+		icon: '/media/Weather.webp',
 		component: 'Weather',
 		platform: 'both',
 		showInDock: false,
@@ -208,7 +208,7 @@ const defaultApps: AppMetadata[] = [
 	{
 		id: 'reminders',
 		name: 'Reminders',
-		icon: '/media/Reminders.svg',
+		icon: '/media/Reminders.webp',
 		component: 'Reminders',
 		platform: 'both',
 		showInDock: false,
@@ -238,7 +238,7 @@ const defaultApps: AppMetadata[] = [
 	{
 		id: 'contacts',
 		name: 'Contacts',
-		icon: '/media/Contacts.svg',
+		icon: '/media/Contacts.webp',
 		component: 'Contacts',
 		platform: 'both',
 		showInDock: false,
@@ -248,7 +248,7 @@ const defaultApps: AppMetadata[] = [
 	{
 		id: 'voicememos',
 		name: 'Voice Memos',
-		icon: '/media/VoiceMemos.svg',
+		icon: '/media/VoiceMemos.webp',
 		component: 'VoiceMemos',
 		platform: 'both',
 		showInDock: false,
@@ -258,7 +258,7 @@ const defaultApps: AppMetadata[] = [
 	{
 		id: 'compass',
 		name: 'Compass',
-		icon: '/media/Compass.svg',
+		icon: '/media/Compass.webp',
 		component: 'Compass',
 		platform: 'ios',
 		showInDock: false,

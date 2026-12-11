@@ -129,4 +129,34 @@ describe('notifications store', () => {
 		expect(useNotificationsStore.getState().lastSaveError).toBe(true);
 		expect(globalThis.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)).toBe(raw);
 	});
+
+	it('triggers the first-visit welcome banner once when storage is absent and never replays after', () => {
+		useNotificationsStore.setState({
+			notifications: [
+				{
+					id: 'notif-welcome-messages',
+					appId: 'messages',
+					appName: 'Messages',
+					appIcon: '/media/Message.webp',
+					title: 'Zulilmi',
+					message: 'halo hehe, welcome di iLmi-OS (iOS) — coba-coba aja dulu semuanya!',
+					time: 'now',
+					unread: true,
+				},
+			],
+			activeBanner: null,
+			hydrated: false,
+			storageCorrupted: false,
+			lastSaveError: false,
+		});
+
+		expect(useNotificationsStore.getState().triggerWelcomeBanner()).toBe(true);
+		expect(useNotificationsStore.getState().activeBanner?.id).toBe('notif-welcome-messages');
+		expect(globalThis.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY)).not.toBeNull();
+
+		// Subsequent call sees persisted key and refuses to spam banner again
+		useNotificationsStore.getState().dismissBanner();
+		expect(useNotificationsStore.getState().triggerWelcomeBanner()).toBe(false);
+		expect(useNotificationsStore.getState().activeBanner).toBeNull();
+	});
 });

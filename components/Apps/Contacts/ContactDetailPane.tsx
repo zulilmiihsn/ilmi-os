@@ -1,9 +1,42 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Check, ChevronLeft, Mail, MessageCircle, Phone, Video } from 'lucide-react';
+import {
+	Check,
+	ChevronLeft,
+	Cloud,
+	ExternalLink,
+	FileText,
+	Globe,
+	Mail,
+	MapPin,
+	MessageCircle,
+	Phone,
+	Share,
+	Video,
+} from 'lucide-react';
 import { formatIlmiAddress, isIlmiAddress } from '@/utils/ilmiCloud/protocol';
 import { getFullName, getInitials, parseAvatarGradient, type Contact } from './contactsStorage';
+
+function toSafeExternalUrl(raw: string): string | null {
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+	try {
+		const parsed = new URL(candidate);
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+	} catch {
+		return null;
+	}
+}
+
+function GitHubIcon({ className }: { className?: string }) {
+	return (
+		<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className={className}>
+			<path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+		</svg>
+	);
+}
 
 export const GLASS_PILL_CLASS =
 	'bg-white/18 hover:bg-white/26 active:bg-white/32 backdrop-blur-xl backdrop-saturate-150 border border-white/26 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.38),0_2px_10px_rgba(0,0,0,0.12)]';
@@ -199,65 +232,147 @@ export function ContactDetailPane({
 				}`}
 			>
 				{contact.isMyCard && cloudHandle && (
-					<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
-						<div className={`text-[13px] ${subtleText} mb-0.5`}>iLmi Cloud</div>
-						<div className="text-[16px] leading-[22px] font-mono text-ios-blue select-text break-all">
-							{formatIlmiAddress(cloudHandle)}
+					<div className={`${cardBg} rounded-[14px] px-4 py-3 flex items-center gap-3`}>
+						<span className="w-8 h-8 rounded-[9px] bg-ios-blue/12 text-ios-blue flex items-center justify-center shrink-0">
+							<Cloud aria-hidden="true" className="w-4 h-4" />
+						</span>
+						<div className="min-w-0 flex-1">
+							<div className={`text-[13px] ${subtleText} mb-0.5`}>iLmi Cloud</div>
+							<div className="text-[16px] leading-[22px] font-mono text-ios-blue select-text break-all">
+								{formatIlmiAddress(cloudHandle)}
+							</div>
 						</div>
 					</div>
 				)}
 
 				{contact.phone && (
-					<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
-						<div className={`text-[13px] ${subtleText} mb-0.5`}>mobile</div>
-						<button
-							type="button"
-							onClick={() => dispatchOpenApp('phone')}
-							className="text-[17px] leading-[22px] text-ios-blue hover:underline text-left select-text break-all"
-						>
-							{contact.phone}
-						</button>
-					</div>
-				)}
-
-				{contact.email && (
-					<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
-						<div className={`text-[13px] ${subtleText} mb-0.5`}>email</div>
-						<button
-							type="button"
-							onClick={() => onOpenMailTo(contact.email.trim())}
-							className="text-[17px] leading-[22px] text-ios-blue hover:underline text-left select-text break-all"
-						>
-							{contact.email}
-						</button>
-					</div>
-				)}
-
-				{contact.website && (
-					<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
-						<div className={`text-[13px] ${subtleText} mb-0.5`}>website</div>
-						<div className="text-[17px] leading-[22px] text-ios-blue select-text break-all">
-							{contact.website}
+					<div className={`${cardBg} rounded-[14px] px-4 py-3 flex items-center gap-3`}>
+						<span className="w-8 h-8 rounded-[9px] bg-emerald-500/12 text-emerald-500 flex items-center justify-center shrink-0">
+							<Phone aria-hidden="true" className="w-4 h-4" />
+						</span>
+						<div className="min-w-0 flex-1">
+							<div className={`text-[13px] ${subtleText} mb-0.5`}>mobile</div>
+							<button
+								type="button"
+								onClick={() => dispatchOpenApp('phone')}
+								className="text-[17px] leading-[22px] text-ios-blue hover:underline text-left select-text break-all"
+							>
+								{contact.phone}
+							</button>
 						</div>
 					</div>
 				)}
 
-				{contact.location && (
-					<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
-						<div className={`text-[13px] ${subtleText} mb-0.5`}>location</div>
-						<div className="text-[17px] leading-[22px] select-text">{contact.location}</div>
+				{contact.email && (
+					<div className={`${cardBg} rounded-[14px] px-4 py-3 flex items-center gap-3`}>
+						<span className="w-8 h-8 rounded-[9px] bg-ios-blue/12 text-ios-blue flex items-center justify-center shrink-0">
+							<Mail aria-hidden="true" className="w-4 h-4" />
+						</span>
+						<div className="min-w-0 flex-1">
+							<div className={`text-[13px] ${subtleText} mb-0.5`}>email</div>
+							<button
+								type="button"
+								onClick={() => onOpenMailTo(contact.email.trim())}
+								className="text-[17px] leading-[22px] text-ios-blue hover:underline text-left select-text break-all"
+							>
+								{contact.email}
+							</button>
+						</div>
 					</div>
 				)}
 
-				<div className={`${cardBg} rounded-[14px] px-4 py-3`}>
-					<div className={`text-[13px] ${subtleText} mb-1`}>Notes</div>
-					<p
-						className={`text-[15px] leading-relaxed whitespace-pre-wrap select-text ${
-							contact.notes ? '' : subtleText
-						}`}
-					>
-						{contact.notes || 'No notes'}
-					</p>
+				{contact.website &&
+					(() => {
+						const safeUrl = toSafeExternalUrl(contact.website);
+						return (
+							<div className={`${cardBg} rounded-[14px] px-4 py-3 flex items-center gap-3`}>
+								<span className="w-8 h-8 rounded-[9px] bg-indigo-500/12 text-indigo-500 flex items-center justify-center shrink-0">
+									<Globe aria-hidden="true" className="w-4 h-4" />
+								</span>
+								<div className="min-w-0 flex-1">
+									<div className={`text-[13px] ${subtleText} mb-0.5`}>website</div>
+									{safeUrl ? (
+										<a
+											href={safeUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="inline-flex items-center gap-1.5 text-[17px] leading-[22px] text-ios-blue hover:underline select-text break-all"
+										>
+											<span>{contact.website}</span>
+											<ExternalLink
+												aria-hidden="true"
+												className="w-3.5 h-3.5 shrink-0 opacity-70"
+											/>
+										</a>
+									) : (
+										<div className="text-[17px] leading-[22px] text-ios-blue select-text break-all">
+											{contact.website}
+										</div>
+									)}
+								</div>
+							</div>
+						);
+					})()}
+
+				{contact.github &&
+					(() => {
+						const safeUrl = toSafeExternalUrl(contact.github);
+						return (
+							<div className={`${cardBg} rounded-[14px] px-4 py-3 flex items-center gap-3`}>
+								<span className="w-8 h-8 rounded-[9px] bg-black/[0.06] dark:bg-white/[0.1] text-gray-800 dark:text-gray-100 flex items-center justify-center shrink-0">
+									<GitHubIcon className="w-4 h-4" />
+								</span>
+								<div className="min-w-0 flex-1">
+									<div className={`text-[13px] ${subtleText} mb-0.5`}>github</div>
+									{safeUrl ? (
+										<a
+											href={safeUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="inline-flex items-center gap-1.5 text-[17px] leading-[22px] text-ios-blue hover:underline select-text break-all"
+										>
+											<span>{contact.github}</span>
+											<ExternalLink
+												aria-hidden="true"
+												className="w-3.5 h-3.5 shrink-0 opacity-70"
+											/>
+										</a>
+									) : (
+										<div className="text-[17px] leading-[22px] text-ios-blue select-text break-all">
+											{contact.github}
+										</div>
+									)}
+								</div>
+							</div>
+						);
+					})()}
+
+				{contact.location && (
+					<div className={`${cardBg} rounded-[14px] px-4 py-3 flex items-center gap-3`}>
+						<span className="w-8 h-8 rounded-[9px] bg-rose-500/12 text-rose-500 flex items-center justify-center shrink-0">
+							<MapPin aria-hidden="true" className="w-4 h-4" />
+						</span>
+						<div className="min-w-0 flex-1">
+							<div className={`text-[13px] ${subtleText} mb-0.5`}>location</div>
+							<div className="text-[17px] leading-[22px] select-text">{contact.location}</div>
+						</div>
+					</div>
+				)}
+
+				<div className={`${cardBg} rounded-[14px] px-4 py-3 flex items-start gap-3`}>
+					<span className="w-8 h-8 rounded-[9px] bg-amber-500/12 text-amber-500 flex items-center justify-center shrink-0 mt-0.5">
+						<FileText aria-hidden="true" className="w-4 h-4" />
+					</span>
+					<div className="min-w-0 flex-1">
+						<div className={`text-[13px] ${subtleText} mb-1`}>Notes</div>
+						<p
+							className={`text-[15px] leading-relaxed whitespace-pre-wrap select-text ${
+								contact.notes ? '' : subtleText
+							}`}
+						>
+							{contact.notes || 'No notes'}
+						</p>
+					</div>
 				</div>
 
 				{/* Authentic iOS Share Contact Grouped Row */}
@@ -269,7 +384,10 @@ export function ContactDetailPane({
 							darkMode ? 'hover:bg-white/[0.04]' : 'hover:bg-black/[0.03]'
 						}`}
 					>
-						<span>Share Contact</span>
+						<span className="inline-flex items-center gap-2.5">
+							<Share aria-hidden="true" className="w-4 h-4" />
+							<span>Share Contact</span>
+						</span>
 						{isCopied && (
 							<span
 								role="status"

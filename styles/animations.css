@@ -386,26 +386,6 @@
 	animation: applePaneFade 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes appleBootProgress {
-	0% {
-		transform: scaleX(0.02);
-	}
-	35% {
-		transform: scaleX(0.42);
-	}
-	72% {
-		transform: scaleX(0.78);
-	}
-	100% {
-		transform: scaleX(0.95);
-	}
-}
-
-.apple-boot-progress {
-	animation: appleBootProgress 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-	will-change: transform;
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.motion-fast-enter,
 	.motion-fast-exit,
@@ -417,10 +397,5 @@
 	.motion-alert-exit,
 	.motion-pane-fade {
 		animation: none;
-	}
-
-	.apple-boot-progress {
-		animation: none;
-		transform: scaleX(0.65);
 	}
 }

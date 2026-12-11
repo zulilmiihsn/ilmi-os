@@ -1,31 +1,48 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
-import dynamic from 'next/dynamic';
+import { useEffect, useState, useMemo, useRef, type ComponentType } from 'react';
 import { detectDevice } from '@/utils/deviceDetection';
 import { debounce } from '@/utils/debounce';
 import { RESIZE } from '@/constants';
 import type { DeviceInfo } from '@/types';
 import { computeLiquidGlassCssVars, useSettingsStore } from '@/stores/settings';
+import { useAppsStore } from '@/stores/apps';
 import { useCloudStore } from '@/stores/cloud';
+import { useNotificationsStore } from '@/stores/notifications';
 import { subscribeCrossTabSync } from '@/utils/crossTabSync';
 import { startRemindersScheduler } from '@/utils/remindersScheduler';
+import { INITIAL_BOOT_PROGRESS, preloadBootAssets, type BootPlatform } from '@/utils/bootPreload';
 import BootScreen from '@/components/BootScreen';
 
-const Desktop = dynamic(() => import('@/components/Desktop/Desktop'), {
-	ssr: false,
-	loading: () => <BootScreen />,
-});
+type BootPhase = 'booting' | 'exiting' | 'done';
 
-const HomeScreen = dynamic(() => import('@/components/Mobile/HomeScreen'), {
-	ssr: false,
-	loading: () => <BootScreen />,
-});
+const shellCache: Partial<Record<BootPlatform, ComponentType>> = {};
+
+async function loadShellComponent(platform: BootPlatform): Promise<ComponentType> {
+	const cached = shellCache[platform];
+	if (cached) return cached;
+	const mod =
+		platform === 'macos'
+			? await import('@/components/Desktop/Desktop')
+			: await import('@/components/Mobile/HomeScreen');
+	shellCache[platform] = mod.default;
+	return mod.default;
+}
 
 export default function Home() {
 	const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
+	const [bootPhase, setBootPhase] = useState<BootPhase>('booting');
+	const [bootProgress, setBootProgress] = useState<number>(INITIAL_BOOT_PROGRESS);
+	const [ActiveShell, setActiveShell] = useState<ComponentType | null>(null);
+	const preloadedImagesRef = useRef<unknown[]>([]);
+	const bootCompletedRef = useRef(false);
 	const darkMode = useSettingsStore(state => state.darkMode);
 	const glassTint = useSettingsStore(state => state.glassTint);
+	const activePlatform: BootPlatform | null = deviceInfo
+		? deviceInfo.platform === 'macos'
+			? 'macos'
+			: 'ios'
+		: null;
 
 	// Keep settings, notifications, control center, and app layout synced across tabs
 	useEffect(() => {
@@ -76,24 +93,110 @@ export default function Home() {
 		[]
 	);
 
+	// Detect initial platform and listen for viewport/orientation changes
 	useEffect(() => {
-		if (typeof window !== 'undefined') {
-			setDeviceInfo(detectDevice());
+		if (typeof window === 'undefined') return;
+		setDeviceInfo(detectDevice());
 
-			window.addEventListener('resize', debouncedHandleResize);
-			window.addEventListener('orientationchange', debouncedHandleResize);
+		window.addEventListener('resize', debouncedHandleResize);
+		window.addEventListener('orientationchange', debouncedHandleResize);
 
-			return () => {
-				debouncedHandleResize.cancel();
-				window.removeEventListener('resize', debouncedHandleResize);
-				window.removeEventListener('orientationchange', debouncedHandleResize);
-			};
-		}
+		return () => {
+			debouncedHandleResize.cancel();
+			window.removeEventListener('resize', debouncedHandleResize);
+			window.removeEventListener('orientationchange', debouncedHandleResize);
+		};
 	}, [debouncedHandleResize]);
 
-	if (!deviceInfo) {
-		return <BootScreen />;
-	}
+	// Single-pass initial boot: preload target shell chunk + active wallpaper + platform app icons
+	// before revealing the shell so the boot bar reflects real readiness and never replays twice.
+	useEffect(() => {
+		if (!activePlatform || bootCompletedRef.current) return;
 
-	return deviceInfo.platform === 'macos' ? <Desktop /> : <HomeScreen />;
+		let cancelled = false;
+		let revealTimer: ReturnType<typeof setTimeout> | null = null;
+
+		const wallpaper = useSettingsStore.getState().wallpaper;
+		const apps = useAppsStore.getState().apps;
+
+		void preloadBootAssets({
+			platform: activePlatform,
+			wallpaper,
+			apps,
+			loadShell: () => loadShellComponent(activePlatform),
+			onProgress: next => {
+				if (cancelled) return;
+				setBootProgress(prev => Math.max(prev, next));
+			},
+		}).then(({ shell, images }) => {
+			if (cancelled) return;
+			bootCompletedRef.current = true;
+			preloadedImagesRef.current = images;
+			setActiveShell(() => shell);
+			setBootProgress(1);
+
+			const reducedMotion =
+				typeof window !== 'undefined' &&
+				window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const barFinishDelay = reducedMotion ? 0 : 140;
+
+			revealTimer = setTimeout(() => {
+				if (cancelled) return;
+				setBootPhase('exiting');
+			}, barFinishDelay);
+		});
+
+		return () => {
+			cancelled = true;
+			if (revealTimer !== null) clearTimeout(revealTimer);
+		};
+	}, [activePlatform]);
+
+	// Unmount BootScreen once its fade-out completes and release retained bitmap refs.
+	useEffect(() => {
+		if (bootPhase !== 'exiting') return;
+		const reducedMotion =
+			typeof window !== 'undefined' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const unmountTimer = setTimeout(
+			() => {
+				setBootPhase('done');
+				preloadedImagesRef.current = [];
+			},
+			reducedMotion ? 0 : 220
+		);
+		return () => clearTimeout(unmountTimer);
+	}, [bootPhase]);
+
+	// Surface the first-visit Messages welcome notification once after initial boot settles.
+	useEffect(() => {
+		if (bootPhase !== 'done') return;
+		const timer = setTimeout(() => {
+			useNotificationsStore.getState().triggerWelcomeBanner();
+		}, 1100);
+		return () => clearTimeout(timer);
+	}, [bootPhase]);
+
+	// Post-boot shell switch (e.g. resizing browser across 1024px) swaps smoothly without replaying boot.
+	useEffect(() => {
+		if (!activePlatform || bootPhase === 'booting') return;
+		let cancelled = false;
+		void loadShellComponent(activePlatform).then(shell => {
+			if (!cancelled) {
+				setActiveShell(() => shell);
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [activePlatform, bootPhase]);
+
+	return (
+		<>
+			{bootPhase !== 'booting' && ActiveShell ? <ActiveShell /> : null}
+			{bootPhase !== 'done' ? (
+				<BootScreen progress={bootProgress} exiting={bootPhase === 'exiting'} />
+			) : null}
+		</>
+	);
 }

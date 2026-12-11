@@ -47,7 +47,7 @@ export function processDueReminders(now: Date = new Date()): ReminderItem[] {
 		addNotification({
 			appId: 'reminders',
 			appName: 'Reminders',
-			appIcon: '/media/Reminders.svg',
+			appIcon: '/media/Reminders.webp',
 			title: item.title,
 			message,
 			time: 'now',

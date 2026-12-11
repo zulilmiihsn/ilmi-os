@@ -73,14 +73,14 @@ export default function AppSwitcher({
 									: 'bg-transparent text-gray-700 dark:text-white/80 hover:bg-black/5 dark:hover:bg-white/10'
 							}`}
 						>
-							<div className="w-14 h-14 flex items-center justify-center rounded-xl shrink-0">
+							<div className="relative w-14 h-14 flex items-center justify-center rounded-[22.5%] overflow-hidden shrink-0">
 								{hasImageIcon && app ? (
 									<Image
 										src={app.icon}
 										alt=""
 										width={56}
 										height={56}
-										className="object-contain"
+										className="w-full h-full object-cover"
 										unoptimized
 									/>
 								) : (

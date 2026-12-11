@@ -37,7 +37,7 @@ test.describe('communications apps (Messages & Phone)', () => {
 
 		// Open existing welcome thread and send a new message.
 		await messages.getByRole('button', { name: 'Zulilmi, unread' }).click();
-		await expect(messages.getByText('halo bro, selamat datang di iLmi OS')).toBeVisible();
+		await expect(messages.getByText('halo hehe, welcome di iLmi-OS (iOS)')).toBeVisible();
 
 		const messageInput = messages.getByLabel('Message text');
 		await messageInput.fill('On my way soon!');

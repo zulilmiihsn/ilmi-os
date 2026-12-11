@@ -24,12 +24,19 @@ function HomeScreenGrid({
 					: 'pt-[calc(env(safe-area-inset-top,0px)+3rem)]'
 			}`}
 			onTransitionEnd={event => {
-				// Padding and page sliding move slots without resizing them, so
-				// dnd-kit's per-icon ResizeObserver cannot refresh these rects.
 				if (
-					(event.target === event.currentTarget && event.propertyName === 'padding-top') ||
-					(event.target === event.currentTarget.firstElementChild &&
-						event.propertyName === 'transform')
+					event.target === event.currentTarget.firstElementChild &&
+					event.propertyName === 'transform'
+				) {
+					const sliderEl = event.target as HTMLElement;
+					sliderEl.style.willChange = '';
+					if (isEditing) {
+						measureDroppableContainers([]);
+					}
+				} else if (
+					isEditing &&
+					event.target === event.currentTarget &&
+					event.propertyName === 'padding-top'
 				) {
 					measureDroppableContainers([]);
 				}
@@ -102,8 +109,8 @@ function HomeScreenPages({
 				ref={sliderRef}
 				className="flex h-full w-[200vw]"
 				style={{
-					transform: `translate3d(-${currentPage * 100}vw, 0, 0)`,
-					transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
+					transform: `translate3d(-${currentPage * 50}%, 0, 0)`,
+					transition: 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)',
 				}}
 			>
 				{/* Page 0 */}

@@ -26,6 +26,7 @@ export interface ContactFormState {
 	phone: string;
 	email: string;
 	website: string;
+	github: string;
 	location: string;
 	notes: string;
 	avatarColor: string;
@@ -40,6 +41,7 @@ export function emptyFormState(): ContactFormState {
 		phone: '',
 		email: '',
 		website: '',
+		github: '',
 		location: '',
 		notes: '',
 		avatarColor: DEFAULT_AVATAR_COLOR,
@@ -55,6 +57,7 @@ export function formStateFromContact(contact: Contact): ContactFormState {
 		phone: contact.phone,
 		email: contact.email,
 		website: contact.website,
+		github: contact.github ?? '',
 		location: contact.location,
 		notes: contact.notes,
 		avatarColor: contact.avatarColor,
@@ -192,6 +195,7 @@ export function ContactEditorSheet({
 								phone: form.phone,
 								email: form.email,
 								website: form.website,
+								github: form.github,
 								location: form.location,
 								notes: form.notes,
 								avatarColor: form.avatarColor,
@@ -302,6 +306,14 @@ export function ContactEditorSheet({
 							onChange={e => setForm(prev => ({ ...prev, website: e.target.value }))}
 							placeholder="Website"
 							aria-label="Website"
+							className={inputClass}
+						/>
+						<input
+							type="text"
+							value={form.github}
+							onChange={e => setForm(prev => ({ ...prev, github: e.target.value }))}
+							placeholder="GitHub"
+							aria-label="GitHub"
 							className={inputClass}
 						/>
 						<input

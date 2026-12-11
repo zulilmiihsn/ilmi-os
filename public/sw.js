@@ -1,5 +1,5 @@
 /* iLmi OS minimal PWA service worker (network-first HTML, cache-first immutable chunks) */
-const CACHE_NAME = 'ilmi-os-v2';
+const CACHE_NAME = 'ilmi-os-v3';
 const APP_SHELL = [
 	'/',
 	'/manifest.webmanifest',

@@ -435,14 +435,16 @@ function Dock() {
 						<LiveClockIcon className="w-full h-full rounded-[22.5%] overflow-hidden" />
 					</div>
 				) : isImageIcon ? (
-					<Image
-						src={app.icon}
-						alt={app.name}
-						fill
-						className="object-contain p-1"
-						unoptimized
-						sizes="96px"
-					/>
+					<div className="w-full h-full p-1">
+						<Image
+							src={app.icon}
+							alt={app.name}
+							width={64}
+							height={64}
+							className="w-full h-full rounded-[22.5%] object-cover select-none pointer-events-none"
+							unoptimized
+						/>
+					</div>
 				) : (
 					<div className="w-full h-full flex items-center justify-center bg-gray-800 rounded-xl text-white">
 						<AppWindow aria-hidden="true" size={24} />

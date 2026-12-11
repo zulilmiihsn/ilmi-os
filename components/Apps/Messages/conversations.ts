@@ -34,15 +34,15 @@ export const SEED_CONVERSATIONS: Conversation[] = [
 		name: 'Zulilmi',
 		read: false,
 		messages: [
-			msg(false, 'halo bro, selamat datang di iLmi OS', '2026-12-08T09:00:00.000Z'),
+			msg(false, 'halo hehe, welcome di iLmi-OS (iOS)', '2026-12-08T09:00:00.000Z'),
 			msg(
 				false,
-				'anu, ini Messages beneran bisa dipake buat chat ke user lain lewat @handle@ilmi.os, atau ketik aja di sini kalau mau ngetes',
+				'ini Messages beneran bisa dipake buat chat ke yang lain kokk, pilih aja mau kirim ke user siapa gitu, coba coba aja kalau mau ngetes',
 				'2026-12-08T09:01:00.000Z'
 			),
 			msg(
 				false,
-				'santai aja, coba-coba aja dulu semua appnya, gimana menurutmu',
+				'santaii, coba-coba aja dulu semuanya, kl ada ide atau nemu bug, feel free to reach me out, okayyy',
 				'2026-12-08T09:02:00.000Z'
 			),
 		],

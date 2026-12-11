@@ -46,18 +46,19 @@ function AppIcon({
 			<button
 				type="button"
 				data-app-id={app.id}
-				className={`ios-icon w-full flex flex-col items-center justify-center transition-[transform,filter,opacity] duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-					isPressed && !isDragging ? 'scale-[0.88] brightness-90' : 'scale-100'
+				className={`ios-icon w-full flex flex-col items-center justify-center transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+					isPressed && !isDragging ? 'scale-[0.88] opacity-85' : 'scale-100'
 				} ${isDragging ? 'ios-dragging' : ''} ${!isDragging ? 'ios-icon-swapping' : ''}`}
 				onClick={() => {
 					triggerAppLaunch();
 				}}
-				onPointerEnter={() => preloadAppComponent(app.component)}
+				onPointerEnter={e => {
+					if (e.pointerType === 'mouse') preloadAppComponent(app.component);
+				}}
 				onMouseDown={() => !isDragging && setIsPressed(true)}
 				onMouseUp={() => setIsPressed(false)}
 				onMouseLeave={() => setIsPressed(false)}
 				onTouchStart={e => {
-					preloadAppComponent(app.component);
 					const t = e.touches && e.touches[0];
 					if (t) {
 						touchStartRef.current = { time: Date.now(), x: t.clientX, y: t.clientY, moved: false };
@@ -74,6 +75,7 @@ function AppIcon({
 						const dy = Math.abs(e.touches[0].clientY - touchStartRef.current.y);
 						if (dx > 10 || dy > 10) {
 							touchStartRef.current.moved = true;
+							setIsPressed(false);
 						}
 					}
 					if (onTouchMove) {
@@ -103,22 +105,21 @@ function AppIcon({
 			>
 				{isDock ? (
 					app.id === 'calendar' ? (
-						<LiveCalendarIcon className="w-16 h-16 rounded-[22.5%] overflow-hidden" />
+						<LiveCalendarIcon className="w-[60px] h-[60px] rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.3)]" />
 					) : app.id === 'clock' ? (
-						<LiveClockIcon className="w-16 h-16 rounded-[22.5%] overflow-hidden" />
+						<LiveClockIcon className="w-[60px] h-[60px] rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.3)]" />
 					) : isSvgIcon ? (
 						<Image
 							src={app.icon}
 							alt={app.name}
-							width={64}
-							height={64}
+							width={60}
+							height={60}
 							draggable={false}
-							className="w-16 h-16 rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.3)] select-none"
-							style={{ width: 'auto', height: 'auto' }}
+							className="w-[60px] h-[60px] rounded-[22.5%] object-cover shadow-[0_6px_14px_rgba(0,0,0,0.3)] select-none pointer-events-none"
 							unoptimized
 						/>
 					) : (
-						<div className="ios-app-box w-16 h-16 rounded-[22.5%] flex items-center justify-center">
+						<div className="ios-app-box w-[60px] h-[60px] rounded-[22.5%] flex items-center justify-center">
 							<AppWindow aria-hidden="true" size={30} className="text-white drop-shadow-lg" />
 						</div>
 					)
@@ -152,8 +153,7 @@ function AppIcon({
 									width={64}
 									height={64}
 									draggable={false}
-									className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.28)] select-none"
-									style={{ width: '100%', height: 'auto' }}
+									className="w-full aspect-square mb-1.5 max-w-[64px] mx-auto rounded-[22.5%] object-cover shadow-[0_6px_14px_rgba(0,0,0,0.28)] select-none pointer-events-none"
 									unoptimized
 								/>
 								<span

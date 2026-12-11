@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { triggerHaptic } from '@/utils/haptic';
 import {
 	Bookmark,
 	Briefcase,
@@ -103,8 +104,161 @@ export function MapsSheet({
 	onToggleDirections,
 }: MapsSheetProps) {
 	const [collapsed, setCollapsed] = useState(true);
+	const [isDraggingSheet, setIsDraggingSheet] = useState(false);
 	const [showCheckInForm, setShowCheckInForm] = useState(false);
 	const [checkInNote, setCheckInNote] = useState('');
+	const sheetRef = useRef<HTMLDivElement>(null);
+	const scrollBodyRef = useRef<HTMLDivElement>(null);
+	const dragRafRef = useRef<number | null>(null);
+	const pendingHeightRef = useRef<number | null>(null);
+	const suppressGrabberClickRef = useRef(false);
+	const sheetDragRef = useRef<{
+		pointerId: number;
+		startY: number;
+		startHeight: number;
+		collapsedH: number;
+		expandedH: number;
+		startTime: number;
+		wasCollapsed: boolean;
+		moved: boolean;
+		fromBody: boolean;
+	} | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (dragRafRef.current !== null) cancelAnimationFrame(dragRafRef.current);
+		};
+	}, []);
+
+	const isMobileSheetLayout = useCallback(() => {
+		const appEl = sheetRef.current?.closest('.maps-app');
+		// Matches Tailwind container breakpoint @2xl (42rem = 672px)
+		return Boolean(appEl && appEl.clientWidth < 672);
+	}, []);
+
+	const scheduleSheetHeight = useCallback((heightPx: number) => {
+		pendingHeightRef.current = heightPx;
+		if (dragRafRef.current !== null) return;
+		dragRafRef.current = requestAnimationFrame(() => {
+			dragRafRef.current = null;
+			const nextH = pendingHeightRef.current;
+			pendingHeightRef.current = null;
+			if (nextH !== null && sheetRef.current) {
+				sheetRef.current.style.transition = 'none';
+				sheetRef.current.style.height = `${Math.round(nextH)}px`;
+				sheetRef.current.style.maxHeight = `${Math.round(nextH)}px`;
+			}
+		});
+	}, []);
+
+	const clearDragInlineHeight = useCallback(() => {
+		if (dragRafRef.current !== null) {
+			cancelAnimationFrame(dragRafRef.current);
+			dragRafRef.current = null;
+		}
+		pendingHeightRef.current = null;
+		if (sheetRef.current) {
+			sheetRef.current.style.transition = '';
+			sheetRef.current.style.height = '';
+			sheetRef.current.style.maxHeight = '';
+		}
+	}, []);
+
+	const beginSheetDrag = useCallback(
+		(e: React.PointerEvent, fromBody: boolean) => {
+			if (e.button !== 0 || !isMobileSheetLayout() || !sheetRef.current) return;
+			const appEl = sheetRef.current.closest('.maps-app');
+			const viewportH = appEl ? appEl.clientHeight : window.innerHeight;
+			const collapsedH = 112;
+			const expandedH = Math.max(260, Math.round(viewportH * 0.64));
+			const startHeight = sheetRef.current.getBoundingClientRect().height || collapsedH;
+
+			sheetDragRef.current = {
+				pointerId: e.pointerId,
+				startY: e.clientY,
+				startHeight,
+				collapsedH,
+				expandedH,
+				startTime: Date.now(),
+				wasCollapsed: collapsed,
+				moved: false,
+				fromBody,
+			};
+		},
+		[collapsed, isMobileSheetLayout]
+	);
+
+	const moveSheetDrag = useCallback(
+		(e: React.PointerEvent) => {
+			const rec = sheetDragRef.current;
+			if (!rec || rec.pointerId !== e.pointerId) return;
+			const deltaY = rec.startY - e.clientY; // Positive = dragging UP
+
+			if (!rec.moved) {
+				if (Math.abs(deltaY) < 6) return;
+				// From scroll body: only hijack downward drag when list is already at top
+				if (rec.fromBody) {
+					const scrollTop = scrollBodyRef.current?.scrollTop ?? 0;
+					if (deltaY > 0 || scrollTop > 1) {
+						sheetDragRef.current = null;
+						return;
+					}
+				}
+				rec.moved = true;
+				suppressGrabberClickRef.current = true;
+				setIsDraggingSheet(true);
+				try {
+					(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+				} catch {}
+			}
+
+			const rawH = rec.startHeight + deltaY;
+			let clampedH = rawH;
+			if (rawH < rec.collapsedH) {
+				clampedH = rec.collapsedH - (rec.collapsedH - rawH) * 0.22;
+			} else if (rawH > rec.expandedH) {
+				clampedH = rec.expandedH + (rawH - rec.expandedH) * 0.22;
+			}
+			scheduleSheetHeight(Math.max(84, clampedH));
+		},
+		[scheduleSheetHeight]
+	);
+
+	const endSheetDrag = useCallback(
+		(e: React.PointerEvent, cancelled = false) => {
+			const rec = sheetDragRef.current;
+			if (!rec || rec.pointerId !== e.pointerId) return;
+			sheetDragRef.current = null;
+
+			if (!rec.moved) return;
+			try {
+				(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+			} catch {}
+
+			const deltaY = rec.startY - e.clientY; // Positive = dragged UP
+			const elapsed = Math.max(1, Date.now() - rec.startTime);
+			const velocity = deltaY / elapsed;
+			let nextCollapsed = rec.wasCollapsed;
+			if (!cancelled) {
+				if (rec.wasCollapsed && (deltaY > 36 || (deltaY > 14 && velocity > 0.28))) {
+					nextCollapsed = false;
+				} else if (!rec.wasCollapsed && (deltaY < -36 || (deltaY < -14 && velocity < -0.28))) {
+					nextCollapsed = true;
+				}
+			}
+
+			clearDragInlineHeight();
+			setIsDraggingSheet(false);
+			if (nextCollapsed !== rec.wasCollapsed) {
+				triggerHaptic('light');
+				setCollapsed(nextCollapsed);
+			}
+			setTimeout(() => {
+				suppressGrabberClickRef.current = false;
+			}, 60);
+		},
+		[clearDragInlineHeight]
+	);
 
 	useEffect(() => {
 		if (selectedPlace || selectedVisitor || searchResults.length > 0) {
@@ -142,75 +296,104 @@ export function MapsSheet({
 	return (
 		<div className="absolute bottom-0 left-0 right-0 @2xl:top-4 @2xl:left-4 @2xl:bottom-4 @2xl:right-auto @2xl:w-[320px] z-20 pointer-events-none flex flex-col justify-end @2xl:justify-start">
 			<div
-				className={`pointer-events-auto backdrop-blur-2xl border-t @2xl:border overflow-y-auto transition-all duration-300 w-full rounded-t-[28px] @2xl:rounded-[22px] pt-2 @2xl:pt-3 px-4 pb-[max(env(safe-area-inset-bottom),2rem)] @2xl:pb-4 ${
-					collapsed ? 'max-h-[120px] @2xl:max-h-full' : 'max-h-[64vh] @2xl:max-h-full'
+				ref={sheetRef}
+				className={`pointer-events-auto flex flex-col min-h-0 overflow-hidden backdrop-blur-2xl border-t @2xl:border transition-[height,max-height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] w-full rounded-t-[28px] @2xl:rounded-[22px] ${
+					collapsed && !isDraggingSheet
+						? 'max-h-[120px] @2xl:max-h-full'
+						: 'max-h-[64vh] @2xl:max-h-full'
 				} ${
 					darkMode
 						? 'bg-[#1c1c1e]/84 border-white/18 text-white shadow-[inset_0_1.5px_0_rgba(255,255,255,0.22),0_-12px_38px_rgba(0,0,0,0.5)]'
 						: 'bg-[#f2f2f7]/82 border-white/85 text-black shadow-[inset_0_1.5px_0_rgba(255,255,255,0.95),0_-10px_36px_rgba(0,0,0,0.15)]'
 				}`}
 			>
-				{/* Interactive Drag Grabber (narrow / mobile layout) */}
-				<button
-					type="button"
-					onClick={() => setCollapsed(prev => !prev)}
-					aria-label={collapsed ? 'Expand maps sheet' : 'Collapse maps sheet'}
-					aria-expanded={!collapsed}
-					className="w-full py-1 mb-2 flex items-center justify-center @2xl:hidden active:opacity-60"
+				{/* Pinned header (grabber + search capsule) supports drag/slide on iOS and keeps scrollbars below rounded top corners */}
+				<div
+					onPointerDown={e => beginSheetDrag(e, false)}
+					onPointerMove={moveSheetDrag}
+					onPointerUp={e => endSheetDrag(e, false)}
+					onPointerCancel={e => endSheetDrag(e, true)}
+					className={`shrink-0 touch-none @2xl:touch-auto pt-2 @2xl:pt-3 px-4 ${
+						collapsed && !isDraggingSheet
+							? 'pb-[max(env(safe-area-inset-bottom),1.5rem)] @2xl:pb-3'
+							: 'pb-3'
+					}`}
 				>
-					<span className="w-9 h-1 bg-black/20 dark:bg-white/25 rounded-full block" />
-				</button>
-
-				{/* iOS 26 Liquid Glass Search Capsule */}
-				<form
-					onSubmit={e => {
-						e.preventDefault();
-						setCollapsed(false);
-						if (searchQuery.trim()) onSearchSubmit(searchQuery);
-					}}
-					className={`flex items-center gap-2 ${collapsed ? 'mb-0 @2xl:mb-4' : 'mb-4'}`}
-				>
-					<div
-						className={`flex-1 flex items-center rounded-full px-3.5 h-11 @2xl:h-9 border transition-all ${
-							darkMode
-								? 'bg-white/[0.12] border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-								: 'bg-white/90 border-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_8px_rgba(0,0,0,0.06)]'
-						}`}
+					{/* Interactive Drag Grabber (narrow / mobile layout) */}
+					<button
+						type="button"
+						onClick={() => {
+							if (suppressGrabberClickRef.current) return;
+							triggerHaptic('light');
+							setCollapsed(prev => !prev);
+						}}
+						aria-label={collapsed ? 'Expand maps sheet' : 'Collapse maps sheet'}
+						aria-expanded={!collapsed}
+						className="w-full py-1.5 mb-1.5 flex items-center justify-center @2xl:hidden cursor-grab active:cursor-grabbing active:opacity-60"
 					>
-						<Search aria-hidden="true" size={16} className="text-[#8e8e93] mr-2 shrink-0" />
-						<input
-							id="maps-search-input"
-							name="maps-search-input"
-							type="search"
-							className="flex-1 bg-transparent border-none outline-none text-[16px] @2xl:text-sm placeholder-[#8e8e93] min-w-0 appearance-none [&::-webkit-search-cancel-button]:hidden"
-							placeholder="Search Maps"
-							aria-label="Search Maps"
-							value={searchQuery}
-							onFocus={() => setCollapsed(false)}
-							onChange={e => onSearchChange(e.target.value)}
-						/>
-						{searching ? (
-							<LoaderCircle
-								aria-hidden="true"
-								size={14}
-								className="text-ios-blue animate-spin ml-2"
-							/>
-						) : (
-							searchQuery && (
-								<button
-									type="button"
-									onClick={() => onSearchChange('')}
-									aria-label="Clear map search"
-									className="text-gray-500 dark:text-gray-400 ml-2"
-								>
-									<X aria-hidden="true" size={14} />
-								</button>
-							)
-						)}
-					</div>
-				</form>
+						<span className="w-9 h-1 bg-black/20 dark:bg-white/25 rounded-full block" />
+					</button>
 
-				<div className={collapsed ? 'hidden @2xl:block' : ''}>
+					{/* iOS 26 Liquid Glass Search Capsule */}
+					<form
+						onSubmit={e => {
+							e.preventDefault();
+							setCollapsed(false);
+							if (searchQuery.trim()) onSearchSubmit(searchQuery);
+						}}
+						className="flex items-center gap-2"
+					>
+						<div
+							className={`flex-1 flex items-center rounded-full px-3.5 h-11 @2xl:h-9 border transition-all ${
+								darkMode
+									? 'bg-white/[0.12] border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+									: 'bg-white/90 border-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_8px_rgba(0,0,0,0.06)]'
+							}`}
+						>
+							<Search aria-hidden="true" size={16} className="text-[#8e8e93] mr-2 shrink-0" />
+							<input
+								id="maps-search-input"
+								name="maps-search-input"
+								type="search"
+								className="flex-1 bg-transparent border-none outline-none text-[16px] @2xl:text-sm placeholder-[#8e8e93] min-w-0 appearance-none [&::-webkit-search-cancel-button]:hidden"
+								placeholder="Search Maps"
+								aria-label="Search Maps"
+								value={searchQuery}
+								onFocus={() => setCollapsed(false)}
+								onChange={e => onSearchChange(e.target.value)}
+							/>
+							{searching ? (
+								<LoaderCircle
+									aria-hidden="true"
+									size={14}
+									className="text-ios-blue animate-spin ml-2"
+								/>
+							) : (
+								searchQuery && (
+									<button
+										type="button"
+										onClick={() => onSearchChange('')}
+										aria-label="Clear map search"
+										className="text-gray-500 dark:text-gray-400 ml-2"
+									>
+										<X aria-hidden="true" size={14} />
+									</button>
+								)
+							)}
+						</div>
+					</form>
+				</div>
+
+				<div
+					ref={scrollBodyRef}
+					onPointerDown={e => beginSheetDrag(e, true)}
+					onPointerMove={moveSheetDrag}
+					onPointerUp={e => endSheetDrag(e, false)}
+					onPointerCancel={e => endSheetDrag(e, true)}
+					className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 pb-[max(env(safe-area-inset-bottom),2rem)] @2xl:pb-1 @2xl:mb-3 ${
+						collapsed && !isDraggingSheet ? 'hidden @2xl:block' : ''
+					}`}
+				>
 					{storageError && (
 						<div
 							role="alert"

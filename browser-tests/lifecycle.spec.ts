@@ -180,7 +180,7 @@ test.describe('window lifecycle', () => {
 
 		const searchInput = mail.getByLabel('Search mail');
 		await searchInput.fill('Zulilmi');
-		await expect(mail.getByText('halo bro, selamat datang di iLmi OS').first()).toBeVisible();
+		await expect(mail.getByText('halo, welcome di iLmi OS (iOS)').first()).toBeVisible();
 
 		// Minimize Mail via the yellow traffic light button.
 		await page.locator('button[aria-label="Minimize"]').first().click();
@@ -190,7 +190,7 @@ test.describe('window lifecycle', () => {
 		await page.getByRole('button', { name: 'Launch Mail' }).click();
 		await expect(mail).toBeVisible({ timeout: 5000 });
 		await expect(searchInput).toHaveValue('Zulilmi');
-		await expect(mail.getByText('halo bro, selamat datang di iLmi OS').first()).toBeVisible();
+		await expect(mail.getByText('halo, welcome di iLmi OS (iOS)').first()).toBeVisible();
 	});
 
 	test('hovering green Maximize button opens macOS Sequoia Window Tiling popover and tiles left/center', async ({

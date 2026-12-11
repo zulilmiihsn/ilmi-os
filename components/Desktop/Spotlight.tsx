@@ -366,14 +366,16 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 														className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.1] dark:hover:bg-white/[0.14] text-gray-800 dark:text-gray-100 active:scale-[0.98] transition-colors"
 													>
 														{app.icon.startsWith('/') && (
-															<Image
-																src={app.icon}
-																alt=""
-																width={16}
-																height={16}
-																className="object-contain rounded-[4px] shrink-0"
-																unoptimized
-															/>
+															<span className="relative w-4 h-4 rounded-[22.5%] overflow-hidden shrink-0">
+																<Image
+																	src={app.icon}
+																	alt=""
+																	fill
+																	sizes="16px"
+																	className="object-cover"
+																	unoptimized
+																/>
+															</span>
 														)}
 														<span className="truncate max-w-[140px]">{displayName}</span>
 													</button>
@@ -503,13 +505,13 @@ export default function Spotlight({ isOpen, onClose }: SpotlightProps) {
 													}`}
 												>
 													{item.kind === 'app' && item.icon?.startsWith('/') ? (
-														<div className="relative w-7 h-7 shrink-0">
+														<div className="relative w-7 h-7 rounded-[22.5%] overflow-hidden shrink-0">
 															<Image
 																src={item.icon}
 																alt=""
-																width={28}
-																height={28}
-																className="object-contain rounded-[6px]"
+																fill
+																sizes="28px"
+																className="object-cover"
 																unoptimized
 															/>
 														</div>

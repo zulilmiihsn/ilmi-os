@@ -72,11 +72,13 @@ export default function FilePreviewModal({ item, onClose, darkMode }: FilePrevie
 
 				<div className="p-4">
 					<div
-						className={`rounded-xl p-3 text-xs font-mono max-h-56 overflow-y-auto whitespace-pre-wrap break-words ${
+						className={`rounded-xl overflow-hidden ${
 							darkMode ? 'bg-black/50 text-gray-200' : 'bg-[#f2f2f7] text-gray-800'
 						}`}
 					>
-						{displayItem.content || '(Empty file)'}
+						<div className="p-3 text-xs font-mono max-h-56 overflow-y-auto whitespace-pre-wrap break-words">
+							{displayItem.content || '(Empty file)'}
+						</div>
 					</div>
 				</div>
 

@@ -12,6 +12,7 @@ export interface Contact {
 	phone: string;
 	email: string;
 	website: string;
+	github?: string;
 	location: string;
 	notes: string;
 	isMyCard?: boolean;
@@ -37,6 +38,7 @@ export interface NewContactInput {
 	phone?: string;
 	email?: string;
 	website?: string;
+	github?: string;
 	location?: string;
 	notes?: string;
 	avatarColor?: string;
@@ -50,6 +52,7 @@ export interface ContactUpdate {
 	phone?: string;
 	email?: string;
 	website?: string;
+	github?: string;
 	location?: string;
 	notes?: string;
 	avatarColor?: string;
@@ -121,10 +124,11 @@ export function createDefaultContacts(): Contact[] {
 			firstName: 'Zul Ilmi',
 			lastName: 'Ihsan',
 			company: 'iLmi OS',
-			role: 'Software Engineer & Creator of iLmi',
-			phone: '+62 812-3456-7890',
-			email: 'zulilmi@ilmi.dev',
-			website: 'github.com/zulilmi',
+			role: 'Product Engineer & Creator of iLmi',
+			phone: '+6282335957323',
+			email: 'zulilmiihsn@gmail.com',
+			website: 'zulilmiihsn.pages.dev',
+			github: 'github.com/zulilmiihsn',
 			location: 'Samarinda, Indonesia',
 			notes: 'Creator of iLmi macOS/iOS interactive portfolio simulator.',
 			isMyCard: true,
@@ -209,6 +213,7 @@ function decodeContact(record: unknown): Contact | null {
 	if (typeof item.phone !== 'string') return null;
 	if (typeof item.email !== 'string') return null;
 	if (typeof item.website !== 'string') return null;
+	if (item.github !== undefined && typeof item.github !== 'string') return null;
 	if (typeof item.location !== 'string') return null;
 	if (typeof item.notes !== 'string') return null;
 	if (item.isMyCard !== undefined && typeof item.isMyCard !== 'boolean') return null;
@@ -229,6 +234,9 @@ function decodeContact(record: unknown): Contact | null {
 	};
 	if (item.isMyCard === true) {
 		contact.isMyCard = true;
+	}
+	if (typeof item.github === 'string' && item.github.trim().length > 0) {
+		contact.github = item.github;
 	}
 	return contact;
 }
@@ -431,6 +439,7 @@ export function addContact(
 			? input.avatarColor
 			: DEFAULT_AVATAR_COLOR;
 
+	const trimmedGithub = (input.github ?? '').trim();
 	const contact: Contact = {
 		id: generateId('contact'),
 		firstName,
@@ -440,6 +449,7 @@ export function addContact(
 		phone: (input.phone ?? '').trim(),
 		email: (input.email ?? '').trim(),
 		website: (input.website ?? '').trim(),
+		...(trimmedGithub ? { github: trimmedGithub } : {}),
 		location: (input.location ?? '').trim(),
 		notes: (input.notes ?? '').trim(),
 		avatarColor,
@@ -476,6 +486,7 @@ export function updateContact(
 			phone: updates.phone !== undefined ? updates.phone.trim() : contact.phone,
 			email: updates.email !== undefined ? updates.email.trim() : contact.email,
 			website: updates.website !== undefined ? updates.website.trim() : contact.website,
+			github: updates.github !== undefined ? updates.github.trim() || undefined : contact.github,
 			location: updates.location !== undefined ? updates.location.trim() : contact.location,
 			notes: updates.notes !== undefined ? updates.notes.trim() : contact.notes,
 			avatarColor:
@@ -497,6 +508,7 @@ export function formatContactShareText(contact: Contact): string {
 	if (contact.phone) lines.push(`Phone: ${contact.phone}`);
 	if (contact.email) lines.push(`Email: ${contact.email}`);
 	if (contact.website) lines.push(`Website: ${contact.website}`);
+	if (contact.github) lines.push(`GitHub: ${contact.github}`);
 	if (contact.location) lines.push(`Location: ${contact.location}`);
 	return lines.join('\n');
 }

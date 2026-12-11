@@ -44,7 +44,11 @@ describe('contactsStorage', () => {
 			expect(getFullName(myCard)).toBe('Zul Ilmi Ihsan');
 			expect(getInitials(myCard)).toBe('ZI');
 			expect(myCard.company).toBe('iLmi OS');
-			expect(myCard.email).toBe('zulilmi@ilmi.dev');
+			expect(myCard.role).toBe('Product Engineer & Creator of iLmi');
+			expect(myCard.phone).toBe('+6282335957323');
+			expect(myCard.email).toBe('zulilmiihsn@gmail.com');
+			expect(myCard.website).toBe('zulilmiihsn.pages.dev');
+			expect(myCard.github).toBe('github.com/zulilmiihsn');
 		});
 
 		it('preserves valid-empty [] without reseeding defaults', () => {

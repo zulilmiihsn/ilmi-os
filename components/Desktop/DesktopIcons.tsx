@@ -442,14 +442,16 @@ function DesktopIcons({ selectedId: controlledSelectedId, onSelectId }: DesktopI
 										) : item.aliasAppId === 'clock' ? (
 											<LiveClockIcon className="w-12 h-12 rounded-[11px] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.3)]" />
 										) : (
-											<Image
-												src={item.icon}
-												alt=""
-												width={48}
-												height={48}
-												className="w-12 h-12 object-contain rounded-[11px] drop-shadow-[0_3px_6px_rgba(0,0,0,0.3)] pointer-events-none"
-												unoptimized
-											/>
+											<div className="relative w-12 h-12 rounded-[22.5%] overflow-hidden shadow-[0_3px_8px_rgba(0,0,0,0.3)]">
+												<Image
+													src={item.icon}
+													alt=""
+													fill
+													sizes="48px"
+													className="object-cover pointer-events-none"
+													unoptimized
+												/>
+											</div>
 										)}
 										{/* Authentic macOS Alias curved arrow badge tucked cleanly inside bottom-left of icon */}
 										<span

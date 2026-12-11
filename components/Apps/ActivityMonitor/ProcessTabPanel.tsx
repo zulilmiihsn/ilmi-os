@@ -205,7 +205,7 @@ export function ProcessTabPanel({
 													src={proc.icon}
 													alt=""
 													aria-hidden="true"
-													className="w-4 h-4 rounded-[3px] object-contain shrink-0"
+													className="w-4 h-4 rounded-[22.5%] object-cover shrink-0"
 												/>
 											) : (
 												<span className="w-4 h-4 flex items-center justify-center shrink-0">

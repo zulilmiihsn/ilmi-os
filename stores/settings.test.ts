@@ -22,9 +22,14 @@ describe('settings wallpaper migration', () => {
 		for (const path of ['/media/Wallpaper-desktop-1.jpg', '/media/Wallpaper-desktop-1.webp']) {
 			expect(migrateWallpaper(path)).toBe(DEFAULT_WALLPAPER);
 		}
-		for (const path of ['/media/Wallpaper-1.png', '/media/Wallpaper-1.webp']) {
-			expect(migrateWallpaper(path)).toBe('/media/ios-26-1.png');
+		for (const path of [
+			'/media/Wallpaper-1.png',
+			'/media/Wallpaper-1.webp',
+			'/media/ios-26-1.png',
+		]) {
+			expect(migrateWallpaper(path)).toBe('/media/ios-26-1.webp');
 		}
+		expect(migrateWallpaper('/media/macos-tahoe.png')).toBe('/media/macos-tahoe.webp');
 	});
 
 	it('keeps current values and falls back safely', () => {
@@ -77,7 +82,7 @@ describe('settings store actions', () => {
 		expect(
 			migrateSettingsState({ wallpaper: '/media/Wallpaper-1.png', darkMode: 'yes' })
 		).toMatchObject({
-			wallpaper: '/media/ios-26-1.png',
+			wallpaper: '/media/ios-26-1.webp',
 			darkMode: false,
 			notificationsEnabled: true,
 			userName: DEFAULT_USER_NAME,

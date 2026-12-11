@@ -231,17 +231,19 @@ function LaunchpadOverlay({ isOpen, onClose, onLaunchApp }: LaunchpadOverlayProp
 											) : app.id === 'clock' ? (
 												<LiveClockIcon className="w-full h-full rounded-[22.5%] overflow-hidden" />
 											) : isImageIcon ? (
-												<Image
-													src={app.icon}
-													alt=""
-													aria-hidden="true"
-													fill
-													loading="eager"
-													decoding="async"
-													className="object-contain"
-													unoptimized
-													sizes="64px"
-												/>
+												<span className="relative w-full h-full rounded-[22.5%] overflow-hidden shadow-[0_6px_14px_rgba(0,0,0,0.3)]">
+													<Image
+														src={app.icon}
+														alt=""
+														aria-hidden="true"
+														fill
+														loading="eager"
+														decoding="async"
+														className="object-cover select-none pointer-events-none"
+														unoptimized
+														sizes="64px"
+													/>
+												</span>
 											) : (
 												<span className="w-full h-full flex items-center justify-center bg-[#2c2c2e] rounded-2xl text-white">
 													<AppWindow aria-hidden="true" size={28} />
