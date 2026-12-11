@@ -139,6 +139,9 @@ export default function DesktopNotificationCenter({
 			suppressClickIdRef.current = null;
 			return;
 		}
+		if (id) {
+			dismissNotification(id);
+		}
 		window.dispatchEvent(new CustomEvent<string>('ilmi:open-app', { detail: appId }));
 		onClose();
 	};
@@ -221,11 +224,6 @@ export default function DesktopNotificationCenter({
 													y: e.clientY,
 													locked: null,
 												};
-												try {
-													e.currentTarget.setPointerCapture(e.pointerId);
-												} catch {
-													// Ignore capture errors from synthetic or cancelled pointers
-												}
 											}}
 											onPointerMove={e => {
 												const start = dragStartRef.current;
@@ -234,6 +232,13 @@ export default function DesktopNotificationCenter({
 												const dy = e.clientY - start.y;
 												if (!start.locked && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
 													start.locked = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+													if (start.locked === 'x') {
+														try {
+															e.currentTarget.setPointerCapture(e.pointerId);
+														} catch {
+															// Ignore capture errors from synthetic or cancelled pointers
+														}
+													}
 												}
 												if (start.locked === 'x') {
 													suppressClickIdRef.current = item.id;

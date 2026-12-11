@@ -123,6 +123,7 @@ export default function NotificationList({
 		}
 		triggerHaptic('light');
 		if (onOpenApp && appId) {
+			onDismiss(id);
 			onClose();
 			onOpenApp(appId);
 		}
@@ -211,11 +212,6 @@ export default function NotificationList({
 											y: e.clientY,
 											locked: null,
 										};
-										try {
-											e.currentTarget.setPointerCapture(e.pointerId);
-										} catch {
-											// Ignore capture errors from synthetic or cancelled pointers
-										}
 									}}
 									onPointerMove={e => {
 										const start = pointerStartRef.current;
@@ -224,6 +220,13 @@ export default function NotificationList({
 										const dy = e.clientY - start.y;
 										if (!start.locked && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
 											start.locked = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+											if (start.locked === 'x') {
+												try {
+													e.currentTarget.setPointerCapture(e.pointerId);
+												} catch {
+													// Ignore capture errors from synthetic or cancelled pointers
+												}
+											}
 										}
 										if (start.locked === 'x') {
 											e.stopPropagation();

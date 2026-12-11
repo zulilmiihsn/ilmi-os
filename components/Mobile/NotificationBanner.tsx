@@ -18,6 +18,7 @@ export default function NotificationBanner({
 }: NotificationBannerProps) {
 	const activeBanner = useNotificationsStore(state => state.activeBanner);
 	const dismissBanner = useNotificationsStore(state => state.dismissBanner);
+	const dismissNotification = useNotificationsStore(state => state.dismissNotification);
 	const hydrateNotifications = useNotificationsStore(state => state.hydrateNotifications);
 
 	const dragStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -72,9 +73,10 @@ export default function NotificationBanner({
 			draggedRef.current = false;
 			return;
 		}
-		const appId = renderedBanner.appId;
+		const { id, appId } = renderedBanner;
 		triggerHaptic('light');
 		dismissBanner();
+		dismissNotification(id);
 		if (onOpenApp && appId) {
 			onOpenApp(appId);
 		} else if (appId) {
@@ -85,12 +87,6 @@ export default function NotificationBanner({
 	const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
 		dragStartRef.current = { x: e.clientX, y: e.clientY };
 		draggedRef.current = false;
-		setIsDragging(true);
-		try {
-			e.currentTarget.setPointerCapture(e.pointerId);
-		} catch {
-			// Ignore capture errors from synthetic or cancelled pointers
-		}
 	};
 
 	const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -98,9 +94,16 @@ export default function NotificationBanner({
 		if (!start) return;
 		const dx = e.clientX - start.x;
 		const dy = e.clientY - start.y;
-		if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+		if (!draggedRef.current && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
 			draggedRef.current = true;
+			setIsDragging(true);
+			try {
+				e.currentTarget.setPointerCapture(e.pointerId);
+			} catch {
+				// Ignore capture errors from synthetic or cancelled pointers
+			}
 		}
+		if (!draggedRef.current) return;
 		// Allow smooth swipe up or horizontal swipe (dampen downward pull)
 		const clampedY = dy < 0 ? dy : dy * 0.18;
 		setDragOffset({ x: dx, y: clampedY });
