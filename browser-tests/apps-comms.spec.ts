@@ -26,17 +26,17 @@ test.describe('communications apps (Messages & Phone)', () => {
 		const messages = await openMessages(page);
 
 		await expect(messages.getByRole('heading', { name: 'Messages' })).toBeVisible();
-		await expect(messages.getByRole('button', { name: 'Zulilmi, unread' })).toBeVisible();
+		await expect(messages.getByRole('button', { name: 'Zul Ilmi, unread' })).toBeVisible();
 
 		// Search filters conversation list and clears cleanly.
 		const search = messages.getByLabel('Search conversations');
 		await search.fill('no-match-xyz');
-		await expect(messages.getByRole('button', { name: 'Zulilmi, unread' })).toBeHidden();
+		await expect(messages.getByRole('button', { name: 'Zul Ilmi, unread' })).toBeHidden();
 		await messages.getByRole('button', { name: 'Clear search' }).click();
-		await expect(messages.getByRole('button', { name: 'Zulilmi, unread' })).toBeVisible();
+		await expect(messages.getByRole('button', { name: 'Zul Ilmi, unread' })).toBeVisible();
 
 		// Open existing welcome thread and send a new message.
-		await messages.getByRole('button', { name: 'Zulilmi, unread' }).click();
+		await messages.getByRole('button', { name: 'Zul Ilmi, unread' }).click();
 		await expect(messages.getByText('halo hehe, welcome di iLmi-OS (iOS)')).toBeVisible();
 
 		const messageInput = messages.getByLabel('Message text');
@@ -48,7 +48,7 @@ test.describe('communications apps (Messages & Phone)', () => {
 		await messageInput.focus();
 		await messageInput.press('Escape');
 		await expect(messages.getByRole('heading', { name: 'Messages' })).toBeVisible();
-		await expect(messages.getByRole('button', { name: 'Zulilmi', exact: true })).toBeVisible();
+		await expect(messages.getByRole('button', { name: 'Zul Ilmi', exact: true })).toBeVisible();
 
 		// Compose a brand new conversation.
 		await messages.getByRole('button', { name: 'New message' }).click();
@@ -65,7 +65,7 @@ test.describe('communications apps (Messages & Phone)', () => {
 		const reloaded = await openMessages(page);
 
 		await expect(reloaded.getByRole('button', { name: 'Budi', exact: true })).toBeVisible();
-		await reloaded.getByRole('button', { name: 'Zulilmi', exact: true }).click();
+		await reloaded.getByRole('button', { name: 'Zul Ilmi', exact: true }).click();
 		await expect(reloaded.getByText('On my way soon!')).toBeVisible();
 
 		// Wide desktop Messages uses a 2-pane split view, so the mobile Back button is hidden

@@ -31,7 +31,7 @@ const msg = (fromMe: boolean, text: string, sentAt: string): ChatMessage => ({
 export const SEED_CONVERSATIONS: Conversation[] = [
 	{
 		id: 'zulilmi',
-		name: 'Zulilmi',
+		name: 'Zul Ilmi',
 		read: false,
 		messages: [
 			msg(false, 'halo hehe, welcome di iLmi-OS (iOS)', '2026-12-08T09:00:00.000Z'),

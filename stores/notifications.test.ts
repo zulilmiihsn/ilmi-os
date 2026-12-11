@@ -138,7 +138,7 @@ describe('notifications store', () => {
 					appId: 'messages',
 					appName: 'Messages',
 					appIcon: '/media/Message.webp',
-					title: 'Zulilmi',
+					title: 'Zul Ilmi',
 					message: 'halo hehe, welcome di iLmi-OS (iOS) — coba-coba aja dulu semuanya!',
 					time: 'now',
 					unread: true,

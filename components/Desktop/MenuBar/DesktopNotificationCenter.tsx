@@ -154,12 +154,13 @@ export default function DesktopNotificationCenter({
 			className="fixed top-[28px] right-0 bottom-0 w-[392px] max-w-[100vw] pl-[36px] pr-[16px] pt-[10px] pb-[44px] z-[9990] flex flex-col gap-3 overflow-y-auto overflow-x-hidden select-none focus:outline-none"
 			style={{
 				transform: isOpen ? 'translate3d(0, 0, 0)' : 'translate3d(420px, 0, 0)',
-				opacity: isOpen ? 1 : 0,
 				pointerEvents: isOpen ? 'auto' : 'none',
 				visibility: isOpen ? 'visible' : 'hidden',
 				contentVisibility: isOpen ? 'visible' : 'hidden',
+				// Never animate ancestor opacity: opacity < 1 creates a Backdrop Root in Blink/WebKit
+				// that breaks child backdrop-filter until opacity hits 1.0 (causing a split-second glass snap).
 				transition:
-					'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, visibility 0s linear ' +
+					'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
 					(isOpen ? '0s' : '0.34s') +
 					', content-visibility 0s linear ' +
 					(isOpen ? '0s' : '0.34s'),
@@ -183,7 +184,7 @@ export default function DesktopNotificationCenter({
 				</div>
 
 				{notifications.length === 0 ? (
-					<div className="ios-glass-notification rounded-[20px] p-5 text-center text-gray-700 dark:text-white/75 text-xs animate-in fade-in zoom-in-95 duration-200">
+					<div className="ios-glass-notification rounded-[20px] p-5 text-center text-gray-700 dark:text-white/75 text-xs">
 						No New Notifications
 					</div>
 				) : (
@@ -271,7 +272,7 @@ export default function DesktopNotificationCenter({
 													: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1)',
 												transitionDelay: isDraggingThis ? '0ms' : `${staggerDelayMs}ms`,
 											}}
-											className="ios-glass-notification relative rounded-[20px] text-gray-950 dark:text-white transition-transform touch-pan-y cursor-grab active:cursor-grabbing"
+											className="ios-glass-notification relative rounded-[20px] text-gray-950 dark:text-white touch-pan-y cursor-grab active:cursor-grabbing"
 										>
 											<button
 												type="button"
