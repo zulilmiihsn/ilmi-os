@@ -177,46 +177,78 @@ describe('contactsStorage', () => {
 
 		it('groups contacts alphabetically excluding My Card and places non-letters under #', () => {
 			const defaults = createDefaultContacts();
-			const numericContact: Contact = {
-				id: 'contact-112',
-				firstName: '112',
-				lastName: 'Emergency',
-				company: '',
-				role: '',
-				phone: '112',
-				email: '',
-				website: '',
-				location: '',
-				notes: '',
-				avatarColor: '#b85d6f,#833c4b',
-			};
-			const sections = groupContactsAlphabetically([...defaults, numericContact]);
+			const sampleContacts: Contact[] = [
+				...defaults,
+				{
+					id: 'contact-alice',
+					firstName: 'Alice',
+					lastName: 'Tan',
+					company: '',
+					role: '',
+					phone: '',
+					email: '',
+					website: '',
+					location: '',
+					notes: '',
+					avatarColor: '#4a5568,#2d3748',
+				},
+				{
+					id: 'contact-112',
+					firstName: '112',
+					lastName: 'Emergency',
+					company: '',
+					role: '',
+					phone: '112',
+					email: '',
+					website: '',
+					location: '',
+					notes: '',
+					avatarColor: '#b85d6f,#833c4b',
+				},
+			];
+			const sections = groupContactsAlphabetically(sampleContacts);
 
 			const allGroupedIds = sections.flatMap(section => section.contacts.map(c => c.id));
 			expect(allGroupedIds).not.toContain('contact-my-card');
 
-			expect(sections.map(s => s.letter)).toEqual(['A', 'I', 'K', 'N', 'R', '#']);
-			expect(sections[0]?.contacts[0]?.firstName).toBe('Apple');
+			expect(sections.map(s => s.letter)).toEqual(['A', '#']);
+			expect(sections[0]?.contacts[0]?.firstName).toBe('Alice');
 			expect(sections[sections.length - 1]?.letter).toBe('#');
 		});
 
 		it('filters contacts across name, company, role, phone, email, location, and notes', () => {
-			const defaults = createDefaultContacts();
-			expect(filterContacts(defaults, '   ')).toHaveLength(defaults.length);
+			const myCard = createDefaultContacts();
+			const sampleContacts: Contact[] = [
+				...myCard,
+				{
+					id: 'contact-nadia',
+					firstName: 'Nadia',
+					lastName: 'Putri',
+					company: 'Karsa Labs',
+					role: 'Frontend Engineer',
+					phone: '+62 821-5509-7412',
+					email: 'nadia@karsalabs.id',
+					website: 'karsalabs.id',
+					location: 'Bandung, Indonesia',
+					notes: 'Accessibility specialist.',
+					avatarColor: '#c26a4a,#8e442b',
+				},
+			];
+			expect(filterContacts(sampleContacts, '   ')).toHaveLength(sampleContacts.length);
 
-			const byCity = filterContacts(defaults, 'bandung');
+			const byCity = filterContacts(sampleContacts, 'bandung');
 			expect(byCity.map(c => c.id)).toEqual(['contact-nadia']);
 
-			const byRole = filterContacts(defaults, 'architect');
-			expect(byRole.map(c => c.id)).toEqual(['contact-raka']);
+			const byRole = filterContacts(sampleContacts, 'product engineer');
+			expect(byRole.map(c => c.id)).toEqual(['contact-my-card']);
 
-			const byEmail = filterContacts(defaults, 'apple.com');
-			expect(byEmail.map(c => c.id)).toEqual(['contact-apple-support']);
+			const byEmail = filterContacts(sampleContacts, 'zulilmiihsn@gmail.com');
+			expect(byEmail.map(c => c.id)).toEqual(['contact-my-card']);
 
-			const byPhone = filterContacts(defaults, '4820-9102');
-			expect(byPhone.map(c => c.id)).toEqual(['contact-ilham']);
+			const byPhone = filterContacts(sampleContacts, '5509-7412');
+			expect(byPhone.map(c => c.id)).toEqual(['contact-nadia']);
 
-			const noMatch = filterContacts(defaults, 'nonexistent-query-xyz');
+			const noMatch = filterContacts(sampleContacts, 'nonexistent-query-xyz');
 			expect(noMatch).toEqual([]);
 		});
 
